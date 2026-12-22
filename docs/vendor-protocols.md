@@ -11,6 +11,7 @@ links and does not need keys.
 |---|---|---|
 | `vendor.mouldking` (`mouldking.*`) | MouldKing hubs MK2.0 to MK8.0 and JIE-STAR 4CH / 8CH hubs | 8 or 10 bytes: command, 2 byte device id, data, end byte |
 | `vendor.powerbox` (`powerbox.*`) | PowerBox A series and battery module | 8 bytes, same layout |
+| `vendor.cada` (`cada.*`) | CaDA RaceCar revision 1 and 2 and the answers of the car | 16 byte telegram ([CaDA RaceCar](#cada-racecar)) |
 
 The command byte names the device family and the kind (connect or command). Data bytes are shown raw; for the
 commands whose channel layout is documented (JIE-STAR 4CH / 8CH, PowerBox, MK6.0) they are also split into ports
@@ -69,6 +70,28 @@ dissector shows them but are marked uncertain.
   states which relation holds.
 - The simulated dongle sends four sample frames (6 channel command, 8 channel command, PowerBox command, MK4.0 / MK5.0
   connect) so the UI and the tests show the decoding without hardware.
+
+## CaDA RaceCar
+
+Revision 1 uses the same obfuscation as the MouldKing family with its own constants (remote address "CAR", 16 byte
+telegram, whitening value 0x26). The telegram starts with `75`, then the status (`10` scan / pairing request, `13`
+control), the device address and the app identifier (3 bytes each). The 8 byte channel block of a control telegram is
+encrypted with a cipher keyed by the 16 bit random value that is its first two bytes; the dissector decrypts it
+(nibble swaps, XOR, substitution table, all from the public documentation) and shows random value, throttle
+(positive = forward), steering (negative = left) and lights (front / rear). The decrypted block is marked as
+`Encrypted | Generated`: its bytes are not on air as shown.
+
+Revision 2 sends the telegram plain: command (`AA` connect, `BB` control), constant `11 11`, device id, app id,
+throttle and steering XORed with the checksum, lights, checksum (sum of the clear bytes), sequence, footer `CC B8 92`
+and a last footer byte (high nibble of the command). A wrong checksum gives a weak match (inferred, warning). On iOS
+the telegram is followed by 8 session bytes that are shown raw.
+The answers of the car (manufacturer data 0xFFF0 for revision 1, 0x11AA for revision 2) are shown field by field;
+bytes the documentation does not explain are shown raw.
+
+Vectors: `tests/vectors/dissect/cada-documented.json` (cipher pairs, six encoded revision 1 frames, six revision 2
+telegrams of the public documentation; the two car answers are built from the documented layouts). The documentation
+and the team's Wireshark dissector agree except for one step of the Lua inverse cipher (swap 0x08 reads a wrong byte
+there); the documented cipher is used. The simulated dongle sends three CaDA frames.
 
 ## GATT protocols (service 0xAE3A)
 

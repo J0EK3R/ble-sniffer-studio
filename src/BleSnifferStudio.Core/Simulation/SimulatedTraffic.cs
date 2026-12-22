@@ -22,13 +22,17 @@ public sealed class SimulatedTraffic : IAsyncDisposable
 
     // Vendor remote-control advertising data (documented test vectors, kept as fixed bytes so the simulation does not
     // depend on the decoder it demonstrates): a 6 channel command, an 8 channel command in the service-list frame shape,
-    // a 4 channel command and a connect datagram. They are sent in turn, one per VendorEveryTicks ticks.
+    // a 4 channel command and a connect datagram, then three CaDA RaceCar frames (revision 1 neutral and forward with
+    // lights, revision 2 full forward). They are sent in turn, one per VendorEveryTicks ticks.
     private static readonly string[] VendorAdvertising =
     [
         "0201061bfff0ff6db643cf7e8f471184665938d17aaa34674a55bf15161718",
         "02011a1b03f908492247bac4bc2fef190aed39353c6d511213141516171819",
         "02010615ff00ff6db643cf7e8f4711a56659b851fa2a0b988f",
         "0201061bfff0ff6db643cf7e8f471148665938d17a65e6347f131415161718",
+        "0201061bff00c2ee1bc8af9f3ccd42fb2f2086b66f608a038bec9f2b5add7f",
+        "0201061bff00c2ee1bc8af9f3ccd42fb2f2086b66f608a038befd72b5aa49a",
+        "02010613ff00c2bb111120b9764054d40054a2ccb892b0",
     ];
 
     private const int VendorEveryTicks = 5;

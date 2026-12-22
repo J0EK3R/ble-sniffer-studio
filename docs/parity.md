@@ -50,3 +50,4 @@ generated from the Python code.
   is small and fixed, and it keeps the dependency list short.
 - Settings are read with Tomlyn and converted to JSON nodes, so the config validation messages stay identical.
 - UI: Blazor class library shared by the browser UI and the WPF shell (see [ui.md](ui.md), [platforms.md](platforms.md)).
+| D26 | simulation | the simulated dongle sends three CaDA RaceCar sample frames (two revision 1, one revision 2) in the cycle of vendor frames |

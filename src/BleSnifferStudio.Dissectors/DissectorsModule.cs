@@ -11,6 +11,7 @@ public sealed class DissectorsModule : IDissectorModule, IFieldProvider
 {
     private readonly MouldKingDissector _mouldKing = new();
     private readonly PowerBoxDissector _powerBox = new();
+    private readonly CaDADissector _cada = new();
     private readonly HubGattDissector _hubGatt = new();
 
     /// <inheritdoc />
@@ -18,11 +19,12 @@ public sealed class DissectorsModule : IDissectorModule, IFieldProvider
     {
         registrar.RegisterHeuristic("ble.adv", _mouldKing, 50);
         registrar.RegisterHeuristic("ble.adv", _powerBox, 50);
+        registrar.RegisterHeuristic("ble.adv", _cada, 50);
         registrar.RegisterFramer(new MkhFramer());
         registrar.Register("att.value", "AE3B", _hubGatt);
         registrar.Register("att.value", "AE3C", _hubGatt);
     }
 
     /// <inheritdoc />
-    public IEnumerable<string> FieldNames => _mouldKing.FieldNames().Concat(_powerBox.FieldNames()).Concat(HubGattDissector.FieldNames());
+    public IEnumerable<string> FieldNames => _mouldKing.FieldNames().Concat(_powerBox.FieldNames()).Concat(CaDADissector.FieldNames()).Concat(HubGattDissector.FieldNames());
 }
