@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Composition root: ASP.NET Core host (Kestrel), /mcp and /healthz endpoints, auth, hosted services. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
+    <ProjectReference Include="..\BleSnifferStudio.Mcp\BleSnifferStudio.Mcp.csproj" />
+    <ProjectReference Include="..\BleSnifferStudio.Mqtt\BleSnifferStudio.Mqtt.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BleSnifferStudio.Host.Tests" />
+  </ItemGroup>
+</Project>

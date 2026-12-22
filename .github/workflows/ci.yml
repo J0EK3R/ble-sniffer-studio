@@ -1,0 +1,26 @@
+# Build and test on Linux and Windows for every push and pull request.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore BleSnifferStudio.sln
+      - name: Build
+        run: dotnet build BleSnifferStudio.sln -c Release --no-restore
+      - name: Test
+        run: dotnet test BleSnifferStudio.sln -c Release --no-build

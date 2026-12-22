@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Transport-neutral MCP implementation (JSON-RPC dispatcher, tool registry, 16 tools). Depends on Core only. -->
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
+  </ItemGroup>
+</Project>

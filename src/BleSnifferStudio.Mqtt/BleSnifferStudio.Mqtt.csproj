@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MQTT publisher (MQTTnet). Depends on Core only. -->
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+    <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
+  </ItemGroup>
+</Project>

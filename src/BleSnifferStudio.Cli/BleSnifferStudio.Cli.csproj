@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Start project "headless / any OS": the ble-sniffer-studio console executable. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ble-sniffer-studio</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BleSnifferStudio.Host.Tests" />
+  </ItemGroup>
+</Project>
