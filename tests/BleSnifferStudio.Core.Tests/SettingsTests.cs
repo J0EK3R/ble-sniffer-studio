@@ -109,6 +109,7 @@ public sealed class SettingsTests : IDisposable
     [InlineData("[mqtt.limits]\nfilter = { nope = 1 }\n", "unknown filter key")]
     [InlineData("[log]\nlevel = \"LOUD\"\n", "level")]
     [InlineData("[mqtt]\nkeepalive = 0\n", "keepalive")]
+    [InlineData("[mqtt]\ntls = true\ncafile = \"/nonexistent/ca.pem\"\n", "cafile")]
     [InlineData("[web]\nenabled = 1\n", "expected bool")]
     [InlineData("not toml at all [", "cfg.toml")]
     public void InvalidFiles(string text, string fragment)
@@ -135,6 +136,35 @@ public sealed class SettingsTests : IDisposable
     {
         var env = new Dictionary<string, string>(TokenEnv) { ["BLE_SNIFFER_MQTT_PASSWORD"] = "pw" };
         Assert.Equal("pw", SettingsLoader.Load(Write("[mqtt]\nenabled = true\n"), env).Mqtt.Password);
+    }
+
+    /// <summary>
+    /// The CA file is checked at startup (relative to the config file); a missing file is not an MQTT problem at run time.
+    /// </summary>
+    [Fact]
+    public void MqttCafileIsCheckedAndResolvedAgainstTheConfigFile()
+    {
+        File.WriteAllText(Path.Combine(_dir, "ca.pem"), "x");
+        var s = SettingsLoader.Load(Write("[mqtt]\ntls = true\ncafile = \"ca.pem\"\n"), TokenEnv);
+        Assert.Equal(Path.Combine(_dir, "ca.pem"), s.Mqtt.Cafile);
+        // without TLS (or with insecure) the setting is not used and not checked
+        Assert.Equal("nope.pem", SettingsLoader.Load(Write("[mqtt]\ncafile = \"nope.pem\"\n", "plain.toml"), TokenEnv).Mqtt.Cafile);
+    }
+
+    /// <summary>
+    /// A generated default token is only used when neither the environment nor token_file has one.
+    /// </summary>
+    [Fact]
+    public void DefaultTokenIsOnlyAFallback()
+    {
+        var none = new Dictionary<string, string>();
+        Assert.Equal("generated", SettingsLoader.Load(Write(""), none, defaultToken: () => "generated").McpToken);
+        Assert.Equal("tok", SettingsLoader.Load(Write(""), TokenEnv, defaultToken: () => "generated").McpToken);
+        File.WriteAllText(Path.Combine(_dir, "tok.txt"), "file-token\n");
+        var withFile = Write("[mcp]\ntoken_file = \"tok.txt\"\n", "tf.toml");
+        Assert.Equal("file-token", SettingsLoader.Load(withFile, none, defaultToken: () => throw new InvalidOperationException("must not be called")).McpToken);
+        // MCP off: nothing to protect, the fallback is not even asked for
+        Assert.Null(SettingsLoader.Load(Write("[mcp]\nenabled = false\n", "off.toml"), none, defaultToken: () => throw new InvalidOperationException("must not be called")).McpToken);
     }
 
     /// <summary>

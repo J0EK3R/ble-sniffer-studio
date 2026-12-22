@@ -45,17 +45,25 @@ public sealed class FileLoggerProvider : ILoggerProvider
         AutoFlush = true,
     };
 
-    // Appends one line; rotates first if the file is full.
+    // Appends one line; rotates first if the file is full. A failing disk must never throw into the caller (it may be
+    // the serial reader thread): the line is lost.
     private void Write(string line)
     {
         lock (_lock)
         {
-            if (_writer.BaseStream.Length > MaxBytes)
+            try
             {
-                Rotate();
-            }
+                if (_writer.BaseStream.Length > MaxBytes)
+                {
+                    Rotate();
+                }
 
-            _writer.WriteLine(line);
+                _writer.WriteLine(line);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                // nothing sensible left to do for a logger that cannot write
+            }
         }
     }
 

@@ -100,8 +100,8 @@ public sealed class Decoder
             Epoch++;
         }
 
-        _anchor ??= (rxUs, dev);
-        return (_anchor.Value.HostUs + dev - _anchor.Value.DevUs, dev);
+        var anchor = _anchor ??= (rxUs, dev);
+        return (anchor.HostUs + dev - anchor.DevUs, dev); // one read: a concurrent reset cannot turn it into null
     }
 
     // Frame with timestamps and generation filled in.

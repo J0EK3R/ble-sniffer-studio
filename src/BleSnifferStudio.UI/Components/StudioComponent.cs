@@ -61,9 +61,9 @@ public abstract class StudioComponent : ComponentBase, IDisposable
                 });
             }
         }
-        catch (OperationCanceledException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
-            // component removed
+            // component removed (the circuit may already be gone when the last tick arrives)
         }
     }
 }

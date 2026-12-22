@@ -1,5 +1,6 @@
 // Component tests of the pages against a real engine with the simulated dongle.
 
+using BleSnifferStudio.Engine;
 using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.UI.Components;
 using BleSnifferStudio.UI.Pages;
@@ -23,8 +24,16 @@ public sealed class PageTests : BunitContext
         }
     }
 
-    private static StudioContext ContextFor(EngineRig rig, FakeSaver? saver = null) => new(rig.Engine, new ActivityLog(),
-        new StudioInfoView("http://127.0.0.1:8780/mcp", true, "Listening", rig.Dir, null), null, saver);
+    private static StudioContext ContextFor(EngineRig rig, FakeSaver? saver = null, IFileActions? files = null) => new(rig.Engine, new ActivityLog(),
+        new StudioInfoView("http://127.0.0.1:8780/mcp", true, "Listening", rig.Dir, null), null, saver, files);
+
+    // Records the paths the desktop shell was asked to show.
+    private sealed class FakeFiles : IFileActions
+    {
+        public List<string> Shown { get; } = [];
+
+        public void ShowInFolder(string path) => Shown.Add(path);
+    }
 
     private async Task<EngineRig> RigWithBleFramesAsync(int count = 5)
     {
@@ -94,7 +103,7 @@ public sealed class PageTests : BunitContext
         await using var rig = await RigWithBleFramesAsync(700);
         var cut = Render<Live>();
         Assert.Equal(200, cut.FindAll("table.grid tbody tr").Count);
-        Assert.Contains("200 of 700", cut.Markup);
+        Assert.Contains("200 matching frames shown", cut.Markup);
     }
 
     [Fact]
@@ -145,7 +154,42 @@ public sealed class PageTests : BunitContext
         cut.FindAll("button").First(b => b.TextContent == "Stop recording").Click();
         Assert.Contains("Wrote 1 frames", cut.Find(".info").TextContent);
         Assert.Single(cut.FindAll("table.grid tbody tr"));
-        Assert.Contains("href=\"download/ui-test-", cut.Markup);
+        Assert.Contains("href=\"download/ui-test-", cut.Markup); // a browser session downloads
+        Assert.DoesNotContain("Show in folder", cut.Markup);
+    }
+
+    [Fact]
+    public async Task RecordingsInTheDesktopWindowShowTheFileInTheFolder()
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        rig.Engine.RecordStart("desk", "pcapng");
+        rig.Engine.RecordStop();
+        var files = new FakeFiles();
+        Services.AddSingleton(ContextFor(rig, files: files));
+        var cut = Render<Recordings>();
+        Assert.DoesNotContain("download/", cut.Markup); // the link would not work inside the WebView
+        cut.FindAll("button").First(b => b.TextContent == "Show in folder").Click();
+        var shown = Assert.Single(files.Shown);
+        Assert.StartsWith(Path.Combine(rig.Dir, "desk-"), shown);
+    }
+
+    [Fact]
+    public async Task RecordingsShowWhyARecordingWasStopped()
+    {
+        await using var rig = await RigWithBleFramesAsync(1);
+        rig.Engine.Recorder.WriterFactory = (_, _, _, _) => new FailingWriter();
+        rig.Engine.RecordStart("doomed", "pcapng");
+        rig.Dongle.EmitBle(9000, 37, -50, 1, 0, Lines.AdvIndTest);
+        Assert.True(await rig.WaitSeqAsync(2));
+        var cut = Render<Recordings>();
+        Assert.Contains("disk full", cut.Find(".error").TextContent);
+        Assert.Contains("disk full", Render<StatusBar>().Markup);
+    }
+
+    // Packet writer whose disk is full.
+    private sealed class FailingWriter : BleSnifferStudio.Recording.IPacketWriter
+    {
+        public void WritePacket(long tsUs, byte[] payload, string? comment) => throw new IOException("disk full");
     }
 
     [Fact]
@@ -167,30 +211,26 @@ public sealed class PageTests : BunitContext
         Assert.Contains("running", cut.Markup);
     }
 
+    /// <summary>
+    /// The work of a refresh is bounded by the scan window, not by the buffer size (counted, not timed: wall-clock
+    /// limits are unreliable on shared build machines).
+    /// </summary>
     [Fact]
-    public async Task LiveRefreshStaysCheapWithAHugeBuffer()
+    public async Task LiveRefreshWorkDoesNotGrowWithTheBuffer()
     {
-        await using var rig = await EngineRig.CreateAsync(bufferFrames: 200_000);
+        const int count = SnifferEngine.NewestScanWindow + 10_000;
+        await using var rig = await EngineRig.CreateAsync(bufferFrames: 60_000);
         await rig.Engine.ConfigureAsync(new() { ["mode"] = "ble" }, true);
-        const int count = 150_000;
         for (var i = 0; i < count; i++)
         {
             rig.Dongle.EmitBle(1000 + i, 37, -50, 1, 0, Lines.AdvIndTest);
         }
 
-        Assert.True(await Polling.UntilAsync(() => rig.Engine.LastSeq >= count, 60_000));
+        Assert.True(await rig.WaitSeqAsync(count));
         Services.AddSingleton(ContextFor(rig));
-        var watch = System.Diagnostics.Stopwatch.StartNew();
-        var cut = Render<Live>(); // includes the first read of the newest 200 rows out of 150000
-        watch.Stop();
+        var cut = Render<Live>();
         Assert.Equal(200, cut.FindAll("table.grid tbody tr").Count);
-        Assert.True(watch.ElapsedMilliseconds < 500, $"first render took {watch.ElapsedMilliseconds} ms");
-        watch.Restart();
-        rig.Dongle.EmitBle(9_000_000, 37, -50, 1, 0, Lines.AdvIndTest);
-        Assert.True(await rig.WaitSeqAsync(count + 1));
-        var frames = rig.Engine.GetFrames(0, 200, new System.Text.Json.Nodes.JsonObject(), "desc");
-        watch.Stop();
-        Assert.Equal(200, frames.Frames.Count);
-        Assert.True(watch.ElapsedMilliseconds < 250, $"refresh read took {watch.ElapsedMilliseconds} ms");
+        Assert.Equal(SnifferEngine.NewestScanWindow, rig.Engine.GetNewestFrames(200, new System.Text.Json.Nodes.JsonObject()).Scanned);
+        Assert.Contains($"looked at the newest {SnifferEngine.NewestScanWindow}", cut.Markup);
     }
 }

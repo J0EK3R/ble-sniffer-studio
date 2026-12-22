@@ -29,6 +29,7 @@
         </div>
     </div>
 </div>
+@if (_recordingError is not null) { <div class="error">@_recordingError</div> }
 @if (_error is not null) { <div class="error">@_error</div> }
 @if (_message is not null) { <div class="info">@_message</div> }
 
@@ -40,7 +41,17 @@
         @foreach (var f in _files)
         {
             <tr><td class="mono">@f["file"]</td><td class="num">@f["bytes"]</td><td>@Modified(f)</td>
-                <td>@if (Studio.Info.AuthRequired || Studio.Info.McpUrl is not null) { <a class="btn" href="download/@Uri.EscapeDataString(f["file"]!.ToString())" download>Download</a> }</td></tr>
+                <td>
+                    @if (Studio.Files is not null)
+                    {
+                        var file = f["file"]!.ToString();
+                        <button @onclick="() => ShowInFolder(file)">Show in folder</button>
+                    }
+                    else if (Studio.Info.McpUrl is not null)
+                    {
+                        <a class="btn" href="download/@Uri.EscapeDataString(f["file"]!.ToString())" download>Download</a>
+                    }
+                </td></tr>
         }
         </tbody>
     </table>
@@ -50,6 +61,7 @@
 @code {
     private List<JsonObject> _files = [];
     private JsonObject? _recording;
+    private string? _recordingError; // why the last recording was ended by the engine
     private string _name = "";
     private string _saveName = "";
     private string _format = "pcapng";
@@ -66,7 +78,9 @@
 
     protected override bool Refresh()
     {
-        _recording = Studio.Engine.Status()["recording"] as JsonObject;
+        var status = Studio.Engine.Status();
+        _recording = status["recording"] as JsonObject;
+        _recordingError = status["recording_error"]?.GetValue<string>();
         _files = Studio.Engine.ListRecordings(50).Select(n => n!.AsObject()).ToList();
         return true;
     }
@@ -90,6 +104,8 @@
     private static string Describe(JsonObject result) => result["file"] is { } file
         ? $"Wrote {result["frames"]} frames ({result["bytes"]} bytes) to {file}"
         : $"Recording to {result["name"] ?? result["path"]}";
+
+    private void ShowInFolder(string file) => Studio.Files!.ShowInFolder(Path.Combine(Studio.Info.RecordDir, file));
 
     private void StartRecording() => Run(() => Studio.Engine.RecordStart(_name.Trim(), _format));
 

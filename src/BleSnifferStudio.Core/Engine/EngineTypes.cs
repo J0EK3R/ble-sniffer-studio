@@ -28,6 +28,14 @@ public interface IFrameSubscriber
 public sealed record FramesResult(IReadOnlyList<Frame> Frames, long NextSeq, long LastSeq, long OldestSeq, bool Gap, int TotalMatches);
 
 /// <summary>
+/// Answer of <see cref="ISnifferEngine.GetNewestFrames"/>: a bounded view for live displays.
+/// </summary>
+/// <param name="Frames">Matching frames, newest first.</param>
+/// <param name="LastSeq">Newest sequence number in the buffer.</param>
+/// <param name="Scanned">How many of the newest buffer frames were examined (never more than the scan window).</param>
+public sealed record NewestFrames(IReadOnlyList<Frame> Frames, long LastSeq, int Scanned);
+
+/// <summary>
 /// Answer of <c>wait_for</c>.
 /// </summary>
 /// <param name="Matched">True if enough matching frames arrived.</param>
@@ -134,6 +142,12 @@ public interface ISnifferEngine
     /// Frames after <paramref name="since"/> that match the filter.
     /// </summary>
     FramesResult GetFrames(long since, int limit, JsonNode? filter, string order);
+
+    /// <summary>
+    /// The newest <paramref name="limit"/> frames that match the filter, looking only at the newest
+    /// <see cref="SnifferEngine.NewestScanWindow"/> frames: the work does not grow with the buffer size (live displays).
+    /// </summary>
+    NewestFrames GetNewestFrames(int limit, JsonNode? filter);
 
     /// <summary>
     /// Waits until <paramref name="count"/> matching frames exist after <paramref name="since"/> (default: now).

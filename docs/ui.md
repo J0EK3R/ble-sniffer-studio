@@ -16,7 +16,8 @@ what you see is what Claude sees.
 - **Devices**: devices seen on the air with counters and RSSI, sort and kind filter, "Follow" for BLE devices.
 - **Configure**: the settings of the selected mode, Apply / Apply and start, "Save as startup configuration" writes
   `[sniffer.initial]` into the config file (the old file is copied to `<file>.bak`, comments are not kept).
-- **Recordings**: live recording, saving the buffer, list of files with download.
+- **Recordings**: live recording, saving the buffer, list of files with download (in the desktop window: "Show in folder"
+  opens Explorer; a recording that was ended by a write error is reported on the page and in the status bar).
 - **Status**: endpoint, counters, MQTT state, recent MCP calls, log.
 
 ![Devices](images/devices-light.png)
@@ -36,6 +37,9 @@ Downloads accept recording file names only (`.pcap` / `.pcapng`, no path separat
 ## Limits
 
 - The Live table is a window onto the newest rows, not a scrolling view of the whole buffer; use filters or
-  `get_frames` / recordings for older data. Reading 200 rows out of a 150,000 frame buffer takes a few milliseconds
-  (guarded by a test).
+  `get_frames` / recordings for older data. A refresh looks at the newest 20,000 buffer frames at most, so its cost
+  does not depend on the buffer size (guarded by a test that counts the examined frames); a filter that matches
+  only older frames shows nothing in Live (use `get_frames`).
+- The web UI is served by the MCP listener: with `[mcp] enabled = false` there is no browser UI (the desktop window
+  still works in-process).
 - The desktop window needs the WebView2 runtime.

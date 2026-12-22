@@ -41,7 +41,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="muted">@_rows.Count of @_matches matching frames shown (newest first), buffer seq @Studio.Engine.LastSeq@(_paused ? ", view paused" : "")</div>
+        <div class="muted">@_rows.Count matching frames shown (newest first, looked at the newest @_scanned frames), buffer seq @Studio.Engine.LastSeq@(_paused ? ", view paused" : "")</div>
     </div>
     <aside class="detail">
         @if (_selected is null)
@@ -78,7 +78,7 @@
     private string? _error;
     private string _label = "";
     private int _limit = 200;
-    private int _matches;
+    private int _scanned; // frames examined by the last refresh
     private long _seenSeq = -1;
     private bool _paused;
     private bool _dirty = true;
@@ -114,8 +114,8 @@
         }
 
         (_seenSeq, _dirty) = (last, false);
-        var result = Studio.Engine.GetFrames(0, _limit, _filter, "desc");
-        _matches = result.TotalMatches;
+        var result = Studio.Engine.GetNewestFrames(_limit, _filter);
+        _scanned = result.Scanned;
         _rows = result.Frames.Select(f => new Row(f, f.ToJson(Frame.DetailCompact, 0))).ToList();
         return true;
     }

@@ -8,8 +8,10 @@ note what differs.
 1. Open the latest `ci` run of the branch on GitHub, download the artifact `ble-sniffer-studio-app-win-x64` and
    unpack the ZIP to e.g. `C:\Tools\ble-sniffer-studio`.
    Expected: a folder with `ble-sniffer-studio-app.exe` and many DLLs.
-2. WebView2: Windows 11 has it. On Windows 10 install the "Evergreen runtime" from Microsoft if the window stays
-   white. Expected: the app window shows the UI (left navigation, status bar).
+2. WebView2: Windows 11 has it. On Windows 10 install the "Evergreen runtime" from Microsoft. Without it the app
+   must show a message box naming the missing runtime and exit (also check: start with a broken config file, and with
+   port 8780 taken: a message box each, no crash dialog). Expected: the app window shows the UI (left navigation,
+   status bar).
 
 ## 2. Simulated start (no dongle)
 
@@ -60,7 +62,8 @@ about 10 seconds; the mode and running state are restored; Status page "reconnec
 
 ## 8. Recording and Wireshark
 
-Recordings, record 10 s, stop, Download. Expected: the file opens in Wireshark with BLE frames and your marks as
+Recordings, record 10 s, stop, "Show in folder" (Explorer opens with the file selected; in a browser the button is
+"Download"). Expected: the file opens in Wireshark with BLE frames and your marks as
 packet comments.
 
 ## 9. MQTT (optional)

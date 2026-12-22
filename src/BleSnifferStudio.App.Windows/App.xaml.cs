@@ -9,9 +9,11 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Host;
 using BleSnifferStudio.Simulation;
+using Microsoft.Web.WebView2.Core;
 
 namespace BleSnifferStudio.App.Windows;
 
@@ -36,24 +38,64 @@ public partial class App : Application
             return;
         }
 
+        // errors raised later on the UI thread (e.g. the WebView failing to initialise) get the same dialog
+        DispatcherUnhandledException += OnUnhandledError;
         try
         {
+            RequireWebView2();
             await StartAsync(e.Args);
         }
-        catch (Exception ex) when (ex is ConfigFileException or BindException or InvalidOperationException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            MessageBox.Show(ex.Message, "ble-sniffer-studio", MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown(2);
+            // any startup problem (bad config, taken port, unwritable file, missing runtime) is shown, never a crash dialog
+            ShowErrorAndExit(ex.Message);
         }
     }
 
     /// <inheritdoc />
     protected override void OnExit(ExitEventArgs e)
     {
-        _studio?.StopAsync().GetAwaiter().GetResult();
-        _traffic?.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        // blocking the UI thread on the shutdown would deadlock: both run on the thread pool
+        _studio?.StopBlocking();
+        if (_traffic is not null)
+        {
+            Task.Run(() => _traffic.DisposeAsync().AsTask()).GetAwaiter().GetResult();
+        }
+
         _single?.Dispose();
         base.OnExit(e);
+    }
+
+    // The window needs the Microsoft Edge WebView2 runtime; without it the user gets an instruction instead of a crash.
+    private static void RequireWebView2()
+    {
+        string? version = null;
+        try
+        {
+            version = CoreWebView2Environment.GetAvailableBrowserVersionString();
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            // handled below like an empty version
+        }
+
+        if (string.IsNullOrEmpty(version))
+        {
+            throw new InvalidOperationException("The Microsoft Edge WebView2 runtime is not installed. Install the Evergreen runtime " +
+                                                "from https://developer.microsoft.com/microsoft-edge/webview2/ and start ble-sniffer-studio again.");
+        }
+    }
+
+    private void OnUnhandledError(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        e.Handled = true;
+        ShowErrorAndExit(e.Exception.Message);
+    }
+
+    private void ShowErrorAndExit(string message)
+    {
+        MessageBox.Show(message, "ble-sniffer-studio", MessageBoxButton.OK, MessageBoxImage.Error);
+        Shutdown(2);
     }
 
     private async Task StartAsync(string[] args)
@@ -61,12 +103,12 @@ public partial class App : Application
         var simulate = args.Contains("--simulate");
         var configPath = ValueOf(args, "--config");
         var env = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().ToDictionary(d => (string)d.Key, d => (string?)d.Value ?? "");
-        env.TryAdd(SettingsLoader.EnvMcpToken, EnsureToken(env));
+        // the generated token file is only a fallback: the environment and [mcp] token_file win
         var settings = SettingsLoader.Load(configPath, env, s =>
         {
             s.Sniffer.Port = ValueOf(args, "--port") ?? s.Sniffer.Port;
             s.Mcp.Enabled &= !args.Contains("--no-mcp");
-        });
+        }, defaultToken: EnsureToken);
         var dongle = simulate ? new SimulatedDongle() : null;
         _studio = new StudioApp(settings, new StudioOptions
         {
@@ -82,23 +124,18 @@ public partial class App : Application
         }
 
         // the window talks to the engine in-process: no login is needed there
-        var context = _studio.Context with { Info = _studio.Context.Info with { AuthRequired = false } };
+        var context = _studio.Context with { Info = _studio.Context.Info with { AuthRequired = false }, Files = new ExplorerFileActions() };
         MainWindow = new MainWindow(context);
         MainWindow.Show();
     }
 
-    // Token of the MCP endpoint: environment, else a file in the user profile that is created on first start.
-    private static string EnsureToken(IReadOnlyDictionary<string, string> env)
+    // Fallback token of the MCP endpoint: a file in the user profile that is created on first start.
+    private static string EnsureToken()
     {
         var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ble-sniffer-studio", "mcp-token.txt");
         if (File.Exists(path))
         {
             return File.ReadAllText(path).Trim();
-        }
-
-        if (env.ContainsKey(SettingsLoader.EnvMcpToken))
-        {
-            return env[SettingsLoader.EnvMcpToken];
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

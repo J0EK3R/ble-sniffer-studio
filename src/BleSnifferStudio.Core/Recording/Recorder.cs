@@ -18,6 +18,7 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
     private readonly IClock _clock = clock ?? SystemClock.Instance;
     private readonly object _lock = new();
     private Active? _active;
+    private string? _failure; // guarded by _lock
 
     // State of the running recording.
     private sealed class Active
@@ -37,6 +38,20 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
     /// Directory the files are written to.
     /// </summary>
     public string Directory { get; } = directory;
+
+    /// <summary>
+    /// Creates the packet writer of a new recording (replaceable in tests to simulate a failing disk).
+    /// </summary>
+    internal Func<Stream, string, int, string, IPacketWriter> WriterFactory { get; set; } = RecordingFiles.CreateWriter;
+
+    /// <summary>
+    /// Why the last recording was ended by an error (null if it was not); cleared when a recording starts.
+    /// </summary>
+    public string? Failure
+    {
+        get { lock (_lock) { return _failure; } }
+        private set { lock (_lock) { _failure = value; } }
+    }
 
     /// <summary>
     /// True while a recording is running.
@@ -69,7 +84,8 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
             }
 
             var (path, stream) = RecordingFiles.Create(Directory, name, format, _clock);
-            var writer = RecordingFiles.CreateWriter(stream, format, RecordingFiles.LinkType(kind), application);
+            var writer = WriterFactory(stream, format, RecordingFiles.LinkType(kind), application);
+            Failure = null; // a new recording starts without the error of the previous one
             var now = _clock.NowUs();
             _active = new Active { File = stream, Writer = writer, Path = path, Kind = kind, StartedUs = now, FlushedUs = now };
             return new JsonObject { ["recording"] = true, ["file"] = Path.GetFileName(path), ["path"] = Path.GetFullPath(path) };
@@ -108,6 +124,32 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
             {
                 a.File.Flush();
                 a.FlushedUs = now;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ends the running recording after an error (disk full, file removed, ...): closes the file as far as possible and
+    /// remembers <paramref name="reason"/> in <see cref="Failure"/>. Capture itself is not affected.
+    /// </summary>
+    public void Abort(string reason)
+    {
+        lock (_lock)
+        {
+            if (_active is not { } a)
+            {
+                return;
+            }
+
+            _active = null;
+            _failure = $"recording to {Path.GetFileName(a.Path)} stopped: {reason}";
+            try
+            {
+                a.File.Dispose(); // may flush and fail again: the file is lost either way
+            }
+            catch (IOException)
+            {
+                // already reported through the failure text
             }
         }
     }

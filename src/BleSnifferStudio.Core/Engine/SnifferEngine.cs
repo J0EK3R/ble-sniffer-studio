@@ -48,6 +48,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
     private readonly Queue<string> _diag = new();
     private readonly Queue<long> _rate = new();
     private IFrameSubscriber[] _subscribers = [];
+    private readonly HashSet<IFrameSubscriber> _failedSubscribers = []; // reader thread only
     private TaskCompletionSource _newFrames = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _waiters;
 
@@ -84,6 +85,11 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         };
         Link.StateChanged += OnState;
     }
+
+    /// <summary>
+    /// The recorder (tests replace its writer factory).
+    /// </summary>
+    internal Recorder Recorder => _recorder;
 
     /// <summary>
     /// The dongle link (for status details and tests).
@@ -197,14 +203,44 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
             _buffer.Append(frame);
             _devices.Update(frame);
             Count(frame);
-            _recorder.Write(frame);
+            WriteRecording(frame);
             SignalNewFrames();
             subscribers = _subscribers;
         }
 
         foreach (var subscriber in subscribers)
         {
+            Offer(subscriber, frame);
+        }
+    }
+
+    // A failing recording (disk full, file removed) ends the recording and is reported in the status; capture goes on.
+    private void WriteRecording(Frame frame)
+    {
+        try
+        {
+            _recorder.Write(frame);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.LogError(ex, "recording failed, recording stopped");
+            _recorder.Abort(ex.Message);
+        }
+    }
+
+    // A failing subscriber must not tear down the serial link; it is logged once per subscriber.
+    private void Offer(IFrameSubscriber subscriber, Frame frame)
+    {
+        try
+        {
             subscriber.Offer(frame);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (_failedSubscribers.Add(subscriber))
+            {
+                _log.LogError(ex, "a frame subscriber failed; further failures of it are not logged");
+            }
         }
     }
 
@@ -537,6 +573,35 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         return new FramesResult(chosen, next, lastSeq, oldestSeq, gap, matches.Count);
     }
 
+    /// <summary>
+    /// Number of newest buffer frames <see cref="GetNewestFrames"/> examines at most.
+    /// </summary>
+    public const int NewestScanWindow = 20_000;
+
+    /// <inheritdoc />
+    public NewestFrames GetNewestFrames(int limit, JsonNode? filter)
+    {
+        var flt = FrameFilter.Compile(filter);
+        List<Frame> window;
+        long lastSeq;
+        lock (_gate)
+        {
+            window = _buffer.Latest(NewestScanWindow); // constant work, whatever the buffer size
+            lastSeq = _buffer.LastSeq;
+        }
+
+        var newest = new List<Frame>(Math.Min(limit, window.Count));
+        for (var i = window.Count - 1; i >= 0 && newest.Count < limit; i--)
+        {
+            if (flt.Match(window[i]))
+            {
+                newest.Add(window[i]);
+            }
+        }
+
+        return new NewestFrames(newest, lastSeq, window.Count);
+    }
+
     /// <inheritdoc />
     public async Task<WaitResult> WaitForAsync(JsonNode? filter, long? since, double timeoutS, int count, CancellationToken ct = default)
     {
@@ -698,7 +763,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
             ["fw"] = Link.FwVersion, ["fw_ok"] = Link.FwOk, ["port"] = Link.Port, ["link"] = Link.State, ["mode"] = _config.Mode,
             ["running"] = _running, ["want_running"] = _wantRunning, ["config"] = _config.Effective(),
             ["recording"] = _recorder.Status(), ["follow"] = FollowStatus(), ["buffer"] = buffer, ["counters"] = counters,
-            ["last_error"] = _lastError ?? Link.LastError, ["uptime_s"] = (nowUs - _startedUs) / 1_000_000,
+            ["recording_error"] = _recorder.Failure, ["last_error"] = _lastError ?? _recorder.Failure ?? Link.LastError, ["uptime_s"] = (nowUs - _startedUs) / 1_000_000,
             ["now_ms"] = nowUs / 1000, ["diag"] = diag,
         };
     }

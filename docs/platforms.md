@@ -23,5 +23,6 @@ The Windows app lists COM ports through WMI (`Win32_PnPEntity`) to get VID/PID a
 
 ## Token handling on Windows
 
-The app uses `BLE_SNIFFER_MCP_TOKEN` if set, otherwise `%APPDATA%\ble-sniffer-studio\mcp-token.txt`, which it creates
-with a random 256 bit value on the first start (the profile directory is private to the user; no DPAPI encryption).
+The app uses `BLE_SNIFFER_MCP_TOKEN` if set, then `[mcp] token_file`, otherwise `%APPDATA%\ble-sniffer-studio\mcp-token.txt`, which it creates
+with a random 256 bit value on the first start (the profile directory is private to the user; no DPAPI encryption: the token protects the listener against other
+machines, not against other processes of the same user).

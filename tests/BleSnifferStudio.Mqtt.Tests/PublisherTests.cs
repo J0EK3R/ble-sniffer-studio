@@ -70,6 +70,25 @@ public class PublisherTests
     }
 
     [Fact]
+    public async Task ClientSetupErrorIsCountedRetriedAndNeverBreaksShutdown()
+    {
+        var factory = new FakeFactory { FailCreate = true };
+        var publisher = new MqttPublisher(Settings(), () => EngineStatus(), factory, new ManualClock(), Fast);
+        publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => publisher.Status()["connect_failures"]!.Num() >= 2));
+        Assert.Contains("cannot read the CA file", publisher.Status()["last_error"]!.GetValue<string>());
+        factory.FailCreate = false; // the problem is fixed: the loop is still alive and connects
+        Assert.True(await Polling.UntilAsync(() => publisher.Connected));
+        await publisher.DisposeAsync();
+
+        var broken = new FakeFactory { FailCreate = true };
+        var again = new MqttPublisher(Settings(), () => EngineStatus(), broken, new ManualClock(), Fast);
+        again.Start();
+        Assert.True(await Polling.UntilAsync(() => again.Status()["connect_failures"]!.Num() >= 1));
+        await again.DisposeAsync(); // must not throw
+    }
+
+    [Fact]
     public async Task OrderlyStopPublishesOffline()
     {
         var (publisher, factory, _) = await StartAsync();

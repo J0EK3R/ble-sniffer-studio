@@ -219,6 +219,16 @@ public static class SettingsLoader
             throw new ConfigFileException("[mqtt] port must be 0..65535");
         }
 
+        if (mqtt is { Tls: true, Insecure: false } && !string.IsNullOrEmpty(mqtt.Cafile))
+        {
+            // relative to the config file like token_file; a missing file is reported at startup, not at the first connect
+            mqtt.Cafile = Path.IsPathRooted(mqtt.Cafile) ? mqtt.Cafile : Path.Combine(settings.ConfigDir, mqtt.Cafile);
+            if (!File.Exists(mqtt.Cafile))
+            {
+                throw new ConfigFileException($"[mqtt] cafile {mqtt.Cafile} does not exist");
+            }
+        }
+
         if (!LogLevels.Contains(log.Level.ToUpperInvariant()))
         {
             throw new ConfigFileException($"[log] level must be one of {string.Join(", ", LogLevels)}");
@@ -253,7 +263,7 @@ public static class SettingsLoader
     }
 
     // Token from the environment, else from token_file; enforces the "no token" rule.
-    private static void ResolveToken(Settings settings, IReadOnlyDictionary<string, string> env)
+    private static void ResolveToken(Settings settings, IReadOnlyDictionary<string, string> env, Func<string>? defaultToken)
     {
         var token = env.GetValueOrDefault(EnvMcpToken);
         if (string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(settings.Mcp.TokenFile))
@@ -267,6 +277,11 @@ public static class SettingsLoader
             {
                 throw new ConfigFileException($"[mcp] token_file {path}: {ex.Message}");
             }
+        }
+
+        if (string.IsNullOrEmpty(token) && settings.Mcp.Enabled && defaultToken is not null)
+        {
+            token = defaultToken(); // last resort: neither the environment nor token_file gave a token
         }
 
         settings.McpToken = string.IsNullOrEmpty(token) ? null : token;
@@ -315,8 +330,9 @@ public static class SettingsLoader
     /// <param name="overrides">Command line overrides, applied after the environment.</param>
     /// <param name="noAuth">The <c>--no-auth</c> flag.</param>
     /// <param name="workingDir">Directory searched for the default file name (default: the current directory).</param>
+    /// <param name="defaultToken">Supplies a token when neither the environment nor <c>token_file</c> has one (desktop app).</param>
     public static Settings Load(string? configPath, IReadOnlyDictionary<string, string> env, Action<Settings>? overrides = null, bool noAuth = false,
-        string? workingDir = null)
+        string? workingDir = null, Func<string>? defaultToken = null)
     {
         var path = configPath ?? DefaultConfigPath(env, workingDir);
         var data = ReadFile(path);
@@ -373,7 +389,7 @@ public static class SettingsLoader
         settings.Mqtt.Password = env.GetValueOrDefault(EnvMqttPassword) is { Length: > 0 } pw ? pw : null;
         overrides?.Invoke(settings);
         Validate(settings);
-        ResolveToken(settings, env);
+        ResolveToken(settings, env, defaultToken);
         return settings;
     }
 }

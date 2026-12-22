@@ -21,7 +21,7 @@
     <div class="card">
         <h3>Dongle</h3>
         <dl class="kv">
-            @foreach (var key in new[] { "link", "port", "fw", "fw_ok", "mode", "running", "uptime_s", "last_error" })
+            @foreach (var key in new[] { "link", "port", "fw", "fw_ok", "mode", "running", "uptime_s", "last_error", "recording_error" })
             {
                 <dt>@key</dt><dd>@_status?[key]</dd>
             }

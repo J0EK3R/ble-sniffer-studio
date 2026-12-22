@@ -24,6 +24,16 @@ generated from the Python code.
 | D13 | not ported | Python's unused firmware-twin parsers (`parse_connect_ind` etc.) |
 | D14 | UI | web UI and desktop window are additions; the Live table shows the newest 100-500 matching frames instead of a virtualised view of the whole buffer |
 | D15 | Windows | the token file under `%APPDATA%` is created by the app on first start; no DPAPI encryption |
+| D16 | UI | the Live view reads the newest 20,000 buffer frames at most (no total match count), so a refresh costs the same for any buffer size |
+
+## Known limits (not fixed, reviewed)
+
+- `get_frames since=0` copies the buffer under the engine lock (up to 1,000,000 references); the serial OS buffer
+  absorbs the pause. A bounded copy needs an engine API change and is left for a later release.
+- The link keeps one cancellation registration per reconnect until `stop` (tiny, bounded by the number of reconnects).
+- The login throttle is per client address only; there is no minimum token length.
+- `Microsoft.AspNetCore.App.Internal.Assets` (blazor.web.js in the Windows app) is pinned separately from the runtime;
+  keep both on the same 10.0 patch level when updating.
 
 ## Implementation choices
 

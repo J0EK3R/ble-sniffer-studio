@@ -18,6 +18,17 @@ public interface IStartupConfigSaver
 }
 
 /// <summary>
+/// Actions on the machine the UI runs on; only the desktop shell offers them (a browser downloads files instead).
+/// </summary>
+public interface IFileActions
+{
+    /// <summary>
+    /// Shows <paramref name="path"/> in the file manager of the operating system.
+    /// </summary>
+    void ShowInFolder(string path);
+}
+
+/// <summary>
 /// Facts about the running application shown on the status page.
 /// </summary>
 /// <param name="McpUrl">URL of the MCP endpoint, null when MCP is off.</param>
@@ -35,5 +46,6 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// <param name="Info">Static facts about the application.</param>
 /// <param name="MqttStatus">Provider of the MQTT state, null when MQTT is off.</param>
 /// <param name="Saver">Startup configuration persistence.</param>
+/// <param name="Files">Local file actions; set by the desktop shell, null in a browser session.</param>
 public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject>? MqttStatus,
-    IStartupConfigSaver? Saver);
+    IStartupConfigSaver? Saver, IFileActions? Files = null);

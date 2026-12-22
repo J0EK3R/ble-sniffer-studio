@@ -164,7 +164,8 @@ public sealed class StudioApp : IAsyncDisposable
     }
 
     /// <summary>
-    /// Orderly shutdown: MCP, MQTT (publishes offline), then the dongle (stops capture).
+    /// Orderly shutdown: MCP, MQTT (publishes offline), then the dongle (stops capture). Every step runs even if an
+    /// earlier one failed (the failure is logged): the dongle must always get its <c>stop</c> and be released.
     /// </summary>
     public async Task StopAsync()
     {
@@ -174,20 +175,42 @@ public sealed class StudioApp : IAsyncDisposable
         }
 
         _stopped = true;
-        if (_web is not null)
+        if (_web is { } web)
         {
-            await _web.StopAsync();
-            await _web.DisposeAsync();
+            await Step("web server", async () =>
+            {
+                await web.StopAsync().ConfigureAwait(false);
+                await web.DisposeAsync().ConfigureAwait(false);
+            }).ConfigureAwait(false);
         }
 
-        if (_mqtt is not null)
+        if (_mqtt is { } mqtt)
         {
-            await _mqtt.DisposeAsync(); // publishes offline
+            await Step("MQTT", async () => await mqtt.DisposeAsync().ConfigureAwait(false)).ConfigureAwait(false); // publishes offline
         }
 
-        await Engine.DisposeAsync();
+        await Step("engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)).ConfigureAwait(false);
         _log.LogInformation("stopped");
         _logs.Dispose();
+    }
+
+    /// <summary>
+    /// <see cref="StopAsync"/> for callers that must block, e.g. the exit handler of a UI thread: it runs on the thread
+    /// pool, so no continuation needs the (blocked) calling thread's synchronisation context.
+    /// </summary>
+    public void StopBlocking() => Task.Run(StopAsync).GetAwaiter().GetResult();
+
+    // Runs one shutdown step; a failure is logged and does not stop the following steps.
+    private async Task Step(string name, Func<Task> action)
+    {
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.LogError(ex, "shutdown of the {Step} failed", name);
+        }
     }
 
     /// <inheritdoc />

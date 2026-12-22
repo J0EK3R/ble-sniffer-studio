@@ -146,7 +146,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
 
         await _stop.CancelAsync();
         _queue.Writer.TryComplete();
-        await Task.WhenAll(Quiet(_pumpTask), Quiet(_connectionTask));
+        await Task.WhenAll(Quiet(_pumpTask), Quiet(_connectionTask)).ConfigureAwait(false);
         var connection = _connection;
         if (connection is not null)
         {
@@ -168,7 +168,8 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         _stop.Dispose();
     }
 
-    private static async Task Quiet(Task? task)
+    // Waits for a background task; its failure is logged but never rethrown (shutdown must go on).
+    private async Task Quiet(Task? task)
     {
         if (task is null)
         {
@@ -177,11 +178,15 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
 
         try
         {
-            await task;
+            await task.ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             // normal end
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.LogError(ex, "an MQTT background task had failed");
         }
     }
 
@@ -194,21 +199,22 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         DateTime? lastFailLog = null;
         while (!_stop.IsCancellationRequested)
         {
-            var connection = _factory.Create($"{_base}/availability");
+            IMqttConnection? connection = null;
             var lost = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            connection.Lost += reason => lost.TrySetResult(reason);
             try
             {
+                connection = CreateConnection();
+                connection.Lost += reason => lost.TrySetResult(reason);
                 await connection.ConnectAsync(_stop.Token);
             }
             catch (OperationCanceledException)
             {
-                await connection.DisposeAsync();
+                await DisposeQuietAsync(connection);
                 return;
             }
             catch (MqttConnectException ex)
             {
-                await connection.DisposeAsync();
+                await DisposeQuietAsync(connection);
                 _connectFailures++;
                 _lastError = ex.Message;
                 if (lastFailLog is null || DateTime.UtcNow - lastFailLog >= _options.FailLogInterval)
@@ -231,6 +237,27 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
             (_connectFailures, _lastError, lastFailLog) = (0, null, null);
             _log.LogInformation("MQTT connected to {Host}:{Port}", _settings.Host, _settings.Port);
             await ServeAsync(connection, lost.Task);
+        }
+    }
+
+    // Builds the client; a setup error (unreadable CA file, bad TLS options) counts as a failed connect attempt.
+    private IMqttConnection CreateConnection()
+    {
+        try
+        {
+            return _factory.Create($"{_base}/availability");
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or MqttConnectException))
+        {
+            throw new MqttConnectException($"cannot set up the connection: {ex.Message}");
+        }
+    }
+
+    private static async Task DisposeQuietAsync(IMqttConnection? connection)
+    {
+        if (connection is not null)
+        {
+            await connection.DisposeAsync();
         }
     }
 

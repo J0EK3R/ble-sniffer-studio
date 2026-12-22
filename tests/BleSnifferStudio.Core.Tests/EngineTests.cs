@@ -537,4 +537,105 @@ public class EngineTests
         Assert.Equal(total, frames.LastSeq);
         Assert.Equal(total, rig.Engine.Status()["counters"]!["frames"]!.Num());
     }
+
+    /// <summary>
+    /// A recording that fails (disk full, file removed) ends with a visible error; capture and the serial link go on.
+    /// </summary>
+    [Fact]
+    public async Task FailingRecordingEndsWithAnErrorAndCaptureContinues()
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        await rig.Engine.StartAsync();
+        rig.Engine.Recorder.WriterFactory = (_, _, _, _) => new ThrowingWriter();
+        rig.Engine.RecordStart("broken", "pcapng");
+        rig.Dongle.EmitBle(1000, 37, -50, 1, 0, Lines.AdvIndTest);
+        Assert.True(await rig.WaitSeqAsync(1));
+        var status = rig.Engine.Status();
+        Assert.Null(status["recording"]);
+        Assert.Contains("disk full", status["recording_error"]!.GetValue<string>());
+        Assert.Contains("disk full", status["last_error"]!.GetValue<string>());
+
+        // the reader thread survived: more frames arrive and the link was never re-opened
+        rig.Dongle.EmitBle(2000, 37, -50, 1, 0, Lines.AdvIndTest);
+        Assert.True(await rig.WaitSeqAsync(2));
+        Assert.Equal(0, rig.Engine.Link.Reconnects);
+        Assert.Equal(LinkStates.Connected, rig.Engine.LinkState);
+
+        // a new recording starts cleanly and clears the old error
+        rig.Engine.Recorder.WriterFactory = RecordingFiles.CreateWriter;
+        rig.Engine.RecordStart("good", "pcapng");
+        Assert.Null(rig.Engine.Status()["recording_error"]);
+        rig.Dongle.EmitBle(3000, 37, -50, 1, 0, Lines.AdvIndTest);
+        Assert.True(await rig.WaitSeqAsync(3));
+        Assert.Equal(1, rig.Engine.Status()["recording"]!["frames"]!.Num());
+    }
+
+    /// <summary>
+    /// A subscriber that throws neither stops the capture nor starves the other subscribers.
+    /// </summary>
+    [Fact]
+    public async Task FailingSubscriberDoesNotBreakTheLink()
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        await rig.Engine.StartAsync();
+        var healthy = new CountingSubscriber();
+        rig.Engine.Subscribe(new ThrowingSubscriber());
+        rig.Engine.Subscribe(healthy);
+        for (var i = 0; i < 3; i++)
+        {
+            rig.Dongle.EmitBle(1000 + i, 37, -50, 1, 0, Lines.AdvIndTest);
+        }
+
+        Assert.True(await rig.WaitSeqAsync(3));
+        Assert.Equal(3, healthy.Count);
+        Assert.Equal(0, rig.Engine.Link.Reconnects);
+    }
+
+    /// <summary>
+    /// The live view examines at most the newest scan window, so its cost does not grow with the buffer size.
+    /// </summary>
+    [Fact]
+    public async Task NewestFramesExamineABoundedWindow()
+    {
+        const int total = SnifferEngine.NewestScanWindow + 5_000;
+        await using var rig = await EngineRig.CreateAsync(bufferFrames: 50_000);
+        await rig.Engine.StartAsync();
+        for (var i = 0; i < total; i++)
+        {
+            rig.Dongle.EmitBle(1000 + i, 37, -50, 1, 0, Lines.AdvIndTest);
+        }
+
+        Assert.True(await rig.WaitSeqAsync(total));
+        var all = rig.Engine.GetNewestFrames(200, new JsonObject());
+        Assert.Equal(SnifferEngine.NewestScanWindow, all.Scanned);
+        Assert.Equal(200, all.Frames.Count);
+        Assert.Equal(total, all.Frames[0].Seq); // newest first
+        Assert.Equal(total - 199, all.Frames[^1].Seq);
+
+        var none = rig.Engine.GetNewestFrames(200, Obj("""{"name":"does-not-exist"}"""));
+        Assert.Empty(none.Frames);
+        Assert.Equal(SnifferEngine.NewestScanWindow, none.Scanned); // a rare filter still looks at the window only
+    }
+
+    // Packet writer whose disk is full.
+    private sealed class ThrowingWriter : IPacketWriter
+    {
+        public void WritePacket(long tsUs, byte[] payload, string? comment) => throw new IOException("disk full");
+    }
+
+    // Subscriber that always fails.
+    private sealed class ThrowingSubscriber : IFrameSubscriber
+    {
+        public void Offer(Frame frame) => throw new InvalidOperationException("subscriber broken");
+    }
+
+    // Subscriber that counts the frames it gets.
+    private sealed class CountingSubscriber : IFrameSubscriber
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void Offer(Frame frame) => Interlocked.Increment(ref _count);
+    }
 }

@@ -89,7 +89,13 @@ public sealed class WebAuth
     {
         lock (_lock)
         {
-            return Recent(client).Count >= MaxFailures;
+            var count = Recent(client).Count;
+            if (count == 0)
+            {
+                _failures.Remove(client); // idle clients (e.g. a network scan) must not accumulate
+            }
+
+            return count >= MaxFailures;
         }
     }
 

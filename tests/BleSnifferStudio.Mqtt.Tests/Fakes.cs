@@ -76,7 +76,11 @@ public sealed class FakeFactory : IMqttConnectionFactory
 
     public volatile FakeConnection? Current;
 
-    public IMqttConnection Create(string willTopic) => new FakeConnection(this, willTopic);
+    // Set to make Create fail like a client that cannot be set up (unreadable CA file).
+    public volatile bool FailCreate;
+
+    public IMqttConnection Create(string willTopic) =>
+        FailCreate ? throw new IOException("cannot read the CA file") : new FakeConnection(this, willTopic);
 
     public List<Published> Snapshot() => [.. Messages];
 }
