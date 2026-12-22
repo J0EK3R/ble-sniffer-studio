@@ -79,7 +79,7 @@ control), the device address and the app identifier (3 bytes each). The 8 byte c
 encrypted with a cipher keyed by the 16 bit random value that is its first two bytes; the dissector decrypts it
 (nibble swaps, XOR, substitution table, all from the public documentation) and shows random value, throttle
 (positive = forward), steering (negative = left) and lights (front / rear). The decrypted block is marked as
-`Encrypted | Generated`: its bytes are not on air as shown.
+`Generated`: its bytes are not on air as shown.
 
 Revision 2 sends the telegram plain: command (`AA` connect, `BB` control), constant `11 11`, device id, app id,
 throttle and steering XORed with the checksum, lights, checksum (sum of the clear bytes), sequence, footer `CC B8 92`

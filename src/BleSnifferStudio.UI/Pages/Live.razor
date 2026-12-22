@@ -280,7 +280,7 @@
     {
         _selected = frame;
         _node = null;
-        _tree = Studio.Engine.Dissection is { } source && frame.Kind == FrameKinds.Ble ? source.Dissect(frame) : null;
+        _tree = Studio.Engine.Dissection is { } source && frame.Kind is FrameKinds.Ble or FrameKinds.Xn ? source.Dissect(frame) : null;
     }
 
     private void SelectNode(FieldNode? node) => _node = node;

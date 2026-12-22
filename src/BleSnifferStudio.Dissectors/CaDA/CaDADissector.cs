@@ -206,7 +206,7 @@ public sealed class CaDADissector : IHeuristicDissector
     // The decrypted channel block of a control telegram.
     private static void ChannelBlock(FieldTreeBuilder tree, byte[] clear, Func<int, int, ByteRange> range)
     {
-        tree.Begin("Channel block (decrypted)", Abbrev + ".block", FieldValue.OfBytes(clear), Hex(clear), range(8, 8), NodeFlags.Encrypted | NodeFlags.Generated);
+        tree.Begin("Channel block (decrypted)", Abbrev + ".block", FieldValue.OfBytes(clear), Hex(clear), range(8, 8), NodeFlags.Generated);
         var random = clear[0] | (clear[1] << 8);
         tree.Add("Random value (key)", Abbrev + ".random", FieldValue.OfUInt((ulong)random), $"0x{random:X4}", range(8, 2));
         tree.Add("Throttle", Abbrev + ".throttle", FieldValue.OfInt(128 - clear[2]), ThrottleText(clear[2]) + $" (byte 0x{clear[2]:X2})", range(10, 1));
