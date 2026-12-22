@@ -33,6 +33,7 @@ generated from the Python code.
 | D22 | dissection | advertising vendor protocols (MouldKing family, PowerBox) are decoded by a separate project; the legacy `decoded` fields are unchanged, the summary of a recognised frame names the vendor protocol ([vendor protocols](vendor-protocols.md)) |
 | D23 | simulation | the simulated dongle additionally sends four vendor sample frames (one per half second); the three existing advertisers are unchanged |
 | D24 | MQTT / export | decoded topics, `export_decoded` and `get_decoded_frames` add a `flags` list (warning, inferred, ...) whenever the content of a frame is not certain |
+| D25 | simulation | the simulated GATT session carries a hub text protocol session (handshake, version, speed, position) instead of neutral ASCII text |
 
 ## Known limits (not fixed, reviewed)
 

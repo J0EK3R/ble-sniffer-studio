@@ -1,0 +1,645 @@
+{
+ "source": "Test vector tables of the public protocol documentation of the two hubs (message text, direction, parsed command and payload). Provenance as stated per row in the tables: verified-on-hardware, documented (captured sequence quoted by the documentation) or constructed.",
+ "vectors": [
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T041AABBW"
+   ],
+   "direction": "app \u2192 hub",
+   "parsed": [
+    "1",
+    "AABB"
+   ],
+   "provenance": "documented",
+   "note": "`1`, `AABB`",
+   "cell": "`T041AABBW`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T01711W"
+   ],
+   "direction": "hub \u2192 app",
+   "parsed": [
+    "71",
+    "1"
+   ],
+   "provenance": "documented",
+   "note": "`71`, `1`",
+   "cell": "`T01711W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T00EW",
+    "T067E410012W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7E",
+    "410012"
+   ],
+   "provenance": "documented",
+   "note": "`7E`, `410012` \u2192 hardware 4, edition 12 \u2192 H4.0, V1.1.2",
+   "cell": "`T00EW` / `T067E410012W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T00CW",
+    "T027C02W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7C",
+    "02"
+   ],
+   "provenance": "documented",
+   "note": "`7C`, `02` \u2192 port B not connected",
+   "cell": "`T00CW` / `T027C02W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T006W",
+    "T15760B0100030003+0279E999W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "76",
+    "0B0100030003+0279E999"
+   ],
+   "provenance": "documented",
+   "note": "`76`, `0B0100030003+0279E999`",
+   "cell": "`T006W` / `T15760B0100030003+0279E999W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T01F1W",
+    "T017F1W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7F",
+    "1"
+   ],
+   "provenance": "documented",
+   "note": "`7F`, `1` \u2192 stall protection on (answer constant)",
+   "cell": "`T01F1W` / `T017F1W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T01F0W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "F",
+    "0"
+   ],
+   "provenance": "constructed",
+   "note": "`F`, `0` \u2192 stall protection off (constructed)",
+   "cell": "`T01F0W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T02A01W",
+    "T0A7A1-00336153W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7A",
+    "1-00336153"
+   ],
+   "provenance": "documented",
+   "note": "`7A`, `1-00336153` \u2192 A at \u22123367251",
+   "cell": "`T02A01W` / `T0A7A1-00336153W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T02804W",
+    "T027800W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "78",
+    "00"
+   ],
+   "provenance": "documented",
+   "note": "`78`, `00`",
+   "cell": "`T02804W` / `T027800W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T002W",
+    "T0072W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "72"
+   ],
+   "provenance": "constructed",
+   "note": "`72`, empty payload \u2192 disconnect (response constructed)",
+   "cell": "`T002W` / `T0072W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T00BW",
+    "T487B+000186A0-000186A0+000186A0-000186A0+000186A0-000186A0+000186A0-000186A0W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7B"
+   ],
+   "provenance": "constructed",
+   "note": "`7B`, 8 items of sign + hex8, per port maximum then minimum (constructed)",
+   "cell": "`T00BW` / `T487B+000186A0-000186A0+000186A0-000186A0+000186A0-000186A0+000186A0-000186A0W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T14901+000186A0-000186A0W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "9"
+   ],
+   "provenance": "constructed",
+   "note": "`9`, limits +100000 / \u2212100000 on port A (constructed, unverified)",
+   "cell": "`T14901+000186A0-000186A0W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T0Ba04+00000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "a"
+   ],
+   "provenance": "constructed",
+   "note": "`a`, value 0 for port C (constructed, unverified)",
+   "cell": "`T0Ba04+00000000W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T02b32W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "b"
+   ],
+   "provenance": "constructed",
+   "note": "`b`, 50 % (constructed, unverified)",
+   "cell": "`T02b32W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T14400000000000000000000W"
+   ],
+   "direction": "app \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "documented",
+   "note": "`4`, all stop",
+   "cell": "`T14400000000000000000000W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T303CFFF00024414800000000000800000000000800000000000W"
+   ],
+   "direction": "app \u2192 hub",
+   "parsed": [
+    "3",
+    "0x4FFF"
+   ],
+   "provenance": "documented",
+   "note": "`3`, A \u2192 +148500 at speed `0x4FFF`",
+   "cell": "`T303CFFF00024414800000000000800000000000800000000000W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T027300W"
+   ],
+   "direction": "hub \u2192 app",
+   "parsed": [
+    "73",
+    "00"
+   ],
+   "provenance": "documented",
+   "note": "`73`, `00` \u2192 position move finished",
+   "cell": "`T027300W`"
+  },
+  {
+   "doc": "MKH4.0.md \u00a76",
+   "messages": [
+    "T027408W"
+   ],
+   "direction": "hub \u2192 app",
+   "parsed": [
+    "74",
+    "08"
+   ],
+   "provenance": "documented",
+   "note": "`74`, `08` \u2192 port D stopped by the hub",
+   "cell": "`T027408W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T041AABBW",
+    "T01712W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "71",
+    "2"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`71`, `2` \u2192 handshake (verified)",
+   "cell": "`T041AABBW` / `T01712W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T00EW",
+    "T067E610011W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7E",
+    "610011"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7E`, `610011` \u2192 hardware 6, edition 11 \u2192 H6.0, V1.1.1 (verified)",
+   "cell": "`T00EW` / `T067E610011W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T006W",
+    "T0076W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "76"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`76`, empty payload (verified)",
+   "cell": "`T006W` / `T0076W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T01F1W",
+    "T017F1W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7F",
+    "1"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7F`, `1` \u2192 stall protection on (verified)",
+   "cell": "`T01F1W` / `T017F1W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T00CW",
+    "T027C3CW"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7C",
+    "3C"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7C`, `3C` \u2192 no motor on C, D, E, F (verified)",
+   "cell": "`T00CW` / `T027C3CW`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T00CW",
+    "T027C0FW"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7C",
+    "0F"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7C`, `0F` \u2192 no motor on A, B, C, D (verified 2026-12-20)",
+   "cell": "`T00CW` / `T027C0FW`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E4000000000000000000000000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`4`, all six ports stop, 35 characters (verified)",
+   "cell": "`T1E4000000000000000000000000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E404CCC0000000000000000000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`4`, A forward 0.6 (verified)",
+   "cell": "`T1E404CCC0000000000000000000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E40CCCC0000000000000000000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`4`, A reverse 0.6 (verified)",
+   "cell": "`T1E40CCCC0000000000000000000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E40000004CCC00000000000000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`4`, B forward 0.6 (verified)",
+   "cell": "`T1E40000004CCC00000000000000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E40000000000000000000004CCC00000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`4`, E forward 0.6 (verified 2026-12-20)",
+   "cell": "`T1E40000000000000000000004CCC00000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E4000000000000000000000000004CCCW"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`4`, F forward 0.6 (verified 2026-12-20)",
+   "cell": "`T1E4000000000000000000000000004CCCW`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T027401W"
+   ],
+   "direction": "hub \u2192 controller",
+   "parsed": [
+    "74",
+    "01"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`74`, `01` \u2192 port A stopped by the hub (no motor on port A; verified 2026-12-20)",
+   "cell": "`T027401W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T1E407FFF0000000000000000000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "4"
+   ],
+   "provenance": "constructed",
+   "note": "`4`, A full forward (constructed)",
+   "cell": "`T1E407FFF0000000000000000000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T483CFFF00024414800000000000800000000000800000000000800000000000800000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "3"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`3`, A \u2192 +148500 (+90\u00b0), 77 characters (verified)",
+   "cell": "`T483CFFF00024414800000000000800000000000800000000000800000000000800000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T4834FFF00024414800000000000800000000000800000000000800000000000800000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "3"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`3`, A \u2192 \u2212148500 (\u221290\u00b0) (verified)",
+   "cell": "`T4834FFF00024414800000000000800000000000800000000000800000000000800000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T027301W"
+   ],
+   "direction": "hub \u2192 controller",
+   "parsed": [
+    "73",
+    "01"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`73`, `01` \u2192 move of port A ended by the hub, seen after a port-A move (verified)",
+   "cell": "`T027301W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T027300W"
+   ],
+   "direction": "hub \u2192 controller",
+   "parsed": [
+    "73",
+    "00"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`73`, `00` \u2192 position message processed, after every `3` on E and F, also for dropped targets (verified 2026-12-20)",
+   "cell": "`T027300W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T4838000000000008000000000008000000000008000000000008000000000004FFF0000203AW"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "3"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`3`, F \u2192 \u22128250 (\u22125\u00b0), pre-message of section 3.2.2 (verified 2026-12-20)",
+   "cell": "`T4838000000000008000000000008000000000008000000000008000000000004FFF0000203AW`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T483800000000000800000000000800000000000800000000000800000000000CFFF00000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "3"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`3`, F \u2192 0 (verified 2026-12-20)",
+   "cell": "`T483800000000000800000000000800000000000800000000000800000000000CFFF00000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T483800000000000800000000000800000000000800000000000800000000000800000000000W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "3"
+   ],
+   "provenance": "constructed",
+   "note": "`3`, all idle (constructed)",
+   "cell": "`T483800000000000800000000000800000000000800000000000800000000000800000000000W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T02A01W",
+    "T0A7A1+0002404BW"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7A",
+    "1+0002404B"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7A`, `1+0002404B` \u2192 A at +147531 (verified)",
+   "cell": "`T02A01W` / `T0A7A1+0002404BW`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T02A03W",
+    "T0A7A1-0021B79DW",
+    "T0A7A2-00356262W"
+   ],
+   "direction": "request / responses",
+   "parsed": [
+    "7A"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7A`, A at \u22122209693 and B at \u22123498594, one answer per port (verified)",
+   "cell": "`T02A03W` / `T0A7A1-0021B79DW` + `T0A7A2-00356262W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T02A30W",
+    "T0A7A5-00000331W"
+   ],
+   "direction": "request / responses",
+   "parsed": [
+    "7A"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7A`, E at \u2212817 (\u2248 \u22120.5\u00b0) and an answer for F, one answer per port (verified 2026-12-20)",
+   "cell": "`T02A30W` / `T0A7A5-00000331W` + `T0A7A6\u2026W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T02A20W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7A",
+    "6"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7A`, motor digit `6` for port F (verified; empty ports report 0 or small values)",
+   "cell": "`T02A20W` / `T0A7A6\u2026W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T00BW",
+    "T6C7B+00000000+00000000+000F4240-000F4240+000F4240-000F4240+000F4240-000F4240+000F4240-000F4240+000F4240-000F4240W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "7B"
+   ],
+   "provenance": "verified-on-hardware",
+   "note": "`7B`, 12 items of sign + hex8, 108 characters (verified; layout see section 3.4)",
+   "cell": "`T00BW` / `T6C7B+00000000+00000000+000F4240-000F4240+000F4240-000F4240+000F4240-000F4240+000F4240-000F4240+000F4240-000F4240W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T14910+000186A0-000186A0W"
+   ],
+   "direction": "controller \u2192 hub",
+   "parsed": [
+    "9"
+   ],
+   "provenance": "constructed",
+   "note": "`9`, limits +100000 / \u2212100000 on port E (constructed)",
+   "cell": "`T14910+000186A0-000186A0W`"
+  },
+  {
+   "doc": "MKH6.0.md \u00a78",
+   "messages": [
+    "T002W",
+    "T0072W"
+   ],
+   "direction": "request / response",
+   "parsed": [
+    "72"
+   ],
+   "provenance": "constructed",
+   "note": "`72`, empty payload \u2192 disconnect (constructed)",
+   "cell": "`T002W` / `T0072W`"
+  }
+ ]
+}

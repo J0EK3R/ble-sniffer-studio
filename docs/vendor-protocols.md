@@ -69,3 +69,43 @@ dissector shows them but are marked uncertain.
   states which relation holds.
 - The simulated dongle sends four sample frames (6 channel command, 8 channel command, PowerBox command, MK4.0 / MK5.0
   connect) so the UI and the tests show the decoding without hardware.
+
+## GATT protocols (service 0xAE3A)
+
+| Dissector | Protocols |
+|---|---|
+| `vendor.mkh` (`mkh.*`) | hub text protocol of the MKH4.0 and MKH6.0 hubs: messages `T` + length + command + payload + `W` on the write characteristic 0xAE3B, answers on the notify characteristic 0xAE3C |
+| same dissector (`diy.*`, protocol `mkdiy`) | binary 18 byte frame `CC AA BB 01 ...` of the DIY module on 0xAE3B |
+
+**Evidence.** The dissector is selected by the characteristic UUID (table `att.value`, keys `AE3B` / `AE3C`), so the handle must
+have been learned from a discovery (captured in this connection, or cached from an earlier connection to the same device).
+A value of a handle with no known characteristic gets the note "the characteristic of this handle is not known ... no device
+protocol is applied" and stays raw bytes. The advertised device name is not consulted. Both device kinds use the same
+characteristic; the payload form tells them apart (the documentation describes them as incompatible): text `T..W` or the
+binary header `CC AA BB`. The hubs 4.0 and 6.0 share the text protocol; the port count (4 or 6) follows from the length of
+the speed and position messages and from the hardware digit in the version answer.
+
+**Stream framing.** A message may be split over several 20 byte writes, and several messages may share one notification.
+`MkhFramer` (registered through `IDissectorRegistrar.RegisterFramer`) keeps one bounded state (261 bytes) per connection and
+characteristic handle, at ingest time, in capture order. The result of each value (messages completed, characters waiting,
+bytes skipped) is stored in the packet's annotation, so the Live and MCP views show "partial message (n characters so far)"
+for the first writes and the whole message at the last one, in a derived buffer "Message n". Characters before a `T` are
+skipped (the documented single ACK byte `0x01` is such a character); a character that cannot belong to a message drops it
+and the framer resynchronises. After a gap (missed connection events), a possible repetition or an uncertain SDU the
+buffered partial message is dropped, and a message that has a doubtful value among its parts is marked `(uncertain)`
+(flag `warning`). A new connection starts with fresh state.
+
+**Meaning.** All commands of the documentation are decoded (handshake, version, status, speed, position, limits, position
+read, reset, stall protection, strength, configuration, disconnect, firmware mode) with typed fields
+(`mkh.speed.a` ... `.f`, `mkh.target.*`, `mkh.mask`, `mkh.version`, ...). Commands that the documentation marks as derived
+(`2 5 9 a b D` and their answers) carry the note "layout was not verified on a real hub". Unknown commands and layouts that
+do not fit are shown as raw text with a warning, not guessed. The DIY frame shows the four speed bytes as offsets from the
+neutral value 0x80 (which direction is forward is not documented), the checksum (documented rule) and the footer; a wrong
+checksum marks the frame uncertain.
+
+**Vectors.** `tests/vectors/dissect/mkh-documented.json` holds the test vector tables of the two hub documents (46 rows;
+provenance per row: verified on hardware, documented, constructed). The 7 DIY frames and the worked checksum examples come
+from the DIY documentation.
+
+**Not covered.** The advertised name prefixes (`YX-01` ...) and the advertised service 0xAF30 are not evaluated. Notifications
+of the DIY module (content unknown in the documentation) are shown as raw text/bytes.

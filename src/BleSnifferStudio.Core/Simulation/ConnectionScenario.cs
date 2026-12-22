@@ -180,6 +180,7 @@ public sealed class ConnectionScenario
             Flush();
             _event += 3; // three connection events without any captured packet
             _clockUs += 3L * _o.Interval * 1250;
+            Message("T14400000000000000000000W", null); // the first chunk follows the gap: the message started in a doubtful value
         }
     }
 

@@ -33,6 +33,10 @@ Stateful work (connection tracking, reassembly, request matching) happens once p
 thread and is stored in `Frame.Link`. Dissectors are stateless readers of that annotation, so a tree can be rebuilt at
 any time and in any order. `[dissect] enabled = false` disables both tiers.
 
+Stream framers (`IValueFramer`, registered by a module) belong to tier 1: they assemble messages that a device splits over
+several writes or notifications, one bounded state per connection and characteristic, reset after gaps and doubtful packets
+(see [vendor protocols](vendor-protocols.md#gatt-protocols-service-0xae3a)).
+
 ## Display filter
 
 The Live page (field "display filter"), `get_decoded_frames` and `export_decoded` accept a Wireshark-like expression
