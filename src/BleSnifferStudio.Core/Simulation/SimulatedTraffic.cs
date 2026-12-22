@@ -37,6 +37,18 @@ public sealed class SimulatedTraffic : IAsyncDisposable
 
     private const int VendorEveryTicks = 5;
 
+    // XN297L remote frames in turn, one per tick: a generic remote frame, then the documented example frames of the MK4.0
+    // handset (bind, neutral control) and the SCM8 handset (bind, neutral control). RF channel, address in TX_ADDR order
+    // and payload as written to the FIFO.
+    private static readonly (int Channel, byte[] Address, byte[] Payload)[] XnSamples =
+    [
+        (-1, [0xC1, 0xC2, 0xC3, 0xC4, 0xC5], []),
+        (11, [0x8C, 0x03, 0x4B, 0x44, 0x48], [0x43, 0xEB, 0x00, 0x00, 0x00]),
+        (23, [0x8C, 0x6C, 0xDB, 0x6E, 0x0E], [0x43, 0xEB, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80]),
+        (11, [0xE4, 0x83, 0x4A, 0x58, 0x34], [0x22, 0x5B, 0x00]),
+        (16, [0xE4, 0x8C, 0x54, 0x56, 0x90], [0x22, 0x5B, 0x80, 0x80, 0x80, 0x80, 0x00, 0x04]),
+    ];
+
     // Address of the simulated remote control (LSB first).
     private static readonly byte[] VendorAddress = [0x5E, 0x4D, 0x3C, 0x2B, 0x1A, 0x0F];
 
@@ -85,7 +97,7 @@ public sealed class SimulatedTraffic : IAsyncDisposable
         }
     }
 
-    // One tick: three advertising packets in BLE mode, one remote frame in XN297L mode.
+    // One tick: three advertising packets in BLE mode, one remote frame (next sample of the cycle) in XN297L mode.
     private void EmitTick()
     {
         var nowUs = _clock.ElapsedTicks * 1_000_000 / Stopwatch.Frequency;
@@ -109,8 +121,9 @@ public sealed class SimulatedTraffic : IAsyncDisposable
         }
         else
         {
-            byte[] payload = [0x7D, (byte)_tick, 0x34, 0x88, 0x88, 0x88];
-            _dongle.EmitXn(t, 2 + 24 * (_tick % 3), -55, [0xC1, 0xC2, 0xC3, 0xC4, 0xC5], payload);
+            var (channel, address, sample) = XnSamples[_tick % XnSamples.Length];
+            byte[] payload = sample.Length > 0 ? sample : [0x7D, (byte)_tick, 0x34, 0x88, 0x88, 0x88];
+            _dongle.EmitXn(t, channel >= 0 ? channel : 2 + 24 * (_tick % 3), -55, address, payload);
         }
     }
 

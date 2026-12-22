@@ -13,6 +13,7 @@ public sealed class BleDissectorModule : IDissectorModule
     public void Register(IDissectorRegistrar registrar)
     {
         registrar.Register("frame", "ble", new LinkLayerDissector());
+        registrar.Register("frame", "xn", new XnFrameDissector());
         registrar.Register("l2cap", "pdu", new L2capDissector());
         registrar.Register("l2cap.cid", "0004", new AttDissector());
         registrar.Register("l2cap.cid", "0005", new L2capSignalingDissector());

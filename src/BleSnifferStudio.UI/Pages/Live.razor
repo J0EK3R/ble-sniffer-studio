@@ -288,7 +288,7 @@
     // Info column: the protocol summary of a BLE frame, else the legacy free text. Summaries are computed once per row, except those of open SDU fragments.
     private string InfoText(Row row)
     {
-        if (Studio.Engine.Dissection is not { } source || row.Frame.Kind != FrameKinds.Ble)
+        if (Studio.Engine.Dissection is not { } source || row.Frame.Kind is not (FrameKinds.Ble or FrameKinds.Xn))
         {
             return FrameView.Info(row.Compact);
         }

@@ -35,8 +35,18 @@ public sealed record DissectorInfo(string Id, string Name, string Version = "1",
 /// <param name="Link">Result of the ingest analysis (null when there was none).</param>
 /// <param name="Event">Connection event counter of a data channel packet.</param>
 /// <param name="Anchor">True for the first packet of a connection event.</param>
+/// <param name="Xn">Decoded XN297L frame (null for BLE frames).</param>
 public sealed record DissectContext(string Kind, string Direction, int? Channel, int? Rssi, bool CrcOk, LinkAnnotation? Link,
-    int? Event = null, bool Anchor = false);
+    int? Event = null, bool Anchor = false, XnInfo? Xn = null);
+
+/// <summary>
+/// What the decoder found in an XN297L frame.
+/// </summary>
+/// <param name="Address">Address in TX_ADDR order (the order the transmitter writes it).</param>
+/// <param name="Payload">Payload bytes as written to the transmit FIFO.</param>
+/// <param name="CrcRx">CRC found in the frame.</param>
+/// <param name="CrcCalc">CRC calculated over address and payload.</param>
+public sealed record XnInfo(byte[] Address, byte[] Payload, int CrcRx, int CrcCalc);
 
 /// <summary>
 /// The bytes a dissector looks at.

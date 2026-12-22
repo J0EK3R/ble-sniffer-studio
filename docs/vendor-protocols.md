@@ -93,6 +93,29 @@ telegrams of the public documentation; the two car answers are built from the do
 and the team's Wireshark dissector agree except for one step of the Lua inverse cipher (swap 0x08 reads a wrong byte
 there); the documented cipher is used. The simulated dongle sends three CaDA frames.
 
+## XN297L handsets (MK4.0, SCM8)
+
+The original 2.4 GHz handsets of the MK4.0 and the SCM8 are not advertising data: they send native XN297L frames
+(capture them in XN297L mode with a 5 byte address and automatic payload length). The frame layer of the core
+(`xn.*`: frequency, address in TX_ADDR order, payload, CRC16) hands the payload to the table `xn.payload`, where
+`XnHandsetDissector` (`mk4remote.*`, `scm8remote.*`) recognises a handset by the four address bytes after the identity byte
+and the payload length:
+
+| Device | Phase | Address (TX_ADDR) | Payload |
+|---|---|---|---|
+| MK4.0 handset | bind | `<id> 03 4B 44 48` | 5 bytes: ID, `00 00 00` |
+| MK4.0 handset | control | `<id> 6C DB 6E 0E` | 8 bytes: ID, CH1 to CH6 (0x80 neutral) |
+| SCM8 handset | bind | `<id> 83 4A 58 34` | 3 bytes: ID, `00` |
+| SCM8 handset | control | `<id> 8C 54 56 90` | 8 bytes: ID, sticks A to D (0x80 neutral), button bits E to H, toggle bits |
+
+Which stick or button belongs to a channel of the MK4.0 handset is not determined by the documentation: its channels
+are shown as CH1 to CH6. The SCM8 buttons follow the documented mapping (E1, E2, F1, ...); each toggle bit flips the
+direction of one port A to D in the receiver, whether a set bit means "reversed" is not documented. A frame whose CRC
+does not check out is not decoded by the core (no valid length), so it is never labelled as a handset.
+Vectors: `tests/vectors/dissect/xn-handsets-documented.json` (the complete example frames of the public documentation;
+decoding them also confirms scrambler, bit order and CRC of the frame layer). The simulated dongle sends the four
+sample frames (bind and neutral control of each handset) in XN297L mode.
+
 ## GATT protocols (service 0xAE3A)
 
 | Dissector | Protocols |

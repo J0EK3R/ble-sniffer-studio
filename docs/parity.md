@@ -51,3 +51,5 @@ generated from the Python code.
 - Settings are read with Tomlyn and converted to JSON nodes, so the config validation messages stay identical.
 - UI: Blazor class library shared by the browser UI and the WPF shell (see [ui.md](ui.md), [platforms.md](platforms.md)).
 | D26 | simulation | the simulated dongle sends three CaDA RaceCar sample frames (two revision 1, one revision 2) in the cycle of vendor frames |
+| D27 | dissection | XN297L frames with a decoded address and payload are dissected as a field tree (`xn.*`, previously a flat list of the decoded fields); the packet list shows a summary only for recognised device protocols |
+| D28 | simulation | in XN297L mode the simulated dongle cycles through the generic remote frame and the four documented handset sample frames |
