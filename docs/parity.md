@@ -22,10 +22,12 @@ generated from the Python code.
 | D11 | HTTP | verbs other than GET/POST answer 405 (Python: 501); an invalid `Content-Length` is rejected by Kestrel with a plain 400 (no JSON body) |
 | D12 | recorder | flushes on the next write after 0.5 s like Python, no timer |
 | D13 | not ported | Python's unused firmware-twin parsers (`parse_connect_ind` etc.) |
+| D14 | UI | web UI and desktop window are additions; the Live table shows the newest 100-500 matching frames instead of a virtualised view of the whole buffer |
+| D15 | Windows | the token file under `%APPDATA%` is created by the app on first start; no DPAPI encryption |
 
 ## Implementation choices
 
 - Hand written command line parser (no System.CommandLine) and a small rotating file logger (no Serilog): the flag set
   is small and fixed, and it keeps the dependency list short.
 - Settings are read with Tomlyn and converted to JSON nodes, so the config validation messages stay identical.
-- The UI projects and the Windows start project are not part of this version (see [architecture.md](architecture.md)).
+- UI: Blazor class library shared by the browser UI and the WPF shell (see [ui.md](ui.md), [platforms.md](platforms.md)).

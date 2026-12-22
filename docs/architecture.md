@@ -1,8 +1,9 @@
 # Architecture
 
 ```
-Cli  ->  Host  ->  Mcp   ->  Core
-              \->  Mqtt  ->  Core
+Cli, App.Windows -> Host -> Mcp  -> Core
+                        -> Mqtt -> Core
+                        -> UI   -> Core, Mcp
 ```
 
 | Project | Responsibility |
@@ -10,6 +11,8 @@ Cli  ->  Host  ->  Mcp   ->  Core
 | `Core` | protocol and decoder, ring buffer, device registry, filters, settings, recording (pcapng/pcap), dongle link, `SnifferEngine`, simulated dongle. No ASP.NET and no UI reference (checked by `ArchitectureTests`). |
 | `Mcp` | JSON-RPC dispatcher (`McpDispatcher`), schema validation, the 16 tools. Transport neutral: takes bytes, returns status and body. |
 | `Mqtt` | `MqttPublisher` (frames, retained status, last will), token buckets, de-duplication; `IMqttConnection` abstracts MQTTnet. |
+| `UI` | Razor class library with all pages; depends on `Core` and `Mcp` (tool call records) only, talks to the engine through `StudioContext`. |
+| `App.Windows` | WPF window hosting the UI in a BlazorWebView; runs the same `StudioApp` as the CLI. |
 | `Host` | `StudioApp`: builds engine, MQTT and the Kestrel listener (`/mcp`, `/healthz`), logging, shutdown order. |
 | `Cli` | `ble-sniffer-studio` executable: argument parsing, exit codes, signal handling. |
 
@@ -36,9 +39,3 @@ so a frame cannot slip in between the scan and the wait.
 advertisers and a remote control. `--simulate` uses both. Golden vectors in `tests/vectors` are generated from the
 Python bridge by `tools/export-vectors.py` and pin down decoder output, filters, pcap bytes, MQTT topics and the tool
 list.
-
-## Planned
-
-The UI (Blazor, shared Razor class library, hosted in a WPF `BlazorWebView` and served to browsers by the same
-Kestrel listener) and the Windows start project follow; `Core`, `Mcp`, `Mqtt` and `Host` are already UI free so that
-both can reuse them.

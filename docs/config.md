@@ -57,8 +57,8 @@ Secrets never belong into the file: a `token` or `password` key is rejected.
 
 `[mcp]`: `enabled`, `host`, `port` (8780), `token_file`, `max_wait_s` (120), `max_response_chars` (30000).
 
-`[web]`: `enabled` (true). One Kestrel listener serves MCP, `/healthz` and the web UI; the UI itself arrives with a
-later version.
+`[web]`: `enabled` (true). One Kestrel listener serves MCP, `/healthz` and the web UI (see [ui.md](ui.md)); it exists
+only while MCP is enabled.
 
 `[mqtt]`: `enabled`, `host`, `port` (0 = 1883, or 8883 with TLS), `username`, `tls`, `cafile`, `insecure`, `client_id`,
 `id` (topic id, default host name), `prefix` (`ble-sniffer`), `keepalive`, `status_interval_s`. `[mqtt.limits]`:

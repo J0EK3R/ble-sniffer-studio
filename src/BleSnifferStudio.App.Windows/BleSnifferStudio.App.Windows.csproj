@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Windows start project: a WPF window that shows the shared Razor UI in a BlazorWebView (WebView2) and runs the
+       same application host as the CLI, so MCP stays available while the window is open. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>BleSnifferStudio.App.Windows</RootNamespace>
+    <AssemblyName>ble-sniffer-studio-app</AssemblyName>
+    <!-- lets the Linux CI job and developers without Windows compile this project -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Wpf" />
+    <PackageReference Include="System.Management" />
+    <!-- _framework/blazor.web.js for browsers that open the web UI of this process -->
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- blazor.web.js is served from wwwroot next to the exe when a browser opens the web UI of this process -->
+    <Content Include="$(PkgMicrosoft_AspNetCore_App_Internal_Assets)\_framework\blazor.web.js" Link="wwwroot\_framework\blazor.web.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
+    <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />
+  </ItemGroup>
+</Project>

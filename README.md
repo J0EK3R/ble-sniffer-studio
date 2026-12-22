@@ -1,11 +1,19 @@
 # ble-sniffer-studio
 
-C# / .NET 10 application for the nRF52840 BLE / XN297L sniffer dongle: serial capture, MCP server (for Claude),
-MQTT publisher, pcapng recording. Runs headless as a command line program on Windows and Linux. A desktop and web
-UI follow.
+C# / .NET 10 application for the nRF52840 BLE / XN297L sniffer dongle: live capture, device table, MCP server for
+Claude, MQTT publisher and pcapng recording. It runs as a Windows desktop app, as a headless command line program
+(Windows and Linux) and serves the same UI to a web browser.
 
-It reproduces the behaviour of the Python `ble-sniffer-bridge` (same MCP tools, MQTT topics and configuration), see
-[docs/parity.md](docs/parity.md).
+![Live view](docs/images/live-light.png)
+
+## Features
+
+- Live frame table with filters, marks, detail view and hex dump; device table; configuration of both radio modes
+- Recording (pcapng / pcap) and export of the ring buffer, openable in Wireshark
+- MCP server (16 tools) on `127.0.0.1:8780` with bearer token
+- MQTT publisher with retained status and last will
+- Same behaviour as the Python `ble-sniffer-bridge` ([parity](docs/parity.md))
+- Works without hardware: `--simulate` runs a simulated dongle
 
 ## Quick start
 
@@ -13,13 +21,18 @@ It reproduces the behaviour of the Python `ble-sniffer-bridge` (same MCP tools, 
 dotnet run --project src/BleSnifferStudio.Cli -- --simulate --no-auth
 ```
 
-starts the application with a simulated dongle and serves MCP on `http://127.0.0.1:8780/mcp`.
+then open <http://127.0.0.1:8780/>. Windows users take the app from the CI artifacts and follow
+[docs/windows-checklist.md](docs/windows-checklist.md).
 
 ## Documentation
 
-- [Development, build and test](docs/development.md)
-- [Architecture](docs/architecture.md)
+- [Windows checklist (real dongle)](docs/windows-checklist.md)
+- [UI guide](docs/ui.md)
 - [Configuration](docs/config.md)
+- [MCP tools](docs/mcp-tools.md)
+- [Architecture](docs/architecture.md)
+- [Platforms and packaging](docs/platforms.md)
+- [Development, build and test](docs/development.md)
 - [Parity with the Python bridge](docs/parity.md)
 
 MIT licence, see [LICENSE](LICENSE).

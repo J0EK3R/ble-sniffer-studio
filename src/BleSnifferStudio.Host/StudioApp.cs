@@ -152,6 +152,7 @@ public sealed class StudioApp : IAsyncDisposable
             await StartHttpAsync(_dispatcher, ct); // binds first: a taken port must not touch the dongle
         }
 
+        _context ??= CreateContext(false); // no listener (MCP off): a desktop shell still shows the UI in-process
         Engine.Open();
         // desired state: applied when the dongle is (or becomes) available
         await Engine.ConfigureAsync(_settings.Sniffer.Initial, _settings.Sniffer.Autostart, ct);
@@ -195,7 +196,8 @@ public sealed class StudioApp : IAsyncDisposable
     // Builds and starts the Kestrel listener serving /healthz, /mcp and (optionally) the web UI.
     private async Task StartHttpAsync(McpDispatcher dispatcher, CancellationToken ct)
     {
-        var builder = WebApplication.CreateSlimBuilder();
+        // content root = the program directory (not the working directory), so wwwroot of a published app is found
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
         builder.Services.AddSingleton<ILoggerFactory>(_logs);
         var web = _settings.Web.Enabled;
@@ -260,8 +262,8 @@ public sealed class StudioApp : IAsyncDisposable
     {
         var configPath = _options.ConfigPath ?? SettingsLoader.ConfigFileName;
         var host = _settings.Mcp.Host;
-        var info = new StudioInfoView($"http://{host}:{Port}/mcp", _settings.McpToken is not null && !_settings.NoAuth,
-            web ? $"Listening on {host}:{Port} (MCP and web UI)." : $"Listening on {host}:{Port} (MCP only).",
+        var info = new StudioInfoView(_dispatcher is null ? null : $"http://{host}:{Port}/mcp", _settings.McpToken is not null && !_settings.NoAuth,
+            _dispatcher is null ? "No listener (MCP is off)." : web ? $"Listening on {host}:{Port} (MCP and web UI)." : $"Listening on {host}:{Port} (MCP only).",
             Path.GetFullPath(_settings.Sniffer.RecordDir), File.Exists(configPath) ? Path.GetFullPath(configPath) : null);
         return new StudioContext(Engine, _activity, info, _mqtt is null ? null : _mqtt.Status, new ConfigFileSaver(configPath));
     }

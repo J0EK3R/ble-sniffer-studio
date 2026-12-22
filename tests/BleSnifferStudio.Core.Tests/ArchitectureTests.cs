@@ -19,6 +19,7 @@ public class ArchitectureTests
         ["BleSnifferStudio.UI"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp"],
         ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt", "BleSnifferStudio.UI"],
         ["BleSnifferStudio.Cli"] = ["BleSnifferStudio.Host"],
+        ["BleSnifferStudio.App.Windows"] = ["BleSnifferStudio.Host", "BleSnifferStudio.UI"],
     };
 
     /// <summary>

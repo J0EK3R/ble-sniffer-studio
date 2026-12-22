@@ -1,9 +1,10 @@
-# Build and test on Linux and Windows for every push and pull request.
+# Build and test on Linux and Windows for every push to main or a task branch and for pull requests.
+# The Windows job also publishes the desktop app and the CLI as downloadable artifacts.
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "task/**"]
   pull_request:
 
 jobs:
@@ -18,9 +19,34 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
+      # The WPF project compiles on Linux too (EnableWindowsTargeting is set in its project file).
       - name: Restore
         run: dotnet restore BleSnifferStudio.sln
       - name: Build
         run: dotnet build BleSnifferStudio.sln -c Release --no-restore
       - name: Test
         run: dotnet test BleSnifferStudio.sln -c Release --no-build
+
+  publish-windows:
+    needs: build-test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Publish
+        shell: pwsh
+        run: ./scripts/publish-windows.ps1 -OutDir artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-app-win-x64
+          path: artifacts/ble-sniffer-studio-app-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-app-win-x64-fdd
+          path: artifacts/ble-sniffer-studio-app-win-x64-fdd.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-cli-win-x64
+          path: artifacts/ble-sniffer-studio-cli-win-x64.zip
