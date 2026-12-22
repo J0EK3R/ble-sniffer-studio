@@ -226,9 +226,9 @@ internal sealed class LinkLayerDissector : IDissector
             return null;
         }
 
-        if (ann is { } r && r.Has(LinkFlags.Retransmission))
+        if (ann is { } r && r.Has(LinkFlags.Retransmission | LinkFlags.LikelyRetransmission))
         {
-            tree.SetSummary(prefix + "Retransmission");
+            tree.SetSummary(prefix + (r.Has(LinkFlags.Retransmission) ? "Retransmission" : "Likely retransmission"));
             payload.Leftover("Payload (repeats the previous packet, not dissected again)");
             return null;
         }
@@ -283,6 +283,11 @@ internal sealed class LinkLayerDissector : IDissector
         var fragment = ann?.Fragment;
         if (fragment is { Kind: FragmentKind.Last, Sdu: { IsComplete: true } sdu })
         {
+            if (sdu.IsUncertain)
+            {
+                tree.Note("reassembled from fragments that may include a repeated packet: the content is not certain and nothing is learned from it", NodeFlags.Warning);
+            }
+
             var index = tree.AddBuffer("Reassembled L2CAP SDU", sdu.Bytes);
             tree.Add($"Reassembled L2CAP SDU ({sdu.Bytes.Length} bytes from {fragment.Index} fragments, first fragment in frame {sdu.FirstFrame.Seq})", "ll.reassembled",
                 FieldValue.OfUInt((ulong)sdu.Bytes.Length), null, payload.RestRange, 0, NodeFlags.Info);
@@ -371,6 +376,11 @@ internal sealed class LinkLayerDissector : IDissector
         if (a.Has(LinkFlags.Retransmission))
         {
             tree.Note("retransmission: same sequence number as the previous packet of this direction", NodeFlags.Warning);
+        }
+
+        if (a.Has(LinkFlags.LikelyRetransmission))
+        {
+            tree.Note("likely retransmission: same sequence number and the same payload as the previous packet of this direction (the acknowledgement was probably lost); it is not added to a reassembly", NodeFlags.Warning);
         }
 
         if (a.Has(LinkFlags.PossibleRetransmission))

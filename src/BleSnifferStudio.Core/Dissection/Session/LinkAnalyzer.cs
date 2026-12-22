@@ -387,9 +387,20 @@ public sealed class LinkAnalyzer(ILogger log)
                 return Annotation(c.Id, flags | LinkFlags.Retransmission, missed, null, null);
             }
 
+            // Same SN and the very same bytes right after the previous packet, nothing missed: the other side's
+            // acknowledgement was lost. Appending it to a reassembly would corrupt the SDU, so it is not analysed.
+            if (IsIdenticalRepeat(state, llid, pdu, evt, anomaly))
+            {
+                c.Retransmissions++;
+                Remember(c, dir, nesn, evt, false, sn);
+                return Annotation(c.Id, flags | LinkFlags.LikelyRetransmission, missed, null, null);
+            }
+
             // Same SN, but a missed packet could have made it a new one: analyse it and say so.
             flags |= LinkFlags.Uncertain | LinkFlags.PossibleRetransmission;
         }
+
+        state.LastBody = pdu.Length > 2 ? [(byte)llid, .. pdu.AsSpan(2)] : null;
 
         Remember(c, dir, nesn, evt, true, sn);
         var payload = pdu.AsSpan(2);
@@ -423,6 +434,12 @@ public sealed class LinkAnalyzer(ILogger log)
         return !anomaly && !own.ChainBroken && evt >= 0 && Distance(own.LastEvt, evt) <= 1 && Distance(other.LastEvt, evt) <= 1
             && own.AckWitness == sn && other.LastNesn == sn;
     }
+
+    // The packet has the SN, the LLID and the payload of the previous non-empty packet of its direction, in the same or the
+    // next event, and nothing was missed (NESN and MD may differ in a real repeat, so they are not compared).
+    private static bool IsIdenticalRepeat(Connection.DirectionState own, int llid, byte[] pdu, int evt, bool anomaly) =>
+        !anomaly && !own.ChainBroken && evt >= 0 && Distance(own.LastEvt, evt) <= 1 && own.LastBody is { } last
+        && last.Length == pdu.Length - 1 && last[0] == llid && last.AsSpan(1).SequenceEqual(pdu.AsSpan(2));
 
     // Events from <paramref name="from"/> to <paramref name="to"/> (16 bit counter, wraps); a large value if unknown or backwards.
     private static int Distance(int from, int to) => from < 0 ? int.MaxValue : (to - from) & 0xFFFF;
@@ -534,6 +551,11 @@ public sealed class LinkAnalyzer(ILogger log)
         payload[..take].CopyTo(sdu.Bytes.AsSpan(sdu.Filled));
         sdu.Filled += take;
         sdu.Fragments++;
+        if ((flags & (LinkFlags.Uncertain | LinkFlags.PossibleRetransmission)) != 0)
+        {
+            sdu.MarkUncertain(); // this fragment may be a repetition that was not provable: the SDU bytes are not certain
+        }
+
         if (sdu.Filled < sdu.Bytes.Length)
         {
             return Annotation(c.Id, flags, missed, new FragmentInfo(FragmentKind.Middle, sdu.Fragments, sdu, false), null);
@@ -541,8 +563,8 @@ public sealed class LinkAnalyzer(ILogger log)
 
         state.Pending = null;
         sdu.Complete(frame);
-        var att = InspectSdu(c, dir, frame, sdu.Bytes);
-        return Annotation(c.Id, flags, missed, new FragmentInfo(FragmentKind.Last, sdu.Fragments, sdu, false), att);
+        var att = InspectSdu(c, dir, frame, sdu.Bytes, sdu.IsUncertain);
+        return Annotation(c.Id, sdu.IsUncertain ? flags | LinkFlags.Uncertain : flags, missed, new FragmentInfo(FragmentKind.Last, sdu.Fragments, sdu, false), att);
     }
 
     // LLID 2: first (or only) fragment of an SDU.
@@ -568,7 +590,7 @@ public sealed class LinkAnalyzer(ILogger log)
         if (payload.Length >= total)
         {
             // complete in one packet
-            var att = payload.Length == total ? InspectSdu(c, dir, frame, payload[..total]) : null;
+            var att = payload.Length == total ? InspectSdu(c, dir, frame, payload[..total], false) : null;
             return Annotation(c.Id, flags, missed, abandoned ? new FragmentInfo(FragmentKind.Single, 1, null, true) : null, att);
         }
 
@@ -607,7 +629,9 @@ public sealed class LinkAnalyzer(ILogger log)
     // ------------------------------------------------------------ ATT
 
     // Looks at a complete L2CAP SDU; returns ATT facts when it is an ATT PDU (and notes SMP traffic).
-    private AttInfo? InspectSdu(Connection c, int dir, Frame frame, ReadOnlySpan<byte> sdu)
+    // With <paramref name="uncertain"/> (a fragment may be a repeat) the bytes are not trusted: nothing is learned and the
+    // request / response pairing is only a candidate.
+    private AttInfo? InspectSdu(Connection c, int dir, Frame frame, ReadOnlySpan<byte> sdu, bool uncertain)
     {
         if (sdu.Length < 5)
         {
@@ -630,7 +654,7 @@ public sealed class LinkAnalyzer(ILogger log)
         var cache = Peer(c.Peer);
         var own = c.Dir[dir];
         var other = c.Dir[1 - dir];
-        if (dir == 0 && op == AttInspector.WriteReq)
+        if (dir == 0 && op == AttInspector.WriteReq && !uncertain)
         {
             AttInspector.InferCccd(cache, c.Id, pdu); // no discovery captured: guess a notification switch (a Write Request, answered by the device)
         }
@@ -638,10 +662,14 @@ public sealed class LinkAnalyzer(ILogger log)
         // The GATT database of the peripheral is addressed by the central's requests and described by its answers.
         var attribute = dir == 0 || op is AttInspector.Notify or AttInspector.Indicate or AttInspector.NotifyMulti or AttInspector.ErrorRsp
             ? ResolvePrimary(cache, c, pdu) : null;
+        if (uncertain)
+        {
+            attribute = null; // the handle may be wrong
+        }
         if (AttInspector.IsRequest(op))
         {
             var previous = own.OpenRequest is not null;
-            own.OpenRequest = AttInspector.ParseRequest(op, pdu, frame);
+            own.OpenRequest = AttInspector.ParseRequest(op, pdu, frame) with { Uncertain = uncertain };
             return new AttInfo(attribute, null, 0, false, previous);
         }
 
@@ -650,17 +678,17 @@ public sealed class LinkAnalyzer(ILogger log)
             var request = other.OpenRequest;
             other.OpenRequest = null;
             var matched = request is { Opcode: AttInspector.Indicate };
-            return new AttInfo(null, matched ? request : null, matched ? request!.Frame.Seq : 0, !matched, false, matched && request!.Uncertain);
+            return new AttInfo(null, matched ? request : null, matched ? request!.Frame.Seq : 0, !matched, false, matched && (request!.Uncertain || uncertain));
         }
 
         if (op == AttInspector.Indicate)
         {
-            own.OpenRequest = new AttRequest(op, 0, 0, null, null, frame); // waits for the confirmation
+            own.OpenRequest = new AttRequest(op, 0, 0, null, null, frame, uncertain); // waits for the confirmation
         }
 
         if (AttInspector.IsResponse(op) || op == AttInspector.ErrorRsp)
         {
-            return OnResponse(c, dir, cache, other, op, pdu, attribute);
+            return OnResponse(c, dir, cache, other, op, pdu, attribute, uncertain);
         }
 
         return new AttInfo(attribute, null, 0, false, false);
@@ -670,7 +698,7 @@ public sealed class LinkAnalyzer(ILogger log)
     // A request that was open while packets were missed is only a candidate: nothing is learned from the pair and the
     // handle of the request is not shown as the target, because the real request may be one that was missed.
     private static AttInfo OnResponse(Connection c, int dir, GattCache cache, Connection.DirectionState other, byte op,
-        ReadOnlySpan<byte> pdu, AttributeRef? attribute)
+        ReadOnlySpan<byte> pdu, AttributeRef? attribute, bool uncertain)
     {
         var request = other.OpenRequest;
         var matches = request is not null && (op == AttInspector.ErrorRsp
@@ -682,7 +710,7 @@ public sealed class LinkAnalyzer(ILogger log)
         }
 
         other.OpenRequest = null;
-        if (request!.Uncertain)
+        if (request!.Uncertain || uncertain)
         {
             return new AttInfo(attribute, request, request.Frame.Seq, false, false, true);
         }

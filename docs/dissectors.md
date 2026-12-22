@@ -32,3 +32,9 @@ SMP). The table `att.value`, keyed by characteristic UUID, is the hook for vendo
 Stateful work (connection tracking, reassembly, request matching) happens once per frame in `LinkAnalyzer` on the reader
 thread and is stored in `Frame.Link`. Dissectors are stateless readers of that annotation, so a tree can be rebuilt at
 any time and in any order. `[dissect] enabled = false` disables both tiers.
+
+## Known limits
+
+The full list is in [ble-stack.md](ble-stack.md#known-limits-reviewed-not-fixed). One that concerns tools: "clear
+buffer" removes the frames but keeps the analyzer state, so `first_seq` / `last_seq` of `get_connections` can point to
+frames that are gone.

@@ -190,4 +190,100 @@ public class RetransmissionTests
         Assert.Equal(request.Seq, response.Link!.Att!.RequestSeq);
         Assert.False(response.Link.Att.Unmatched);
     }
+
+    // ------------------------------------------------------------ repeated fragments (acknowledgement lost)
+
+    // A Write Request / Notification of 104 ATT bytes: an SDU of 108 bytes in four fragments of 27 bytes.
+    private static byte[] BigSdu(byte opcode) => AttSdu([opcode, 0x0E, 0x00, .. Enumerable.Range(1, 101).Select(i => (byte)i)]);
+
+    [Fact]
+    public void MasterFragmentRepeatedAfterALostAcknowledgementIsNotAppended()
+    {
+        var rig = new AnalyzerRig();
+        rig.Connect();
+        var sdu = BigSdu(0x12);
+        rig.Data("M->S", 2, 0, 0, sdu[..27], 1, "50655A21", Anchor);
+        Slave(rig, 1, 0, 1);
+        rig.Data("M->S", 1, 1, 1, sdu[27..54], 2, "50655A21", Anchor);
+        Slave(rig, 2, 1, 0); // acknowledged ...
+        var repeat = rig.Data("M->S", 1, 1, 0, sdu[27..54], 3, "50655A21", Anchor); // ... but the master did not hear it (NESN and MD may differ)
+        Slave(rig, 3, 0, 0);
+        rig.Data("M->S", 1, 0, 0, sdu[54..81], 4, "50655A21", Anchor);
+        Slave(rig, 4, 1, 1);
+        var last = rig.Data("M->S", 1, 1, 1, sdu[81..], 5, "50655A21", Anchor);
+
+        Assert.True(repeat.Link!.Has(LinkFlags.LikelyRetransmission));
+        Assert.Null(repeat.Link.Fragment); // not a fragment of the SDU
+        Assert.Contains("Likely retransmission", rig.Service.Dissect(repeat).Summary);
+        Assert.Equal(FragmentKind.Last, last.Link!.Fragment!.Kind);
+        Assert.Equal(4, last.Link.Fragment.Index);
+        Assert.False(last.Link.Fragment.Sdu!.IsUncertain);
+        Assert.Equal(sdu, last.Link.Fragment.Sdu.Bytes); // the right 108 bytes
+        Assert.Contains("Write Request", rig.Service.Dissect(last).Summary);
+        Assert.DoesNotContain("not certain", rig.Service.Dissect(last).Summary);
+    }
+
+    [Fact]
+    public void SlaveFragmentRepeatedAfterALostAcknowledgementIsNotAppended()
+    {
+        var rig = new AnalyzerRig();
+        rig.Connect();
+        var sdu = BigSdu(0x1B);
+        Master(rig, 1, 0, 0);
+        rig.Data("S->M", 2, 0, 1, sdu[..27], 1);
+        Master(rig, 2, 1, 1);
+        rig.Data("S->M", 1, 1, 0, sdu[27..54], 2);
+        Master(rig, 3, 0, 0); // the master acknowledged ... (NESN 0) ...
+        var repeat = rig.Data("S->M", 1, 1, 1, sdu[27..54], 3); // ... the slave did not hear it and sends the fragment again
+        Master(rig, 4, 1, 0);
+        rig.Data("S->M", 1, 0, 0, sdu[54..81], 4);
+        Master(rig, 5, 0, 1);
+        var last = rig.Data("S->M", 1, 1, 1, sdu[81..], 5);
+
+        Assert.True(repeat.Link!.Has(LinkFlags.LikelyRetransmission));
+        Assert.Equal(FragmentKind.Last, last.Link!.Fragment!.Kind);
+        Assert.Equal(sdu, last.Link.Fragment.Sdu!.Bytes);
+        Assert.False(last.Link.Fragment.Sdu.IsUncertain);
+        Assert.Contains("Handle Value Notification", rig.Service.Dissect(last).Summary);
+    }
+
+    [Fact]
+    public void IdenticalPayloadWithADifferentSnIsNewData()
+    {
+        var rig = new AnalyzerRig();
+        rig.Connect();
+        byte[] sdu = AttSdu([0x12, 0x0E, 0x00, .. new byte[74]]); // 81 bytes: fragments 2 and 3 are all zeros
+        rig.Data("M->S", 2, 0, 0, sdu[..27], 1, "50655A21", Anchor);
+        rig.Data("M->S", 1, 1, 0, sdu[27..54], 2, "50655A21", Anchor);
+        var last = rig.Data("M->S", 1, 0, 0, sdu[54..], 3, "50655A21", Anchor); // same bytes as before, SN toggled
+        Assert.False(last.Link!.Has(LinkFlags.LikelyRetransmission));
+        Assert.Equal(FragmentKind.Last, last.Link.Fragment!.Kind);
+        Assert.Equal(3, last.Link.Fragment.Index);
+        Assert.False(last.Link.Fragment.Sdu!.IsUncertain);
+        Assert.Contains("Write Request", rig.Service.Dissect(last).Summary);
+    }
+
+    [Fact]
+    public void UncertainFragmentWithADifferentPayloadMakesTheWholeSduUncertainAndTeachesNothing()
+    {
+        var rig = new AnalyzerRig();
+        rig.Connect();
+        var sn = new[] { 0, 0 };
+        rig.Att("M->S", sn, [0x08, 0x01, 0x00, 0xFF, 0xFF, 0x03, 0x28], 1);
+        // five characteristic declarations (handle, properties, value handle, UUID 2A00) in a 41 byte SDU: 27 + 7 + 7 bytes
+        byte[] entries = [.. Enumerable.Range(0, 5).SelectMany(i => new byte[] { (byte)(2 + 3 * i), 0, 0x02, (byte)(3 + 3 * i), 0, 0x00, 0x2A })];
+        byte[] sdu = AttSdu([0x09, 0x07, .. entries]);
+        rig.Data("S->M", 2, 0, 0, sdu[..27], 2);
+        rig.Data("S->M", 1, 1, 0, sdu[27..34], 3);
+        var last = rig.Data("S->M", 1, 1, 0, sdu[34..], 4); // SN 1 again but different bytes: appended, cannot be vouched for
+        Assert.True(last.Link!.Has(LinkFlags.PossibleRetransmission));
+        Assert.Equal(FragmentKind.Last, last.Link.Fragment!.Kind);
+        Assert.True(last.Link.Fragment.Sdu!.IsUncertain);
+        Assert.True(last.Link.Has(LinkFlags.Uncertain));
+        Assert.True(last.Link.Att!.MatchUncertain);
+        var tree = rig.Service.Dissect(last);
+        Assert.Contains("(content not certain)", tree.Summary);
+        Assert.Contains("not certain", string.Join("|", LinkLayerTests.Walk(tree.Roots).Select(n => n.Text)));
+        Assert.Empty(rig.Service.GattMap(rig.Service.Connections().Single().Peer, 100)?.Entries ?? []); // nothing learned
+    }
 }

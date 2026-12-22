@@ -42,6 +42,11 @@ Handles without any information are shown as handles only.
   packet after it, and the latest one) never acknowledged it. Otherwise the packet is analysed like a new one and
   marked "possible retransmission" (a missed packet can make a new packet carry the same SN). Consequence: when
   the other direction is not heard at all, a real retransmission is not recognised and its content appears twice.
+  Exception: a packet with the same SN, LLID and payload as the previous non-empty packet of its direction, in the
+  same or the next event and without gap or skipped event, is shown as "likely retransmission" and not appended to a
+  reassembly (a lost acknowledgement makes the sender repeat a fragment). If a doubtful fragment does go into an SDU,
+  the SDU, the completing frame, the tree and the Info column say "content not certain" and nothing is learned
+  from it (GATT map, names, request matching).
 - At most 8 connections are tracked (a connection that is followed is never evicted); an L2CAP message larger than
   1024 bytes is not reassembled; a continuation that is longer than the announced SDU breaks the SDU.
 

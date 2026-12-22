@@ -62,6 +62,13 @@ public enum LinkFlags
     /// a repetition. The packet is analysed like a new one.
     /// </summary>
     PossibleRetransmission = 128,
+
+    /// <summary>
+    /// Same SN and the same payload as the previous packet of the direction, in the same or the next event, with nothing
+    /// missed: very probably a repetition (the other side's acknowledgement was lost). Not analysed again, because
+    /// appending it to a reassembly would put wrong bytes into the SDU.
+    /// </summary>
+    LikelyRetransmission = 256,
 }
 
 /// <summary>
@@ -111,6 +118,7 @@ public enum FragmentKind
 public sealed class SduAssembly
 {
     private int _state; // 0 open, 1 complete, 2 broken
+    private int _uncertain; // 1 if a contributing fragment may be a repeated or otherwise doubtful packet
     private Frame? _lastFrame;
 
     /// <summary>
@@ -162,6 +170,14 @@ public sealed class SduAssembly
         Volatile.Write(ref _lastFrame, last);
         Volatile.Write(ref _state, 1);
     }
+
+    /// <summary>
+    /// True if a fragment that went into the SDU is doubtful (for example a repeated packet that could not be proven to be
+    /// one): the bytes may be wrong, so nothing is learned from the SDU and it is shown as not certain.
+    /// </summary>
+    public bool IsUncertain => Volatile.Read(ref _uncertain) == 1;
+
+    internal void MarkUncertain() => Volatile.Write(ref _uncertain, 1);
 
     internal void Break() => Interlocked.CompareExchange(ref _state, 2, 0);
 }

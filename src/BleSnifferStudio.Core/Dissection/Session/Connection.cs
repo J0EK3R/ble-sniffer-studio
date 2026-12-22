@@ -68,6 +68,11 @@ internal sealed class Connection
         /// </summary>
         public bool ChainBroken;
 
+        /// <summary>
+        /// LLID and payload of the last analysed non-empty packet of this direction (to recognise a repeated packet).
+        /// </summary>
+        public byte[]? LastBody;
+
         public SduAssembly? Pending;
         public AttRequest? OpenRequest;
         public int Implausible;
