@@ -47,7 +47,7 @@ public abstract class StudioComponent : ComponentBase, IDisposable
 
     private async Task LoopAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(RefreshMs));
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(Studio.RefreshMs ?? RefreshMs));
         try
         {
             while (await timer.WaitForNextTickAsync(ct))

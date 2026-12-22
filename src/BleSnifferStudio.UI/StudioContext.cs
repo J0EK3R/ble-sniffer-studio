@@ -47,5 +47,7 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// <param name="MqttStatus">Provider of the MQTT state, null when MQTT is off.</param>
 /// <param name="Saver">Startup configuration persistence.</param>
 /// <param name="Files">Local file actions; set by the desktop shell, null in a browser session.</param>
+/// <param name="RefreshMs">Refresh period of every live page in milliseconds; null keeps the page's own period. Tests set a
+/// huge value so that no refresh tick can re-render a page between a lookup and an event.</param>
 public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject>? MqttStatus,
-    IStartupConfigSaver? Saver, IFileActions? Files = null);
+    IStartupConfigSaver? Saver, IFileActions? Files = null, int? RefreshMs = null);
