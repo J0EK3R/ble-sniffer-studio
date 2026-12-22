@@ -54,7 +54,7 @@ internal sealed class LinkLayerDissector : IDissector
 
         if (isAdvertising)
         {
-            Advertising(ref c, tree, input.Length - CrcLength);
+            next = Advertising(ref c, tree, input.Length - CrcLength);
         }
         else
         {
@@ -69,7 +69,9 @@ internal sealed class LinkLayerDissector : IDissector
 
     // -------------------------------------------------------------------- advertising channel
 
-    private static void Advertising(ref Cursor c, FieldTreeBuilder tree, int payloadEnd)
+    // Returns the advertising data as the next layer (table "ble.adv", key "ad") for PDUs that carry it, so protocols
+    // that live in advertising data (vendor protocols) can claim the packet.
+    private static NextLayer? Advertising(ref Cursor c, FieldTreeBuilder tree, int payloadEnd)
     {
         c.Read(1, out var h);
         var type = (int)(h & 0x0F);
@@ -93,12 +95,15 @@ internal sealed class LinkLayerDissector : IDissector
         var tx = (h & 0x40) != 0 ? "random" : "public";
         var rx = (h & 0x80) != 0 ? "random" : "public";
         var summary = typeName;
+        NextLayer? adData = null;
         switch (type)
         {
             case 0 or 2 or 4 or 6: // ADV_IND, ADV_NONCONN_IND, SCAN_RSP, ADV_SCAN_IND
                 if (payload.Address("Advertiser Address", "ll.adv.addr", out var advA, tx))
                 {
                     summary += " " + advA;
+                    var dataStart = c.Position + payload.Position; // absolute offset of the first AD structure
+                    adData = payload.Remaining > 0 ? new NextLayer("ble.adv", "ad", 0, dataStart, payload.Remaining) : null;
                     var name = AdvertisingData(ref payload, tree);
                     summary += name is null ? "" : $" \"{name}\"";
                 }
@@ -141,6 +146,7 @@ internal sealed class LinkLayerDissector : IDissector
         payload.Leftover();
         c.Skip(count);
         tree.SetSummary(summary);
+        return adData;
     }
 
     private static string? AdvertisingData(ref Cursor payload, FieldTreeBuilder tree)

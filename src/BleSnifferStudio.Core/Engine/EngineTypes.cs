@@ -82,6 +82,11 @@ public sealed class EngineOptions
     /// Turns the dissection layer on (connection tracking, field trees, GATT map). Off restores the plain decoder behaviour.
     /// </summary>
     public bool Dissect { get; init; } = true;
+
+    /// <summary>
+    /// Extra dissector modules (for example the vendor protocols of the Dissectors project); ignored when <see cref="Dissect"/> is off.
+    /// </summary>
+    public IReadOnlyList<Dissection.IDissectorModule> DissectorModules { get; init; } = [];
 }
 
 /// <summary>

@@ -80,7 +80,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         _buffer = new FrameBuffer(options.BufferFrames);
         _recorder = new Recorder(options.RecordDir, _clock, options.Application);
         _startedUs = _clock.NowUs();
-        _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log) : null;
+        _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log, options.DissectorModules) : null;
         Link = new DongleLink(opener, portSelector, OnLine, _clock,
             new DongleLinkOptions { RetryInitial = options.RetryInitial, RetryMax = options.RetryMax }, _log)
         {
