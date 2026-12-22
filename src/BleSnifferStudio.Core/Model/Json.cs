@@ -55,6 +55,18 @@ public static class Json
     }
 
     /// <summary>
+    /// Numeric value of a JSON number node, independent of how the node stores it (CLR int or parsed text).
+    /// </summary>
+    public static double AsDouble(JsonNode node) =>
+        double.Parse(node.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Integer value of a JSON integer node (see <see cref="AsDouble"/> for the storage independence).
+    /// </summary>
+    public static long AsLong(JsonNode node) =>
+        long.Parse(node.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// Parses JSON text into a node, or returns null for text that is not valid JSON.
     /// </summary>
     public static JsonNode? TryParse(string text)
