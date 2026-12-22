@@ -213,6 +213,19 @@ public class VendorTests
     }
 
     [Fact]
+    public void UncertainVendorFrameIsMarkedInTheMqttMessage()
+    {
+        var rig = new AnalyzerRig([new DissectorsModule()]);
+        var ad = ValidAd();
+        ad[20] ^= 0x04; // CRC16 no longer matches
+        var frame = rig.Feed("B 1000 37 -50 1 01 0 " + Lines.AdvHex(0x00, [.. Convert.FromHexString(AdvA), .. ad]))!;
+        var payload = JsonNode.Parse(BleSnifferStudio.Mqtt.MqttTopics.DecodedPayload(frame, rig.Service.Dissect(frame)))!;
+        var flags = payload["flags"]!.AsArray().Select(f => f!.GetValue<string>()).ToList();
+        Assert.Contains("inferred", flags);
+        Assert.Contains("warning", flags);
+    }
+
+    [Fact]
     public void FieldsAreFilterable()
     {
         var catalog = new DissectionService(_ => null, new TestClock(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance, [new DissectorsModule()]).Catalog;

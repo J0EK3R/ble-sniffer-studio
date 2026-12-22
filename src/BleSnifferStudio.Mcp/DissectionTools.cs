@@ -103,7 +103,13 @@ public static class DissectionTools
         var rows = new List<JsonObject>();
         var scan = DecodedQuery.Scan(ctx.Engine, source, display, Tools.Take(args, "filter"), since, maxScan, (frame, tree) =>
         {
-            rows.Add(new JsonObject { ["seq"] = frame.Seq, ["t"] = frame.TMs, ["k"] = frame.Kind, ["proto"] = tree.Protocol, ["summary"] = Cap(tree.Summary) });
+            var row = new JsonObject { ["seq"] = frame.Seq, ["t"] = frame.TMs, ["k"] = frame.Kind, ["proto"] = tree.Protocol, ["summary"] = Cap(tree.Summary) };
+            if (DissectionJson.Doubts(tree.Flags) is { Length: > 0 } doubts)
+            {
+                row["flags"] = new JsonArray([.. doubts.Select(d => (JsonNode?)JsonValue.Create(d))]); // doubtful content stays marked
+            }
+
+            rows.Add(row);
             if (newest && rows.Count > limit)
             {
                 rows.RemoveAt(0); // keep the newest matches

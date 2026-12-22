@@ -30,6 +30,9 @@ generated from the Python code.
 | D19 | MCP | `status` gains an additive `dissect` object (counters); absent when the dissection is off |
 | D20 | MQTT | additive and opt-in (`[dissect] mqtt_decoded`): `decoded/ble/...` topics next to the unchanged `frames/...` topics |
 | D21 | `decoded` | the legacy `ll` text and all `decoded` fields stay byte-identical; the new link layer is authoritative where they differ (the old text names garbage opcodes on encrypted links) |
+| D22 | dissection | advertising vendor protocols (MouldKing family, PowerBox) are decoded by a separate project; the legacy `decoded` fields are unchanged, the summary of a recognised frame names the vendor protocol ([vendor protocols](vendor-protocols.md)) |
+| D23 | simulation | the simulated dongle additionally sends four vendor sample frames (one per half second); the three existing advertisers are unchanged |
+| D24 | MQTT / export | decoded topics, `export_decoded` and `get_decoded_frames` add a `flags` list (warning, inferred, ...) whenever the content of a frame is not certain |
 
 ## Known limits (not fixed, reviewed)
 

@@ -18,6 +18,7 @@ workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `w
 | Project | Role |
 |---|---|
 | `src/BleSnifferStudio.Core` | protocol, decoder, ring buffer, filters, configuration, dongle link, engine, recording, simulated dongle |
+| `src/BleSnifferStudio.Dissectors` | vendor protocol dissectors (advertising based remote controls), plugged in by the host as a module |
 | `src/BleSnifferStudio.Mcp` | MCP (JSON-RPC) dispatcher and the 16 tools, transport neutral |
 | `src/BleSnifferStudio.Mqtt` | MQTT publisher |
 | `src/BleSnifferStudio.UI` | Razor class library: pages, components, stylesheet (embedded); shared by browser and desktop |
@@ -26,7 +27,7 @@ workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `w
 | `src/BleSnifferStudio.Cli` | start project for the headless command line (`ble-sniffer-studio`) |
 | `tests/*` | unit and end-to-end tests, `tests/vectors` golden data generated from the Python bridge |
 
-Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows -> Host -> {Mcp, Mqtt, UI} -> Core`. Core depends on no
+Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows -> Host -> {Dissectors, Mcp, Mqtt, UI} -> Core`. Core depends on no
 other project and has no ASP.NET or UI reference.
 
 ## Golden vectors

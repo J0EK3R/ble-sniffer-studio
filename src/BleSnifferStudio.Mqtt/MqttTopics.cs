@@ -87,7 +87,7 @@ public static class MqttTopics
     }
 
     /// <summary>
-    /// Compact JSON of a decoded frame: <c>{seq,t,dir,proto,summary[,att{op,handle,uuid,value_hex,n}][,vendor{fields}]}</c>.
+    /// Compact JSON of a decoded frame: <c>{seq,t,dir,proto,summary[,flags][,att{op,handle,uuid,value_hex,n}][,vendor{fields}]}</c>.
     /// Every part is bounded (summary 200 characters, value hex 64 bytes, 12 vendor fields), so the payload has a fixed upper size.
     /// </summary>
     public static string DecodedPayload(Frame frame, DissectedFrame tree)
@@ -119,6 +119,11 @@ public static class MqttTopics
             }
 
             json["att"] = att;
+        }
+
+        if (DissectionJson.Doubts(tree.Flags) is { Length: > 0 } doubts)
+        {
+            json["flags"] = new JsonArray([.. doubts.Select(d => (JsonNode?)JsonValue.Create(d))]); // uncertain content stays marked
         }
 
         var vendor = VendorFields(tree, nodes);

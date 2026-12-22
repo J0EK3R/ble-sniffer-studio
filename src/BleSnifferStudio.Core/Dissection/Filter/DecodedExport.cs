@@ -48,7 +48,7 @@ public static class DecodedExport
         {
             if (format == "csv")
             {
-                writer.WriteLine("seq,time,dir,proto,summary");
+                writer.WriteLine("seq,time,dir,proto,summary,flags");
             }
 
             scan = DecodedQuery.Scan(engine, source, display, filter, since, maxScan, (frame, tree) =>
@@ -71,15 +71,27 @@ public static class DecodedExport
         var time = DateTimeOffset.FromUnixTimeMilliseconds(frame.TMs).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
         var dir = frame.Decoded.Str("dir") ?? "";
         var summary = tree.Summary.ReplaceLineEndings(" ");
+        var doubts = DissectionJson.Doubts(tree.Flags); // uncertain content stays marked in every format
         return format switch
         {
-            "jsonl" => new JsonObject
-            {
-                ["seq"] = frame.Seq, ["time"] = time, ["kind"] = frame.Kind, ["dir"] = dir, ["proto"] = tree.Protocol, ["summary"] = summary,
-            }.ToJsonString(),
-            "text" => $"{frame.Seq,8} {time} {(dir.Length > 0 ? dir : "    ")} {summary}",
-            _ => $"{frame.Seq},{time},{dir},{Csv(tree.Protocol)},{Csv(summary)}",
+            "jsonl" => Jsonl(frame, time, dir, tree, summary, doubts),
+            "text" => $"{frame.Seq,8} {time} {(dir.Length > 0 ? dir : "    ")} {summary}" + (doubts.Length > 0 ? $"  [{string.Join(' ', doubts)}]" : ""),
+            _ => $"{frame.Seq},{time},{dir},{Csv(tree.Protocol)},{Csv(summary)},{string.Join(' ', doubts)}",
         };
+    }
+
+    private static string Jsonl(Frame frame, string time, string dir, DissectedFrame tree, string summary, string[] doubts)
+    {
+        var json = new JsonObject
+        {
+            ["seq"] = frame.Seq, ["time"] = time, ["kind"] = frame.Kind, ["dir"] = dir, ["proto"] = tree.Protocol, ["summary"] = summary,
+        };
+        if (doubts.Length > 0)
+        {
+            json["flags"] = new JsonArray([.. doubts.Select(d => (JsonNode?)JsonValue.Create(d))]);
+        }
+
+        return json.ToJsonString();
     }
 
     // Quotes a CSV cell; a leading formula character is neutralised so spreadsheets do not run it.

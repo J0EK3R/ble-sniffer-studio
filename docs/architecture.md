@@ -9,6 +9,7 @@ Cli, App.Windows -> Host -> Mcp  -> Core
 | Project | Responsibility |
 |---|---|
 | `Core` | protocol and decoder, ring buffer, device registry, filters, settings, recording (pcapng/pcap), dongle link, `SnifferEngine`, simulated dongle. No ASP.NET and no UI reference (checked by `ArchitectureTests`). |
+| `Dissectors` | Vendor protocol dissectors (`IDissectorModule`); depends on `Core` only, the host registers it. |
 | `Mcp` | JSON-RPC dispatcher (`McpDispatcher`), schema validation, the 16 tools. Transport neutral: takes bytes, returns status and body. |
 | `Mqtt` | `MqttPublisher` (frames, retained status, last will), token buckets, de-duplication; `IMqttConnection` abstracts MQTTnet. |
 | `UI` | Razor class library with all pages; depends on `Core` and `Mcp` (tool call records) only, talks to the engine through `StudioContext`. |
