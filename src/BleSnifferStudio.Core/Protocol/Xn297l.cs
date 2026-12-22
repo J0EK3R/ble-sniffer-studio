@@ -197,6 +197,29 @@ public static class Xn297l
     }
 
     /// <summary>
+    /// Builds the on-air bytes of a frame (the inverse of <see cref="DecodeFrame"/>): address in TX_ADDR order,
+    /// payload as written to the FIFO, scrambled, optionally preceded by the preamble (promiscuous capture).
+    /// </summary>
+    public static byte[] EncodeFrame(ReadOnlySpan<byte> txAddr, ReadOnlySpan<byte> payload, bool scrambled, bool withPreamble)
+    {
+        var body = new byte[txAddr.Length + payload.Length];
+        for (var i = 0; i < txAddr.Length; i++)
+        {
+            body[i] = txAddr[txAddr.Length - 1 - i]; // on-air address is sent MSByte first
+        }
+
+        for (var i = 0; i < payload.Length; i++)
+        {
+            body[txAddr.Length + i] = Rev8(payload[i]); // payload bytes are sent LSB first
+        }
+
+        var crc = Crc16Genibus(body);
+        var plain = (byte[])[.. body, (byte)(crc >> 8), (byte)(crc & 0xFF)];
+        var onAir = Descramble(plain, scrambled); // XOR with the same sequence in both directions
+        return withPreamble ? [.. Preamble, .. onAir] : onAir;
+    }
+
+    /// <summary>
     /// Parses and validates an RF channel list like the firmware command <c>ch</c>: single channels and ranges
     /// n-m, comma separated ("2,26,80", "0-83"); channel = MHz - 2400, 0..100, at most 84 entries.
     /// </summary>

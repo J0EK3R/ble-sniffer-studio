@@ -50,3 +50,14 @@ public static class JsonAssert
         }
     }
 }
+
+/// <summary>
+/// Number access that works for nodes created from CLR values and for parsed ones.
+/// </summary>
+public static class JsonNumberExtensions
+{
+    /// <summary>
+    /// The integer value of a JSON number node.
+    /// </summary>
+    public static long Num(this JsonNode node) => BleSnifferStudio.Model.Json.AsLong(node);
+}
