@@ -25,7 +25,7 @@ Dissection tools are appended when the dissection is on (see [dissectors.md](dis
 | `get_connections` | followed connections with parameters, encryption state, counters and the key of the peer's GATT map |
 | `get_gatt_map` | attributes known for a device (`address` = `peer` or access address of `get_connections`), each with its quality |
 | `get_decoded_frames` | packet list with one summary per frame, plus a `flags` list when the content is not certain, filtered by a display filter (`dfilter`, see [dissectors.md](dissectors.md#display-filter)) and the usual `filter`; bounded by `max_scan`, `next_seq` continues |
-| `export_decoded` | write the decoded packet list (`jsonl`, `text`, `csv`) to the recordings folder (the only one that writes a file) |
+| `export_decoded` | write the decoded packet list (`jsonl`, `text`, `csv`) to the recordings folder (the only one that writes a file). The file is written under a temporary name and renamed on success (nothing is left after an error or cancel); it stops at `limit` frames or 100 MB and then reports `byte_limit_reached` / `truncated` |
 
 The authoritative list with all arguments is the `tools/list` answer; a test compares it with the Python bridge's
 list (`tests/vectors/tools-list.json`). Race free test pattern: take `status.buffer.last_seq` (or the `seq` of `mark`)
@@ -33,3 +33,6 @@ before the stimulus and pass it as `since` to `wait_for`.
 
 Register in Claude Code:
 `claude mcp add --transport http ble-sniffer http://127.0.0.1:8780/mcp --header "Authorization: Bearer <token>"`
+
+Cost: `get_decoded_frames` and `export_decoded` dissect every examined frame again (up to `max_scan`, default 200 000, can take
+seconds); they are cancellable and hold no lock while doing so. The Live page caches the rows it shows.

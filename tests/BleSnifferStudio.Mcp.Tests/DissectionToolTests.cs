@@ -206,4 +206,27 @@ public class DissectionToolTests
         Assert.True(isError);
         Assert.Contains("name must be", answer["error"]!.GetValue<string>());
     }
+
+    [Fact]
+    public async Task ExportDecodedLeavesNoPartialFileWhenCancelled()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        Assert.ThrowsAny<OperationCanceledException>(() => BleSnifferStudio.Dissection.DecodedExport.Write(rig.Engine, rig.Engine.Dissection!,
+            BleSnifferStudio.SystemClock.Instance, "cut", "text", null, null, 0, 1000, 1000, cts.Token));
+        Assert.Empty(Directory.GetFiles(rig.Dir, "cut-*"));
+    }
+
+    [Fact]
+    public async Task ExportDecodedStopsAtTheFrameLimitAndSaysSo()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var (answer, isError) = await Call(Dispatcher(rig), "export_decoded", new JsonObject { ["name"] = "few", ["format"] = "text", ["limit"] = 3 });
+        Assert.False(isError, answer.ToJsonString());
+        Assert.Equal(3, File.ReadAllLines(answer["path"]!.GetValue<string>()).Length);
+        Assert.True(answer["truncated"]!.GetValue<bool>());
+        Assert.False(answer["byte_limit_reached"]!.GetValue<bool>());
+        Assert.Empty(Directory.GetFiles(rig.Dir, "*.part"));
+    }
 }

@@ -35,4 +35,17 @@ public class DoubtTests
         Assert.DoesNotContain("[", DecodedExport.Line("text", frame, tree));
         Assert.EndsWith(",", DecodedExport.Line("csv", frame, tree));
     }
+
+    [Fact]
+    public void CsvCellsStartingWithATabOrAFormulaCharacterAreNeutralised()
+    {
+        var rig = new AnalyzerRig();
+        var frame = rig.Feed("B 1000 37 -50 1 01 0 " + Lines.AdvIndTest)!;
+        var tree = rig.Service.Dissect(frame);
+        foreach (var lead in new[] { "\t", "=", "+", "-", "@" })
+        {
+            var line = DecodedExport.Line("csv", frame, new DissectedFrame(tree.Seq, tree.Data, tree.Buffers, tree.Roots, lead + "x", tree.Protocol, tree.Flags, tree.NodeCount, tree.Limited));
+            Assert.Contains(",\"'" + lead + "x\"", line);
+        }
+    }
 }
