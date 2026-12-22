@@ -41,6 +41,10 @@
                 </tbody>
             </table>
         </div>
+        @if (_rows.Count == 0 && _scanned > 0)
+        {
+            <div class="nomatch muted">no match in the newest @_scanned frames@(_olderUnexamined ? " (older frames are not examined; use get_frames or a recording)" : "")</div>
+        }
         <div class="muted">@_rows.Count matching frames shown (newest first, looked at the newest @_scanned frames), buffer seq @Studio.Engine.LastSeq@(_paused ? ", view paused" : "")</div>
     </div>
     <aside class="detail">
@@ -79,6 +83,7 @@
     private string _label = "";
     private int _limit = 200;
     private int _scanned; // frames examined by the last refresh
+    private bool _olderUnexamined; // the buffer holds frames older than the examined window
     private long _seenSeq = -1;
     private bool _paused;
     private bool _dirty = true;
@@ -116,6 +121,7 @@
         (_seenSeq, _dirty) = (last, false);
         var result = Studio.Engine.GetNewestFrames(_limit, _filter);
         _scanned = result.Scanned;
+        _olderUnexamined = (_status["buffer"]?["count"]?.GetValue<int>() ?? 0) > _scanned;
         _rows = result.Frames.Select(f => new Row(f, f.ToJson(Frame.DetailCompact, 0))).ToList();
         return true;
     }

@@ -137,13 +137,21 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
     public void Open() => Link.Start();
 
     /// <summary>
-    /// Finishes a running recording, stops the dongle and releases the port.
+    /// Finishes a running recording, stops the dongle and releases the port. A recording that cannot be closed
+    /// (disk full) is logged and never keeps the dongle capturing or the port open.
     /// </summary>
     public async ValueTask DisposeAsync()
     {
-        if (_recorder.IsActive)
+        try
         {
-            _recorder.Stop();
+            if (_recorder.IsActive)
+            {
+                _recorder.Stop();
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.LogError(ex, "closing the recording failed during shutdown");
         }
 
         await Link.CloseAsync();

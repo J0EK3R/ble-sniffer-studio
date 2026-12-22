@@ -23,7 +23,7 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
     // State of the running recording.
     private sealed class Active
     {
-        public required FileStream File { get; init; }
+        public required Stream File { get; init; }
         public required IPacketWriter Writer { get; init; }
         public required string Path { get; init; }
         public required string Kind { get; init; }
@@ -43,6 +43,11 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
     /// Creates the packet writer of a new recording (replaceable in tests to simulate a failing disk).
     /// </summary>
     internal Func<Stream, string, int, string, IPacketWriter> WriterFactory { get; set; } = RecordingFiles.CreateWriter;
+
+    /// <summary>
+    /// Wraps the file stream of a new recording (replaceable in tests to simulate a disk that fails when closing).
+    /// </summary>
+    internal Func<FileStream, Stream> StreamWrapper { get; set; } = file => file;
 
     /// <summary>
     /// Why the last recording was ended by an error (null if it was not); cleared when a recording starts.
@@ -83,7 +88,8 @@ public sealed class Recorder(string directory, IClock? clock = null, string appl
                 throw new RecordingException($"already recording to {Path.GetFileName(_active.Path)}; stop it first");
             }
 
-            var (path, stream) = RecordingFiles.Create(Directory, name, format, _clock);
+            var (path, file) = RecordingFiles.Create(Directory, name, format, _clock);
+            var stream = StreamWrapper(file);
             var writer = WriterFactory(stream, format, RecordingFiles.LinkType(kind), application);
             Failure = null; // a new recording starts without the error of the previous one
             var now = _clock.NowUs();
