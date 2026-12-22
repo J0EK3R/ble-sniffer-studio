@@ -1,20 +1,22 @@
-// Entry point of the headless command line application (filled in by milestone M4).
+// Entry point of the headless executable ble-sniffer-studio.
 
-namespace BleSnifferStudio.Cli;
+using System.Collections;
+using System.Runtime.InteropServices;
+using BleSnifferStudio.Cli;
 
-/// <summary>
-/// Process entry point.
-/// </summary>
-public static class Program
+using var stop = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
 {
-    /// <summary>
-    /// Runs the application and returns the process exit code.
-    /// </summary>
-    /// <param name="args">Command line arguments.</param>
-    /// <returns>0 on a normal end.</returns>
-    public static int Main(string[] args)
-    {
-        Console.WriteLine($"{StudioInfo.Name} {StudioInfo.Version}");
-        return 0;
-    }
-}
+    e.Cancel = true; // let the application shut down in order
+    stop.Cancel();
+};
+// SIGTERM (service managers, docker stop) takes the same orderly path as Ctrl+C
+using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx =>
+{
+    ctx.Cancel = true;
+    stop.Cancel();
+});
+
+var env = Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+    .ToDictionary(e => (string)e.Key, e => (string?)e.Value ?? "");
+return await CliRunner.RunAsync(args, env, Console.Out, Console.Error, stop.Token);
