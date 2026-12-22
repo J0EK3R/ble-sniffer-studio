@@ -9,6 +9,7 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
+using BleSnifferStudio.Dissection;
 using BleSnifferStudio.Model;
 using BleSnifferStudio.Storage;
 using Microsoft.Extensions.Logging;
@@ -59,6 +60,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     private readonly Dedupe _dedupe;
     private readonly CancellationTokenSource _stop = new();
     private readonly object _statusLock = new();
+    private readonly IDissectionSource? _decoded; // opt-in: dissected summaries next to the raw frames
 
     private volatile IMqttConnection? _connection; // set while connected
     private Task? _connectionTask;
@@ -80,9 +82,11 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     /// <param name="clock">Time source of rate limiting and de-duplication.</param>
     /// <param name="options">Timings.</param>
     /// <param name="log">Logger.</param>
+    /// <param name="decoded">When set, published BLE frames also get a summary on the decoded topics (off by default).</param>
     public MqttPublisher(MqttSettings settings, Func<JsonObject> statusProvider, IMqttConnectionFactory factory, IClock? clock = null,
-        MqttPublisherOptions? options = null, ILogger? log = null)
+        MqttPublisherOptions? options = null, ILogger? log = null, IDissectionSource? decoded = null)
     {
+        _decoded = decoded;
         _settings = settings;
         _statusProvider = statusProvider;
         _factory = factory;
@@ -397,6 +401,24 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         }
 
         await PublishAsync(connection, topic, MqttTopics.FramePayload(frame), QosFrames);
+        await PublishDecodedAsync(connection, frame);
+    }
+
+    // The decoded summary of a frame whose raw form was just published (same filter, de-duplication and rate limits).
+    private async Task PublishDecodedAsync(IMqttConnection connection, Frame frame)
+    {
+        if (_decoded is null || frame.Kind != FrameKinds.Ble)
+        {
+            return;
+        }
+
+        var tree = _decoded.Dissect(frame);
+        if (MqttTopics.DecodedTopic(_base, frame, tree) is not { } topic || !Allowed(topic))
+        {
+            return;
+        }
+
+        await PublishAsync(connection, topic, MqttTopics.DecodedPayload(frame, tree), QosFrames);
     }
 
     // Per-topic and global rate limit.

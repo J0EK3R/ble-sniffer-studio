@@ -8,5 +8,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="BleSnifferStudio.Core.Tests" />
     <InternalsVisibleTo Include="BleSnifferStudio.UI.Tests" />
+    <InternalsVisibleTo Include="BleSnifferStudio.TestSupport" />
   </ItemGroup>
 </Project>

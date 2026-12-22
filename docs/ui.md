@@ -17,6 +17,8 @@ what you see is what Claude sees.
   highlights its bytes, a click on a byte selects the innermost node. Reassembled L2CAP messages have their own tab
   next to "Frame". The Info column shows the same one-line summary (for example `ATT Read By Type Response, 4 item(s)`).
   Nodes are marked (also with a text tag, not by colour alone) when they are malformed, truncated, inferred or encrypted.
+  Below the filter bar a **display filter** (`att.opcode == 0x12 && att.handle in {0x0010..0x0014}`) narrows the table
+  by decoded fields; errors name the position. "Export decoded" writes the packet list to the recordings folder.
 - **Connections**: followed connections (state, interval, encryption, missed events, retransmissions) and the GATT
   attributes known for the selected device with their quality (discovered, cached, inferred).
 - **Devices**: devices seen on the air with counters and RSSI, sort and kind filter, "Follow" for BLE devices.

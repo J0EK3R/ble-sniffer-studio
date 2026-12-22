@@ -32,6 +32,8 @@ public sealed class SettingsTests : IDisposable
         Assert.True(SettingsLoader.Load(null, TokenEnv, workingDir: _dir).Dissect.Enabled);
         var off = SettingsLoader.Load(Write("[dissect]\nenabled = false\n"), TokenEnv);
         Assert.False(off.Dissect.Enabled);
+        Assert.False(SettingsLoader.Load(null, TokenEnv, workingDir: _dir).Dissect.MqttDecoded); // decoded MQTT topics are opt-in
+        Assert.True(SettingsLoader.Load(Write("[dissect]\nmqtt_decoded = true\n"), TokenEnv).Dissect.MqttDecoded);
     }
 
     /// <summary>

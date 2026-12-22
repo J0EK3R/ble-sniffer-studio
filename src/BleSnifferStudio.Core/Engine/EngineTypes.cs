@@ -161,6 +161,12 @@ public interface ISnifferEngine
     NewestFrames GetNewestFrames(int limit, JsonNode? filter);
 
     /// <summary>
+    /// At most <paramref name="max"/> frames after <paramref name="since"/>, oldest first (a bounded copy under the lock,
+    /// for scans that must not hold the reader up). <paramref name="lastSeq"/> is the newest sequence number.
+    /// </summary>
+    IReadOnlyList<Frame> GetFrameWindow(long since, int max, out long lastSeq);
+
+    /// <summary>
     /// Waits until <paramref name="count"/> matching frames exist after <paramref name="since"/> (default: now).
     /// </summary>
     Task<WaitResult> WaitForAsync(JsonNode? filter, long? since, double timeoutS, int count, CancellationToken ct = default);

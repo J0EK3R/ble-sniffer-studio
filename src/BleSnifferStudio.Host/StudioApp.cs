@@ -104,7 +104,7 @@ public sealed class StudioApp : IAsyncDisposable
         if (settings.Mqtt.Enabled)
         {
             _mqtt = new MqttPublisher(settings.Mqtt, Engine.Status, options.MqttConnections ?? new MqttNetConnectionFactory(settings.Mqtt),
-                null, null, _logs.CreateLogger("mqtt"));
+                null, null, _logs.CreateLogger("mqtt"), settings.Dissect.MqttDecoded ? Engine.Dissection : null);
             Engine.Subscribe(_mqtt);
         }
 

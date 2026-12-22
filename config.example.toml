@@ -30,6 +30,7 @@ max_response_chars = 30000       # hard cap of one tool answer
 enabled = true                   # serve the web UI on the MCP port (UI follows in a later version)
 
 [dissect]
+mqtt_decoded = false             # also publish <base>/decoded/... summaries (needs [mqtt])
 enabled = true                   # protocol dissection (tree, Connections page, dissect tools); false = exactly the 16 original tools
 
 [mqtt]

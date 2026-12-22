@@ -2,6 +2,7 @@
 
 using BleSnifferStudio.Dissection;
 using BleSnifferStudio.Model;
+using BleSnifferStudio.TestSupport;
 using Xunit;
 
 namespace BleSnifferStudio.Core.Tests;

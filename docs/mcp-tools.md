@@ -17,13 +17,15 @@ sessions. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05.
 | `list_recordings`, `list_devices`, `clear_buffer` | housekeeping |
 | `disconnect`, `connect` | release / take the serial port (e.g. for Wireshark live capture) |
 
-Three read-only tools are appended when the dissection is on (see [dissectors.md](dissectors.md)):
+Dissection tools are appended when the dissection is on (see [dissectors.md](dissectors.md)):
 
 | Tool | Purpose |
 |---|---|
 | `dissect_frame` | protocol tree of a buffered frame (`seq`) or of raw bytes (`hex`, `dir`); `tree_depth` (default 4, max 8) and `max_nodes` (default 120, max 200) bound the answer, which also respects `max_response_chars` |
 | `get_connections` | followed connections with parameters, encryption state, counters and the key of the peer's GATT map |
 | `get_gatt_map` | attributes known for a device (`address` = `peer` or access address of `get_connections`), each with its quality |
+| `get_decoded_frames` | packet list with one summary per frame, filtered by a display filter (`dfilter`, see [dissectors.md](dissectors.md#display-filter)) and the usual `filter`; bounded by `max_scan`, `next_seq` continues |
+| `export_decoded` | write the decoded packet list (`jsonl`, `text`, `csv`) to the recordings folder (the only one that writes a file) |
 
 The authoritative list with all arguments is the `tools/list` answer; a test compares it with the Python bridge's
 list (`tests/vectors/tools-list.json`). Race free test pattern: take `status.buffer.last_seq` (or the `seq` of `mark`)

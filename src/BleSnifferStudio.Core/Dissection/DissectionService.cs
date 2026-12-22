@@ -60,6 +60,16 @@ public interface IDissectionSource
     /// Counters.
     /// </summary>
     DissectionStats Stats();
+
+    /// <summary>
+    /// Compiles a display filter; throws <see cref="DisplayFilterException"/> with a message that names the problem.
+    /// </summary>
+    DisplayFilter CompileFilter(string text);
+
+    /// <summary>
+    /// Field names a display filter may use.
+    /// </summary>
+    FieldCatalog Catalog { get; }
 }
 
 /// <summary>
@@ -91,7 +101,22 @@ public sealed class DissectionService : IDissectionSource
         }
 
         _pipeline = new DissectionPipeline(registry, clock, log, null, strict);
+        Catalog = new FieldCatalog();
+        foreach (var module in modules ?? [])
+        {
+            Catalog.Add(module);
+        }
     }
+
+    /// <summary>
+    /// Field names the display filter accepts (built-in plus module fields).
+    /// </summary>
+    public FieldCatalog Catalog { get; }
+
+    /// <summary>
+    /// Compiles a display filter against this service's field catalog; throws <see cref="DisplayFilterException"/>.
+    /// </summary>
+    public DisplayFilter CompileFilter(string text) => DisplayFilter.Compile(text, Catalog);
 
     /// <summary>
     /// The ingest analysis (called by the engine for every frame, in order, on the reader thread).

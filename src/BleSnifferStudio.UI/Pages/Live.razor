@@ -20,7 +20,24 @@
 </div>
 
 <FilterBar Model="_form" OnApply="ApplyFilter" OnReset="ResetFilter" />
+@if (Studio.Engine.Dissection is not null)
+{
+    <div class="toolbar dfilter">
+        <label class="field grow">display filter (combined with the filter above)
+            <input class="w-lg mono" @bind="_dfText" @bind:event="oninput" @onkeydown="DfKey" placeholder='att.opcode == 0x12 && att.handle in {0x0010..0x0014}' aria-label="display filter" />
+        </label>
+        <button @onclick="ApplyDfilter">Apply display filter</button>
+        <button @onclick="ResetDfilter" disabled="@(_dfilter is null && _dfText.Length == 0)">Clear</button>
+        <label class="field">export
+            <select @bind="_exportFormat" aria-label="export format"><option value="text">text</option><option value="jsonl">jsonl</option><option value="csv">csv</option></select>
+        </label>
+        <button @onclick="ExportDecodedFrames">Export decoded</button>
+        @if (_dfError is not null) { <span class="error" role="alert">@_dfError</span> }
+        else if (_dfilter is not null) { <span class="muted">looks at the newest @DfilterWindow frames</span> }
+    </div>
+}
 @if (_error is not null) { <div class="error">@_error</div> }
+@if (_exported is not null) { <div class="info">@_exported</div> }
 
 <div class="split">
     <div>
@@ -131,7 +148,7 @@
         }
 
         (_seenSeq, _dirty) = (last, false);
-        var result = Studio.Engine.GetNewestFrames(_limit, _filter);
+        var result = _dfilter is null ? Studio.Engine.GetNewestFrames(_limit, _filter) : DfilteredFrames();
         _scanned = result.Scanned;
         _olderUnexamined = (_status["buffer"]?["count"]?.GetValue<int>() ?? 0) > _scanned;
         _rows = result.Frames.Select(f => new Row(f, f.ToJson(Frame.DetailCompact, 0))).ToList();
@@ -141,6 +158,95 @@
             _summaries.Remove(gone); // keeps the cache as small as the table
         }
         return true;
+    }
+
+    // The display filter dissects frames, so it only looks at the newest DfilterWindow frames; results are cached per frame.
+    private const int DfilterWindow = 2000;
+    private readonly Dictionary<long, bool> _dfCache = [];
+    private DisplayFilter? _dfilter;
+    private string _dfText = "";
+    private string? _dfError;
+
+    private NewestFrames DfilteredFrames()
+    {
+        var source = Studio.Engine.Dissection!;
+        var window = Studio.Engine.GetNewestFrames(DfilterWindow, _filter);
+        var kept = new List<Frame>();
+        foreach (var frame in window.Frames) // newest first
+        {
+            if (!_dfCache.TryGetValue(frame.Seq, out var match))
+            {
+                match = _dfilter!.Match(source.Dissect(frame));
+                _dfCache[frame.Seq] = match;
+            }
+
+            if (match && kept.Count < _limit)
+            {
+                kept.Add(frame);
+            }
+        }
+
+        var alive = window.Frames.Select(f => f.Seq).ToHashSet();
+        foreach (var gone in _dfCache.Keys.Where(k => !alive.Contains(k)).ToList())
+        {
+            _dfCache.Remove(gone); // the cache never outgrows the window
+        }
+
+        return new NewestFrames(kept, window.LastSeq, window.Scanned);
+    }
+
+    private void ApplyDfilter()
+    {
+        _dfCache.Clear();
+        _dfError = null;
+        _dfilter = null;
+        if (_dfText.Trim().Length > 0)
+        {
+            try
+            {
+                _dfilter = Studio.Engine.Dissection!.CompileFilter(_dfText.Trim());
+            }
+            catch (DisplayFilterException ex)
+            {
+                _dfError = ex.Message;
+            }
+        }
+
+        _dirty = true;
+        Reload();
+    }
+
+    private string _exportFormat = "text";
+    private string? _exported;
+
+    // Writes the decoded packet list of the current filters into the recordings folder (all buffered frames, bounded scan).
+    private void ExportDecodedFrames()
+    {
+        try
+        {
+            var result = DecodedExport.Write(Studio.Engine, Studio.Engine.Dissection!, SystemClock.Instance, "decoded", _exportFormat, _dfilter,
+                _filter, 0, 100_000, 200_000);
+            _exported = $"Exported {result["frames"]} frames to {result["file"]} in the recordings folder";
+            _error = null;
+        }
+        catch (Exception ex) when (ex is BleSnifferStudio.Recording.RecordingException or IOException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void ResetDfilter()
+    {
+        _dfText = "";
+        ApplyDfilter();
+    }
+
+    private void DfKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            ApplyDfilter();
+        }
     }
 
     private void ApplyFilter()

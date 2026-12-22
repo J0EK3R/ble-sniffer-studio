@@ -597,6 +597,16 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         return new FramesResult(chosen, next, lastSeq, oldestSeq, gap, matches.Count);
     }
 
+    /// <inheritdoc />
+    public IReadOnlyList<Frame> GetFrameWindow(long since, int max, out long lastSeq)
+    {
+        lock (_gate)
+        {
+            lastSeq = _buffer.LastSeq;
+            return _buffer.Since(since, max);
+        }
+    }
+
     /// <summary>
     /// Number of newest buffer frames <see cref="GetNewestFrames"/> examines at most.
     /// </summary>

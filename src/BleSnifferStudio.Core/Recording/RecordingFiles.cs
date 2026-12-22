@@ -38,7 +38,14 @@ public static partial class RecordingFiles
     /// <summary>
     /// File extension for a format name.
     /// </summary>
-    public static string Extension(string format) => format == FormatPcapng ? ".pcapng" : ".pcap";
+    public static string Extension(string format) => format switch
+    {
+        FormatPcapng => ".pcapng",
+        "jsonl" => ".jsonl",
+        "text" => ".txt",
+        "csv" => ".csv",
+        _ => ".pcap",
+    };
 
     /// <summary>
     /// pcap link type for a frame kind.

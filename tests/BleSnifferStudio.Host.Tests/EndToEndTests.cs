@@ -16,7 +16,7 @@ public class EndToEndTests
         var init = await rig.RpcAsync("initialize", new JsonObject { ["protocolVersion"] = "2025-06-18" });
         Assert.Equal("ble-sniffer-studio", init["result"]!["serverInfo"]!["name"]!.GetValue<string>());
         var list = await rig.RpcAsync("tools/list");
-        Assert.Equal(19, list["result"]!["tools"]!.AsArray().Count); // the original 16 plus the three dissection tools
+        Assert.Equal(21, list["result"]!["tools"]!.AsArray().Count); // the original 16 plus the five dissection tools
         var (status, isError) = await rig.CallAsync("status");
         Assert.False(isError);
         Assert.Equal("connected", status["link"]!.GetValue<string>());

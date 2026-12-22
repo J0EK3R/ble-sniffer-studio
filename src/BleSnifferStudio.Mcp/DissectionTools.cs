@@ -43,7 +43,107 @@ public static class DissectionTools
             Tools.Schema(Tools.Props(
                 ("address", Tools.P("string", "Peripheral address AA:BB:CC:DD:EE:FF, access address or peer key")),
                 ("limit", Tools.P("integer", "Maximum entries (default 300)", Tools.Min(1), Tools.Max(MaxMapEntries)))), "address"), GetGattMap),
+        new("get_decoded_frames", "Packet list like a protocol analyzer: one summary line per frame (e.g. 'ATT Write Command 0x000C (AE3B)'), " +
+                                  "filtered with a display filter such as `att.opcode == 0x12 && att.handle in {0x0010..0x0014}`, `gatt.uuid == \"ae3b\"`, " +
+                                  "`proto == \"smp\"`, `malformed`, `summary contains \"Error\"`. Operators: == != < <= > >= contains startswith in, && || ! ( ). " +
+                                  "Combines (AND) with `filter`. Scans at most max_scan frames after `since`; `next_seq` continues a truncated scan.",
+            Tools.Schema(Tools.Props(
+                ("since", Tools.P("integer", "Only frames after this seq (default 0)", Tools.Min(0))),
+                ("limit", Tools.P("integer", "Maximum frames returned (default 50)", Tools.Min(1), Tools.Max(MaxDecodedLimit))),
+                ("dfilter", Tools.P("string", "Display filter expression", ("maxLength", DisplayFilter.MaxLength))),
+                ("filter", Tools.FilterSchema()),
+                ("order", Tools.P("string", "asc (default) or desc (newest matches of the scanned range)", Tools.Enum("asc", "desc"))),
+                ("max_scan", Tools.P("integer", "Maximum frames examined (default 20000)", Tools.Min(1), Tools.Max(DecodedQuery.MaxScan))))), (c, a, t) => Tools.Guard(() => GetDecodedFrames(c, a, t))),
+        new("export_decoded", "Write the decoded packet list (summary per frame) of the buffer to a file in the recordings folder: " +
+                              "jsonl, text (one line per frame) or csv. Same filters as get_decoded_frames.",
+            Tools.Schema(Tools.Props(
+                ("name", Tools.P("string", "File name stem (letters, digits, . _ -)")),
+                ("format", Tools.P("string", "jsonl (default), text or csv", Tools.Enum(DecodedExport.Formats))),
+                ("since", Tools.P("integer", "Only frames after this seq (default 0)", Tools.Min(0))),
+                ("limit", Tools.P("integer", "Maximum frames written (default 100000)", Tools.Min(1), Tools.Max(DecodedExport.MaxFrames))),
+                ("dfilter", Tools.P("string", "Display filter expression", ("maxLength", DisplayFilter.MaxLength))),
+                ("filter", Tools.FilterSchema()),
+                ("max_scan", Tools.P("integer", "Maximum frames examined (default 200000)", Tools.Min(1), Tools.Max(DecodedExport.MaxFrames)))), "name"), (c, a, t) => Tools.Guard(() => ExportDecoded(c, a, t))),
     ];
+
+    private const int MaxDecodedLimit = 100;
+
+    // Compiles the optional display filter; a bad expression becomes a tool error that names the position.
+    private static DisplayFilter? Compile(IDissectionSource source, JsonObject args)
+    {
+        if (args["dfilter"]?.GetValue<string>() is not { Length: > 0 } text)
+        {
+            return null;
+        }
+
+        try
+        {
+            return source.CompileFilter(text);
+        }
+        catch (DisplayFilterException ex)
+        {
+            throw new ToolException("dfilter: " + ex.Message, "operators: == != < <= > >= contains startswith in && || !; text in quotes; example: att.opcode == 0x12");
+        }
+    }
+
+    private static Task<JsonNode> GetDecodedFrames(ToolContext ctx, JsonObject args, CancellationToken ct)
+    {
+        var source = Source(ctx);
+        var display = Compile(source, args);
+        var limit = Tools.Int(args, "limit", 50);
+        var maxScan = Tools.Int(args, "max_scan", 20000);
+        var since = Tools.Long(args, "since", 0);
+        var newest = Tools.Str(args, "order", "asc") == "desc";
+        if (newest)
+        {
+            ctx.Engine.GetFrameWindow(long.MaxValue - 1, 1, out var last); // only the newest sequence number is needed
+            since = Math.Max(since, last - maxScan);
+        }
+
+        var rows = new List<JsonObject>();
+        var scan = DecodedQuery.Scan(ctx.Engine, source, display, Tools.Take(args, "filter"), since, maxScan, (frame, tree) =>
+        {
+            rows.Add(new JsonObject { ["seq"] = frame.Seq, ["t"] = frame.TMs, ["k"] = frame.Kind, ["proto"] = tree.Protocol, ["summary"] = Cap(tree.Summary) });
+            if (newest && rows.Count > limit)
+            {
+                rows.RemoveAt(0); // keep the newest matches
+            }
+
+            return newest || rows.Count < limit;
+        }, ct);
+        if (newest)
+        {
+            rows.Reverse();
+        }
+
+        var list = new JsonArray(rows.Select(r => (JsonNode)r).ToArray());
+        var answer = new JsonObject
+        {
+            ["count"] = list.Count, ["scanned"] = scan.Scanned, ["truncated"] = scan.Truncated, ["next_seq"] = scan.NextSeq, ["last_seq"] = scan.LastSeq,
+            ["frames"] = list,
+        };
+        while (list.Count > 1 && Json.Dumps(answer).Length > ctx.Limits.MaxResponseChars)
+        {
+            list.RemoveAt(list.Count - 1);
+            answer["count"] = list.Count;
+            answer["truncated"] = true;
+            answer["next_seq"] = list.Count > 0 ? list[^1]!["seq"]!.DeepClone() : answer["next_seq"];
+        }
+
+        return Task.FromResult<JsonNode>(answer);
+    }
+
+    // Summaries are short by construction; the cap protects the answer size against a misbehaving dissector.
+    private static string Cap(string text) => text.Length <= 200 ? text : text[..200];
+
+    private static Task<JsonNode> ExportDecoded(ToolContext ctx, JsonObject args, CancellationToken ct)
+    {
+        var source = Source(ctx);
+        var display = Compile(source, args);
+        var result = DecodedExport.Write(ctx.Engine, source, SystemClock.Instance, args["name"]!.GetValue<string>(), Tools.Str(args, "format", "jsonl"), display,
+            Tools.Take(args, "filter"), Tools.Long(args, "since", 0), Tools.Int(args, "limit", 100_000), Tools.Int(args, "max_scan", 200_000), ct);
+        return Task.FromResult<JsonNode>(result);
+    }
 
     private static IDissectionSource Source(ToolContext ctx) =>
         ctx.Engine.Dissection ?? throw new ToolException("dissection is switched off ([dissect] enabled = false)");

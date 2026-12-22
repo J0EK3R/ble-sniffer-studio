@@ -2,6 +2,7 @@
 
 using BleSnifferStudio.Dissection;
 using Microsoft.Extensions.Logging.Abstractions;
+using BleSnifferStudio.TestSupport;
 using Xunit;
 
 namespace BleSnifferStudio.Core.Tests;

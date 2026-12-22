@@ -1,17 +1,16 @@
-// Test helper: feeds firmware lines through the decoder and the link analyzer like the engine does, without threads.
+// Test helper (shared by the test projects): feeds firmware lines through the decoder and the link analyzer like the engine does, without threads.
 
 using BleSnifferStudio.Dissection;
-using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.Model;
 using BleSnifferStudio.Protocol;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace BleSnifferStudio.Core.Tests;
+namespace BleSnifferStudio.TestSupport;
 
 /// <summary>
 /// Decoder + analyzer + a pipeline in strict mode; frames get sequence numbers like in the ring buffer.
 /// </summary>
-internal sealed class AnalyzerRig
+public sealed class AnalyzerRig
 {
     private readonly Decoder _decoder = new();
     private long _seq;
@@ -104,7 +103,7 @@ internal sealed class AnalyzerRig
 /// <summary>
 /// Clock that only moves when told to.
 /// </summary>
-internal sealed class TestClock : IClock
+public sealed class TestClock : IClock
 {
     private long _us = 1_000_000;
 

@@ -64,7 +64,7 @@ public static class Tools
         return obj;
     }
 
-    private static JsonObject FilterSchema() => P("object", "Frame filter, all keys ANDed (lists = OR): kind, mac, aa, address, name, channel, " +
+    internal static JsonObject FilterSchema() => P("object", "Frame filter, all keys ANDed (lists = OR): kind, mac, aa, address, name, channel, " +
         "rssi_min, rssi_max, crc_ok, pdu, dir, hex (bytes with ?? wildcards), offset, where {decoded field: value}, label");
 
     private static JsonObject DetailSchema() => P("string", "compact (default), full or hex (only seq,t,d,hex)", Enum(Frame.Details));
@@ -74,7 +74,7 @@ public static class Tools
     // ------------------------------------------------------------------ helpers
 
     // Runs an engine call and translates domain exceptions into ToolException.
-    private static async Task<JsonNode> Guard(Func<Task<JsonNode>> call)
+    internal static async Task<JsonNode> Guard(Func<Task<JsonNode>> call)
     {
         try
         {
@@ -98,7 +98,7 @@ public static class Tools
 
     internal static int Int(JsonObject args, string key, int fallback) => (int)Long(args, key, fallback);
 
-    private static JsonNode? Take(JsonObject args, string key) => args[key]?.DeepClone();
+    internal static JsonNode? Take(JsonObject args, string key) => args[key]?.DeepClone();
 
     // Renders frames and drops trailing ones until the whole answer fits the size cap.
     private static (JsonArray Frames, bool Truncated) FitFrames(ToolContext ctx, IReadOnlyList<Frame> frames, string detail, int hexBytes, JsonObject baseAnswer)
