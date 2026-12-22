@@ -28,6 +28,10 @@ what you see is what Claude sees.
 
 ![Devices](images/devices-light.png)
 
+![Protocol tree and bytes (simulated data)](images/live-dissection.png)
+
+![Connections (simulated data)](images/connections.png)
+
 ## Web access and login
 
 Without a token the web UI is only offered on loopback (`--no-auth`). With a token the browser first shows a login
