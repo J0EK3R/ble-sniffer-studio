@@ -27,7 +27,7 @@ public sealed class DissectionUiTests : BunitContext
 
         Assert.True(await Polling.UntilAsync(() => rig.Engine.Dissection!.Connections().Any(c => c.Reason == "terminate")));
         Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(),
-            new StudioInfoView("http://127.0.0.1:8780/mcp", true, "Listening", rig.Dir, null), null, null));
+            new StudioInfoView("http://127.0.0.1:8780/mcp", true, "Listening", rig.Dir, null), null, null, null, 3_600_000)); // no refresh tick
         return rig;
     }
 
@@ -94,7 +94,7 @@ public sealed class DissectionUiTests : BunitContext
     {
         await using var rig = await EngineRig.CreateAsync();
         Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(),
-            new StudioInfoView(null, false, "", rig.Dir, null), null, null));
+            new StudioInfoView(null, false, "", rig.Dir, null), null, null, null, 3_600_000));
         var cut = Render<Connections>();
         Assert.Contains("No connection seen yet", cut.Markup);
     }

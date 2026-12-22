@@ -24,8 +24,12 @@ public sealed class PageTests : BunitContext
         }
     }
 
+    // The refresh timer is switched off: a tick re-renders the page and replaces the event handlers of its elements, so an element
+    // looked up before the tick would receive its event with a stale handler id. The tests drive the pages themselves.
     private static StudioContext ContextFor(EngineRig rig, FakeSaver? saver = null, IFileActions? files = null) => new(rig.Engine, new ActivityLog(),
-        new StudioInfoView("http://127.0.0.1:8780/mcp", true, "Listening", rig.Dir, null), null, saver, files);
+        new StudioInfoView("http://127.0.0.1:8780/mcp", true, "Listening", rig.Dir, null), null, saver, files, NoRefreshMs);
+
+    private const int NoRefreshMs = 3_600_000;
 
     // Records the paths the desktop shell was asked to show.
     private sealed class FakeFiles : IFileActions
