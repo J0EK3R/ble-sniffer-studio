@@ -9,7 +9,9 @@ using BleSnifferStudio.Engine;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Mcp;
 using BleSnifferStudio.Mqtt;
+using BleSnifferStudio.UI;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +50,11 @@ public sealed class StudioOptions
     public IMqttConnectionFactory? MqttConnections { get; init; }
 
     /// <summary>
+    /// Config file the UI saves to (null: <c>ble-sniffer-studio.toml</c> in the current directory).
+    /// </summary>
+    public string? ConfigPath { get; init; }
+
+    /// <summary>
     /// Engine retry timings (tests shorten them).
     /// </summary>
     public TimeSpan? RetryInitial { get; init; }
@@ -68,7 +75,10 @@ public sealed class StudioApp : IAsyncDisposable
     private readonly ILogger _log;
     private readonly McpDispatcher? _dispatcher;
     private readonly MqttPublisher? _mqtt;
+    private readonly ActivityLog _activity = new();
+    private readonly StudioOptions _options;
     private WebApplication? _web;
+    private StudioContext? _context;
     private bool _stopped;
 
     /// <summary>
@@ -80,7 +90,8 @@ public sealed class StudioApp : IAsyncDisposable
     {
         options ??= new StudioOptions();
         _settings = settings;
-        _logs = CreateLogging(settings, options.ConsoleLog);
+        _options = options;
+        _logs = CreateLogging(settings, options.ConsoleLog, _activity);
         _log = _logs.CreateLogger("studio");
         var ports = options.PortEnumerator ?? new SystemPortEnumerator();
         var engineOptions = new EngineOptions
@@ -115,6 +126,11 @@ public sealed class StudioApp : IAsyncDisposable
     public int Port { get; private set; }
 
     /// <summary>
+    /// What the UI works with (valid after <see cref="StartAsync"/>); the desktop shell hands it to its WebView.
+    /// </summary>
+    public StudioContext Context => _context ?? throw new InvalidOperationException("the application is not started");
+
+    /// <summary>
     /// Raised after every MCP tool call.
     /// </summary>
     public event Action<ToolCallRecord>? ToolCalled
@@ -130,6 +146,7 @@ public sealed class StudioApp : IAsyncDisposable
     public async Task StartAsync(CancellationToken ct = default)
     {
         _log.LogInformation("ble-sniffer-studio {Version} starting", StudioInfo.Version);
+        _dispatcher?.ToolCalled += _activity.AddCall;
         if (_dispatcher is not null)
         {
             await StartHttpAsync(_dispatcher, ct); // binds first: a taken port must not touch the dongle
@@ -175,13 +192,21 @@ public sealed class StudioApp : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync() => await StopAsync();
 
-    // Builds and starts the Kestrel listener serving /healthz and /mcp.
+    // Builds and starts the Kestrel listener serving /healthz, /mcp and (optionally) the web UI.
     private async Task StartHttpAsync(McpDispatcher dispatcher, CancellationToken ct)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
-        builder.Services.AddSingleton(_logs);
         builder.Services.AddSingleton<ILoggerFactory>(_logs);
+        var web = _settings.Web.Enabled;
+        if (web)
+        {
+            builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider(); // no key files on disk
+            builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+            builder.WebHost.UseStaticWebAssets(); // framework scripts (_framework/blazor.web.js) from the build manifest
+            builder.Services.AddSingleton(_ => Context); // resolved when the first circuit starts, after the bind
+        }
+
         builder.WebHost.ConfigureKestrel(k =>
         {
             k.AddServerHeader = false;
@@ -189,8 +214,31 @@ public sealed class StudioApp : IAsyncDisposable
             k.Listen(ResolveHost(_settings.Mcp.Host), _settings.Mcp.Port);
         });
         var app = builder.Build();
-        var http = new McpHttp(dispatcher, _settings.NoAuth ? null : _settings.McpToken);
-        app.Run(http.HandleAsync);
+        var token = _settings.NoAuth ? null : _settings.McpToken;
+        var http = new McpHttp(dispatcher, token);
+        var recordDir = Path.GetFullPath(_settings.Sniffer.RecordDir);
+        var endpoints = new WebEndpoints(new WebAuth(token), recordDir);
+        // /mcp and /healthz always belong to the MCP handler (bearer token); without the web UI it answers everything
+        app.Use(async (ctx, next) =>
+        {
+            var path = ctx.Request.Path.Value;
+            if (!web || path is "/mcp" or "/healthz")
+            {
+                await http.HandleAsync(ctx);
+                return;
+            }
+
+            await next(ctx);
+        });
+        if (web)
+        {
+            app.Use(endpoints.GuardAsync);
+            app.UseStaticFiles();
+            app.UseAntiforgery();
+            app.MapGet("/download/{**file}", (string file) => endpoints.Download(file));
+            app.MapRazorComponents<UI.App>().AddInteractiveServerRenderMode();
+        }
+
         try
         {
             await app.StartAsync(ct);
@@ -204,6 +252,18 @@ public sealed class StudioApp : IAsyncDisposable
 
         _web = app;
         Port = new Uri(app.Urls.First().Replace("[::]", "localhost").Replace("0.0.0.0", "localhost")).Port;
+        _context = CreateContext(web);
+    }
+
+    // The facts and services the UI gets.
+    private StudioContext CreateContext(bool web)
+    {
+        var configPath = _options.ConfigPath ?? SettingsLoader.ConfigFileName;
+        var host = _settings.Mcp.Host;
+        var info = new StudioInfoView($"http://{host}:{Port}/mcp", _settings.McpToken is not null && !_settings.NoAuth,
+            web ? $"Listening on {host}:{Port} (MCP and web UI)." : $"Listening on {host}:{Port} (MCP only).",
+            Path.GetFullPath(_settings.Sniffer.RecordDir), File.Exists(configPath) ? Path.GetFullPath(configPath) : null);
+        return new StudioContext(Engine, _activity, info, _mqtt is null ? null : _mqtt.Status, new ConfigFileSaver(configPath));
     }
 
     // Host name or address of the setting as an IP address.
@@ -212,7 +272,7 @@ public sealed class StudioApp : IAsyncDisposable
             ? IPAddress.Loopback : Dns.GetHostAddresses(host).First();
 
     // Console (stderr) plus optional rotating file, filtered by the configured level.
-    private static ILoggerFactory CreateLogging(Settings settings, bool console)
+    private static ILoggerFactory CreateLogging(Settings settings, bool console, ActivityLog activity)
     {
         var level = settings.Log.Level.ToUpperInvariant() switch
         {
@@ -222,6 +282,7 @@ public sealed class StudioApp : IAsyncDisposable
         {
             b.SetMinimumLevel(level);
             b.AddFilter("Microsoft", LogLevel.Warning); // Kestrel chatter only on problems
+            b.AddProvider(new ActivityLogProvider(activity));
             if (console)
             {
                 b.AddSimpleConsole(o =>

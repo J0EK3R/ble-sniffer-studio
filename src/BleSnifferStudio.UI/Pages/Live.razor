@@ -1,0 +1,200 @@
+@page "/"
+@inherits StudioComponent
+<h2>Live</h2>
+
+<div class="toolbar">
+    <label class="field">mode
+        <select value="@Mode" @onchange="SetMode"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
+    </label>
+    <button class="primary" @onclick="Start" disabled="@Running">Start</button>
+    <button @onclick="Stop" disabled="@(!Running)">Stop</button>
+    <button @onclick="TogglePause">@(_paused ? "Resume view" : "Pause view")</button>
+    <button @onclick="Clear">Clear buffer</button>
+    <label class="field">rows
+        <select @bind="_limit"><option value="100">100</option><option value="200">200</option><option value="500">500</option></select>
+    </label>
+    <label class="field">marker
+        <input class="w-md" @bind="_label" @bind:event="oninput" @onkeydown="MarkKey" placeholder="label, Enter" />
+    </label>
+    <button @onclick="Mark" disabled="@string.IsNullOrWhiteSpace(_label)">Mark</button>
+</div>
+
+<FilterBar Model="_form" OnApply="ApplyFilter" OnReset="ResetFilter" />
+@if (_error is not null) { <div class="error">@_error</div> }
+
+<div class="split">
+    <div>
+        <div class="tablewrap">
+            <table class="grid">
+                <thead><tr><th class="num">seq</th><th>time</th><th>k</th><th class="num">ch</th><th class="num">rssi</th><th>crc</th>
+                    <th>pdu</th><th>address</th><th>info</th><th class="num">n</th></tr></thead>
+                <tbody>
+                @foreach (var row in _rows)
+                {
+                    var c = row.Compact;
+                    <tr class="@FrameView.RowClass(c) @(row.Frame.Seq == _selected?.Seq ? "sel" : "")" @onclick="() => Select(row.Frame)" @key="row.Frame.Seq">
+                        <td class="num">@c["seq"]</td><td>@FrameView.Time(c)</td><td>@c["k"]</td><td class="num">@c["ch"]</td>
+                        <td class="num">@c["rssi"]</td><td>@(c["crc"] is null ? "" : c["crc"]!.ToString() == "1" ? "ok" : "bad")</td>
+                        <td>@FrameView.Text(c, "pdu")</td><td class="mono">@FrameView.Who(c)</td><td>@FrameView.Info(c)</td><td class="num">@c["n"]</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="muted">@_rows.Count of @_matches matching frames shown (newest first), buffer seq @Studio.Engine.LastSeq@(_paused ? ", view paused" : "")</div>
+    </div>
+    <aside class="detail">
+        @if (_selected is null)
+        {
+            <span class="muted">Click a row to see its fields and bytes.</span>
+        }
+        else
+        {
+            var full = _selected.ToJson(Frame.DetailFull, Frame.HexBytesMax);
+            <h3>Frame @_selected.Seq</h3>
+            <dl>
+                @foreach (var (key, value) in full.Where(p => p.Key != "hex"))
+                {
+                    <dt>@key</dt><dd class="mono">@value</dd>
+                }
+            </dl>
+            @if (full["hex"] is { } hex)
+            {
+                <h3>Bytes</h3>
+                <pre class="hex">@FrameView.HexDump(hex.ToString())</pre>
+                <button @onclick='() => _filterToDevice(full)' disabled="@(FrameView.Who(full).Length == 0)">Filter to this device</button>
+            }
+        }
+    </aside>
+</div>
+
+@code {
+    private sealed record Row(Frame Frame, JsonObject Compact);
+
+    private readonly FilterModel _form = new();
+    private JsonObject _filter = [];
+    private List<Row> _rows = [];
+    private Frame? _selected;
+    private string? _error;
+    private string _label = "";
+    private int _limit = 200;
+    private int _matches;
+    private long _seenSeq = -1;
+    private bool _paused;
+    private bool _dirty = true;
+    private JsonObject? _status;
+    private string _state = "";
+
+    private string Mode => _status?["mode"]?.GetValue<string>() ?? "ble";
+    private bool Running => _status?["running"]?.GetValue<bool>() == true;
+
+    protected override void OnInitialized() => Reload();
+
+    protected override bool Refresh()
+    {
+        if (_paused)
+        {
+            return false;
+        }
+
+        return Reload();
+    }
+
+    // Re-reads the newest matching frames when something changed; returns whether the view must be rendered.
+    private bool Reload()
+    {
+        _status = Studio.Engine.Status();
+        var state = $"{Mode}/{Running}";
+        var statusChanged = state != _state;
+        _state = state;
+        var last = Studio.Engine.LastSeq;
+        if (last == _seenSeq && !_dirty)
+        {
+            return statusChanged;
+        }
+
+        (_seenSeq, _dirty) = (last, false);
+        var result = Studio.Engine.GetFrames(0, _limit, _filter, "desc");
+        _matches = result.TotalMatches;
+        _rows = result.Frames.Select(f => new Row(f, f.ToJson(Frame.DetailCompact, 0))).ToList();
+        return true;
+    }
+
+    private void ApplyFilter()
+    {
+        _error = _form.Validate(out var filter);
+        if (_error is null)
+        {
+            _filter = filter;
+            _dirty = true;
+            Reload();
+        }
+    }
+
+    private void ResetFilter()
+    {
+        var json = _form.JsonMode;
+        _form.Kind = _form.Mac = _form.Aa = _form.Name = _form.Channel = _form.RssiMin = _form.RssiMax = _form.CrcOk = _form.Pdu = _form.Hex = _form.JsonText = "";
+        _form.JsonMode = json;
+        ApplyFilter();
+    }
+
+    private void _filterToDevice(JsonObject full)
+    {
+        _form.JsonMode = false;
+        _form.Mac = FrameView.Text(full, "adv");
+        _form.Aa = _form.Mac.Length == 0 ? FrameView.Text(full, "aa") : "";
+        ApplyFilter();
+    }
+
+    private void Select(Frame frame) => _selected = frame;
+
+    private void TogglePause() => _paused = !_paused;
+
+    private async Task Run(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            _error = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = ex.Message;
+        }
+
+        _status = Studio.Engine.Status();
+    }
+
+    private Task SetMode(ChangeEventArgs e) => Run(() => Studio.Engine.ConfigureAsync(new JsonObject { ["mode"] = e.Value?.ToString() }, null));
+
+    private Task Start() => Run(() => Studio.Engine.StartAsync());
+
+    private Task Stop() => Run(() => Studio.Engine.StopAsync());
+
+    private void Clear()
+    {
+        Studio.Engine.ClearBuffer(false);
+        _selected = null;
+        _dirty = true;
+        Reload();
+    }
+
+    private void Mark()
+    {
+        if (!string.IsNullOrWhiteSpace(_label))
+        {
+            Studio.Engine.Mark(_label.Trim());
+            _label = "";
+            _dirty = true;
+        }
+    }
+
+    private void MarkKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            Mark();
+        }
+    }
+}

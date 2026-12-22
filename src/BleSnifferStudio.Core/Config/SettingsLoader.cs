@@ -283,8 +283,10 @@ public static class SettingsLoader
         }
     }
 
-    // Reads the TOML file into a JSON object, or an empty object when no file is used.
-    private static JsonObject ReadFile(string? path)
+    /// <summary>
+    /// Reads the TOML file into a JSON object, or an empty object when no file is used.
+    /// </summary>
+    public static JsonObject ReadFile(string? path)
     {
         if (path is null)
         {

@@ -1,0 +1,19 @@
+@inherits LayoutComponentBase
+@inject StudioContext Studio
+<StudioStyles />
+<div class="app">
+    <nav class="nav">
+        <h1>ble-sniffer-studio</h1>
+        <NavLink href="" Match="NavLinkMatch.All">Live</NavLink>
+        <NavLink href="devices">Devices</NavLink>
+        <NavLink href="configure">Configure</NavLink>
+        <NavLink href="recordings">Recordings</NavLink>
+        <NavLink href="status">Status</NavLink>
+        @if (Studio.Info.AuthRequired)
+        {
+            <form method="post" action="/logout"><button type="submit">Log out</button></form>
+        }
+    </nav>
+    <main class="content">@Body</main>
+    <StatusBar />
+</div>

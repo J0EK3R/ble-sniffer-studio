@@ -1,0 +1,99 @@
+@page "/recordings"
+@inherits StudioComponent
+<h2>Recordings</h2>
+
+<div class="cards">
+    <div class="card">
+        <h3>Live recording</h3>
+        @if (_recording is { } rec && rec["active"]?.GetValue<bool>() == true)
+        {
+            <p>Recording to <span class="mono">@rec["name"]</span><br />@rec["frames"] frames, @rec["bytes"] bytes</p>
+            <button class="primary" @onclick="StopRecording">Stop recording</button>
+        }
+        else
+        {
+            <div class="toolbar">
+                <label class="field">name<input class="w-md" @bind="_name" @bind:event="oninput" /></label>
+                <label class="field">format<select @bind="_format"><option value="pcapng">pcapng</option><option value="pcap">pcap</option></select></label>
+                <button class="primary" @onclick="StartRecording" disabled="@string.IsNullOrWhiteSpace(_name)">Start recording</button>
+            </div>
+        }
+    </div>
+    <div class="card">
+        <h3>Save the buffer</h3>
+        <p class="muted">Writes the frames still in the ring buffer (all of them) to a file. One link type per file: choose the kind.</p>
+        <div class="toolbar">
+            <label class="field">name<input class="w-md" @bind="_saveName" @bind:event="oninput" /></label>
+            <label class="field">kind<select @bind="_saveKind"><option value="ble">ble</option><option value="xn">xn</option></select></label>
+            <button @onclick="SaveBuffer" disabled="@string.IsNullOrWhiteSpace(_saveName)">Save</button>
+        </div>
+    </div>
+</div>
+@if (_error is not null) { <div class="error">@_error</div> }
+@if (_message is not null) { <div class="info">@_message</div> }
+
+<h3>Files in @Studio.Info.RecordDir</h3>
+<div class="tablewrap" style="max-height:none">
+    <table class="grid">
+        <thead><tr><th>file</th><th class="num">size</th><th>modified</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var f in _files)
+        {
+            <tr><td class="mono">@f["file"]</td><td class="num">@f["bytes"]</td><td>@Modified(f)</td>
+                <td>@if (Studio.Info.AuthRequired || Studio.Info.McpUrl is not null) { <a class="btn" href="download/@Uri.EscapeDataString(f["file"]!.ToString())" download>Download</a> }</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+<p class="muted">Open the files in Wireshark (File, Open). pcapng files carry the markers as packet comments.</p>
+
+@code {
+    private List<JsonObject> _files = [];
+    private JsonObject? _recording;
+    private string _name = "";
+    private string _saveName = "";
+    private string _format = "pcapng";
+    private string _saveKind = "ble";
+    private string? _error;
+    private string? _message;
+
+    protected override int RefreshMs => 1000;
+
+    private static string Modified(JsonObject f) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(Json.AsLong(f["mtime_ms"]!)).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+
+    protected override void OnInitialized() => Refresh();
+
+    protected override bool Refresh()
+    {
+        _recording = Studio.Engine.Status()["recording"] as JsonObject;
+        _files = Studio.Engine.ListRecordings(50).Select(n => n!.AsObject()).ToList();
+        return true;
+    }
+
+    private void Run(Func<JsonObject> action)
+    {
+        (_error, _message) = (null, null);
+        try
+        {
+            var result = action();
+            _message = Describe(result);
+            Refresh();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    // Operator friendly text of a record_start / record_stop / save_pcap answer.
+    private static string Describe(JsonObject result) => result["file"] is { } file
+        ? $"Wrote {result["frames"]} frames ({result["bytes"]} bytes) to {file}"
+        : $"Recording to {result["name"] ?? result["path"]}";
+
+    private void StartRecording() => Run(() => Studio.Engine.RecordStart(_name.Trim(), _format));
+
+    private void StopRecording() => Run(() => Studio.Engine.RecordStop());
+
+    private void SaveBuffer() => Run(() => Studio.Engine.SavePcap(_saveName.Trim(), 0, null, new JsonObject { ["kind"] = _saveKind }, 1_000_000, _format));
+}

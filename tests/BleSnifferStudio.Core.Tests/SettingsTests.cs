@@ -221,4 +221,36 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(1883, settings.Mqtt.Port);
         Assert.Equal("ble", settings.Sniffer.Initial["mode"]!.GetValue<string>());
     }
+
+    /// <summary>
+    /// Saving the startup configuration keeps the other settings, rewrites only [sniffer.initial] and writes a .bak copy.
+    /// </summary>
+    [Fact]
+    public void SaveInitialKeepsOtherSettingsAndWritesBackup()
+    {
+        var original = "# my comment\n[mcp]\nport = 9001\n[mqtt]\nenabled = true\nhost = \"broker.example\"\n[mqtt.limits]\nfilter = { crc_ok = true }\n";
+        var path = Write(original);
+        var backup = ConfigFileWriter.SaveInitial(path, new System.Text.Json.Nodes.JsonObject { ["mode"] = "ble", ["dwell_ms"] = 200, ["follow"] = "off", ["only_advertising"] = true });
+        Assert.Equal(path + ".bak", backup);
+        Assert.Equal(original, File.ReadAllText(backup!));
+        var reloaded = SettingsLoader.Load(path, TokenEnv);
+        Assert.Equal(9001, reloaded.Mcp.Port);
+        Assert.True(reloaded.Mqtt.Enabled);
+        Assert.Equal("broker.example", reloaded.Mqtt.Host);
+        Assert.True(reloaded.Mqtt.Filter["crc_ok"]!.GetValue<bool>());
+        Assert.Equal(200L, reloaded.Sniffer.Initial["dwell_ms"]!.GetValue<long>());
+        Assert.True(reloaded.Sniffer.Initial["only_advertising"]!.GetValue<bool>());
+    }
+
+    /// <summary>
+    /// A file that does not exist yet is created without a backup.
+    /// </summary>
+    [Fact]
+    public void SaveInitialCreatesMissingFile()
+    {
+        var path = Path.Combine(_dir, "new.toml");
+        Assert.Null(ConfigFileWriter.SaveInitial(path, new System.Text.Json.Nodes.JsonObject { ["mode"] = "xn297l", ["channels"] = "2,26,80" }));
+        Assert.Equal("xn297l", SettingsLoader.Load(path, TokenEnv).Sniffer.Initial["mode"]!.GetValue<string>());
+        Assert.False(File.Exists(path + ".bak"));
+    }
 }

@@ -1,0 +1,136 @@
+@page "/configure"
+@inherits StudioComponent
+<h2>Configure</h2>
+<p class="muted">The dongle forgets its settings when the port is opened; they are applied again after every reconnect.</p>
+
+<div class="toolbar">
+    <label class="field">mode
+        <select value="@_mode" @onchange="e => _mode = e.Value!.ToString()!"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
+    </label>
+</div>
+
+<div class="form-grid">
+    @foreach (var spec in Specs.Where(s => s.Mode == _mode))
+    {
+        <label class="field">@spec.Label <span class="muted">@spec.Hint</span>
+            @if (spec.Bool)
+            {
+                <input type="checkbox" checked="@(_values[spec.Key] == "true")" @onchange='e => _values[spec.Key] = (bool)e.Value! ? "true" : "false"' />
+            }
+            else if (spec.Options is not null)
+            {
+                <select value="@_values[spec.Key]" @onchange="e => _values[spec.Key] = e.Value!.ToString()!">
+                    @foreach (var o in spec.Options) { <option value="@o">@o</option> }
+                </select>
+            }
+            else
+            {
+                <input value="@_values[spec.Key]" @onchange="e => _values[spec.Key] = e.Value!.ToString()!" />
+            }
+        </label>
+    }
+</div>
+<div class="toolbar" style="margin-top:12px">
+    <button @onclick="() => Apply(false)">Apply</button>
+    <button class="primary" @onclick="() => Apply(true)">Apply and start</button>
+    <button @onclick="Save" disabled="@(Studio.Saver is null)">Save as startup configuration</button>
+    <button @onclick="Load">Reload current</button>
+</div>
+@if (_error is not null) { <div class="error">@_error</div> }
+@if (_message is not null) { <div class="info">@_message</div> }
+@if (_fwWarning) { <div class="error">Firmware is older than this UI expects; some options may be ignored.</div> }
+
+@code {
+    private sealed record Spec(string Mode, string Key, string Label, string Hint = "", bool Bool = false, string[]? Options = null);
+
+    private static readonly Spec[] Specs =
+    [
+        new("ble", "adv_channels", "advertising channels", "37,38,39"),
+        new("ble", "dwell_ms", "dwell ms", "0 = stay"),
+        new("ble", "rssi_min", "min RSSI dBm", "-127 = off"),
+        new("ble", "only_advertising", "only advertising", "", true),
+        new("ble", "follow_scan_rsp", "follow scan responses", "", true),
+        new("ble", "follow", "follow device", "AA:BB:CC:DD:EE:FF or off"),
+        new("xn297l", "sync_mode", "sync mode", "", false, ["address", "promiscuous", "raw"]),
+        new("xn297l", "address", "address", "hex, 3-5 bytes"),
+        new("xn297l", "address_length", "address length", "3..5"),
+        new("xn297l", "payload_length", "payload length", "0 = via CRC"),
+        new("xn297l", "channels", "channels", "e.g. 2,26,80 or 0-83"),
+        new("xn297l", "xn_dwell_ms", "dwell ms", "0 = stay"),
+        new("xn297l", "rate", "rate", "", false, ["nrf1m", "nrf2m", "ble1m"]),
+        new("xn297l", "scrambled", "scrambled", "", true),
+        new("xn297l", "extra_bytes", "extra bytes", "0..200"),
+        new("xn297l", "sync", "raw sync word", "hex, 3-5 bytes"),
+        new("xn297l", "raw_length", "raw length", "1..250"),
+    ];
+
+    private static readonly HashSet<string> IntKeys = ["dwell_ms", "rssi_min", "address_length", "payload_length", "xn_dwell_ms", "extra_bytes", "raw_length"];
+
+    private readonly Dictionary<string, string> _values = Specs.ToDictionary(s => s.Key, _ => "");
+    private string _mode = "ble";
+    private string? _error;
+    private string? _message;
+    private bool _fwWarning;
+
+    protected override int RefreshMs => 3_600_000; // static form: no polling
+
+    protected override void OnInitialized() => Load();
+
+    protected override bool Refresh() => false;
+
+    // Fills the form from the effective configuration.
+    private void Load()
+    {
+        var status = Studio.Engine.Status();
+        _fwWarning = status["fw_ok"]?.GetValue<bool>() == false;
+        if (status["config"] is JsonObject config)
+        {
+            _mode = config["mode"]!.ToString();
+            foreach (var spec in Specs)
+            {
+                _values[spec.Key] = config[spec.Key]?.ToString().ToLowerInvariant() is { } v && spec.Bool ? v : config[spec.Key]?.ToString() ?? "";
+            }
+        }
+    }
+
+    // Builds the update object of the visible fields (empty fields are not sent).
+    private JsonObject Build()
+    {
+        var update = new JsonObject { ["mode"] = _mode };
+        foreach (var spec in Specs.Where(s => s.Mode == _mode && _values[s.Key].Length > 0))
+        {
+            var text = _values[spec.Key].Trim();
+            update[spec.Key] = spec.Bool ? text == "true" : IntKeys.Contains(spec.Key) && int.TryParse(text, out var n) ? n : text;
+        }
+
+        return update;
+    }
+
+    private async Task Apply(bool start)
+    {
+        (_error, _message) = (null, null);
+        try
+        {
+            var result = await Studio.Engine.ConfigureAsync(Build(), start ? true : null);
+            _message = result["applied"]?.GetValue<bool>() == true ? "applied to the dongle" : "stored, will be applied when the dongle is connected";
+            Load();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private void Save()
+    {
+        (_error, _message) = (null, null);
+        try
+        {
+            _message = Studio.Saver!.Save((JsonObject)Studio.Engine.Status()["config"]!.DeepClone());
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

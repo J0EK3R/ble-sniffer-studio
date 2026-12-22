@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>BleSnifferStudio.UI.Tests</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="bunit" />
+    <!-- bunit pulls a vulnerable 10.0.13 of this package transitively; pin the patched version -->
+    <PackageReference Include="Microsoft.Extensions.Validation" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BleSnifferStudio.UI/BleSnifferStudio.UI.csproj" />
+    <ProjectReference Include="../BleSnifferStudio.TestSupport/BleSnifferStudio.TestSupport.csproj" />
+  </ItemGroup>
+</Project>

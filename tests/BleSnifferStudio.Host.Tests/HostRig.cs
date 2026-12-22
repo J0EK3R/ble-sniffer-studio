@@ -34,13 +34,14 @@ public sealed class HostRig : IAsyncDisposable
 
     public HttpClient Http { get; }
 
-    public static async Task<HostRig> StartAsync(bool noAuth = false, Action<Settings>? tweak = null)
+    public static async Task<HostRig> StartAsync(bool noAuth = false, Action<Settings>? tweak = null, bool web = false)
     {
         var dir = Path.Combine(Path.GetTempPath(), "bss-host-" + Guid.NewGuid().ToString("N"));
         var settings = new Settings { McpToken = Token, NoAuth = noAuth };
         settings.Mcp.Port = 0;
         settings.Sniffer.RecordDir = dir;
         settings.Sniffer.Autostart = false;
+        settings.Web.Enabled = web;
         tweak?.Invoke(settings);
         var dongle = new SimulatedDongle();
         var app = new StudioApp(settings, new StudioOptions

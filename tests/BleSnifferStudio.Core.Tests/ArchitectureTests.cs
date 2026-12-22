@@ -16,7 +16,8 @@ public class ArchitectureTests
         ["BleSnifferStudio.Core"] = [],
         ["BleSnifferStudio.Mcp"] = ["BleSnifferStudio.Core"],
         ["BleSnifferStudio.Mqtt"] = ["BleSnifferStudio.Core"],
-        ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt"],
+        ["BleSnifferStudio.UI"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp"],
+        ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt", "BleSnifferStudio.UI"],
         ["BleSnifferStudio.Cli"] = ["BleSnifferStudio.Host"],
     };
 

@@ -79,16 +79,17 @@ public static class CliRunner
             return ExitConfig;
         }
 
-        return await RunAppAsync(settings, options.Simulate, stderr, stop, started);
+        return await RunAppAsync(settings, options.Simulate, options.Config ?? SettingsLoader.DefaultConfigPath(env), stderr, stop, started);
     }
 
     // Starts the application and waits for the stop request.
-    private static async Task<int> RunAppAsync(Settings settings, bool simulate, TextWriter stderr, CancellationToken stop, Action<StudioApp>? started)
+    private static async Task<int> RunAppAsync(Settings settings, bool simulate, string? configPath, TextWriter stderr, CancellationToken stop, Action<StudioApp>? started)
     {
         SimulatedDongle? dongle = simulate ? new SimulatedDongle() : null;
         var studioOptions = new StudioOptions
         {
             ConsoleLog = true,
+            ConfigPath = configPath,
             Opener = dongle,
             PortEnumerator = simulate ? new SimulatedPorts() : null,
         };

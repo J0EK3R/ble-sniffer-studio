@@ -1,0 +1,81 @@
+@page "/status"
+@inherits StudioComponent
+<h2>Status</h2>
+<div class="cards">
+    <div class="card">
+        <h3>Endpoint</h3>
+        @if (Studio.Info.McpUrl is { } url)
+        {
+            <p>MCP: <span class="mono">@url</span></p>
+            <p class="muted">Register it in Claude Code:</p>
+            <span class="cmd">claude mcp add --transport http ble-sniffer @url --header "Authorization: Bearer &lt;token&gt;"</span>
+        }
+        else
+        {
+            <p>MCP is off.</p>
+        }
+        <p>@Studio.Info.ListenerNote</p>
+        <p>Authentication: <b>@(Studio.Info.AuthRequired ? "token required" : "none (loopback only)")</b></p>
+        <p>Config file: <span class="mono">@(Studio.Info.ConfigPath ?? "none, defaults in use")</span></p>
+    </div>
+    <div class="card">
+        <h3>Dongle</h3>
+        <dl class="kv">
+            @foreach (var key in new[] { "link", "port", "fw", "fw_ok", "mode", "running", "uptime_s", "last_error" })
+            {
+                <dt>@key</dt><dd>@_status?[key]</dd>
+            }
+        </dl>
+    </div>
+    <div class="card">
+        <h3>Counters</h3>
+        <dl class="kv">
+            @foreach (var (key, value) in _status?["counters"]?.AsObject() ?? [])
+            {
+                <dt>@key</dt><dd>@value</dd>
+            }
+        </dl>
+    </div>
+    <div class="card">
+        <h3>MQTT</h3>
+        @if (Studio.MqttStatus?.Invoke() is { } mqtt)
+        {
+            <dl class="kv">@foreach (var (key, value) in mqtt) { <dt>@key</dt><dd>@value</dd> }</dl>
+        }
+        else
+        {
+            <p>MQTT is off (enable it in the config file).</p>
+        }
+    </div>
+</div>
+
+<h3>Recent MCP calls</h3>
+<div class="tablewrap" style="max-height:240px">
+    <table class="grid">
+        <thead><tr><th>time</th><th>tool</th><th class="num">ms</th><th>result</th></tr></thead>
+        <tbody>
+        @foreach (var call in Studio.Activity.Calls())
+        {
+            <tr><td>@call.AtUtc.ToLocalTime().ToString("HH:mm:ss")</td><td>@call.Tool</td><td class="num">@call.DurationMs</td>
+                <td class="@(call.IsError ? "error" : "")">@(call.IsError ? "error" : "ok")</td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<h3>Log</h3>
+<pre class="hex" style="max-height:260px;overflow:auto">@string.Join('\n', Studio.Activity.Lines().Take(100))</pre>
+
+@code {
+    private JsonObject? _status;
+
+    protected override int RefreshMs => 1000;
+
+    protected override void OnInitialized() => Refresh();
+
+    protected override bool Refresh()
+    {
+        _status = Studio.Engine.Status();
+        return true;
+    }
+}
