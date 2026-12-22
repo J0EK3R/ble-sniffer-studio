@@ -1,0 +1,476 @@
+[
+ {
+  "updates": {},
+  "effective": {
+   "mode": "ble",
+   "adv_channels": "37,38,39",
+   "dwell_ms": 300,
+   "rssi_min": -127,
+   "only_advertising": false,
+   "follow_scan_rsp": true,
+   "follow": "off"
+  },
+  "commands": [
+   "mode ble",
+   "bch 37,38,39",
+   "bdwell 300",
+   "brssi -127",
+   "badv off",
+   "brsp on",
+   "bfollow off"
+  ],
+  "context": {
+   "mode": "ble",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "xn297l"
+  },
+  "effective": {
+   "mode": "xn297l",
+   "sync_mode": "promiscuous",
+   "address_length": 5,
+   "payload_length": 0,
+   "channels": "2,26,80",
+   "xn_dwell_ms": 300,
+   "rate": "nrf1m",
+   "scrambled": true,
+   "extra_bytes": 0
+  },
+  "commands": [
+   "mode xn297l",
+   "sync 710F55",
+   "len 39",
+   "ch 2,26,80",
+   "dwell 300",
+   "rate nrf1m"
+  ],
+  "context": {
+   "mode": "xn297l",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": true,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "ble",
+   "adv_channels": "39, 37",
+   "dwell_ms": 0,
+   "rssi_min": -80
+  },
+  "effective": {
+   "mode": "ble",
+   "adv_channels": "39,37",
+   "dwell_ms": 0,
+   "rssi_min": -80,
+   "only_advertising": false,
+   "follow_scan_rsp": true,
+   "follow": "off"
+  },
+  "commands": [
+   "mode ble",
+   "bch 39,37",
+   "bdwell 0",
+   "brssi -80",
+   "badv off",
+   "brsp on",
+   "bfollow off"
+  ],
+  "context": {
+   "mode": "ble",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "follow": "aa:bb:cc:dd:ee:ff,1"
+  },
+  "effective": {
+   "mode": "ble",
+   "adv_channels": "37,38,39",
+   "dwell_ms": 300,
+   "rssi_min": -127,
+   "only_advertising": false,
+   "follow_scan_rsp": true,
+   "follow": "AABBCCDDEEFF,1"
+  },
+  "commands": [
+   "mode ble",
+   "bch 37,38,39",
+   "bdwell 300",
+   "brssi -127",
+   "badv off",
+   "brsp on",
+   "bfollow AABBCCDDEEFF,1"
+  ],
+  "context": {
+   "mode": "ble",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "follow": "off"
+  },
+  "effective": {
+   "mode": "ble",
+   "adv_channels": "37,38,39",
+   "dwell_ms": 300,
+   "rssi_min": -127,
+   "only_advertising": false,
+   "follow_scan_rsp": true,
+   "follow": "off"
+  },
+  "commands": [
+   "mode ble",
+   "bch 37,38,39",
+   "bdwell 300",
+   "brssi -127",
+   "badv off",
+   "brsp on",
+   "bfollow off"
+  ],
+  "context": {
+   "mode": "ble",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "only_advertising": true,
+   "follow_scan_rsp": false
+  },
+  "effective": {
+   "mode": "ble",
+   "adv_channels": "37,38,39",
+   "dwell_ms": 300,
+   "rssi_min": -127,
+   "only_advertising": true,
+   "follow_scan_rsp": false,
+   "follow": "off"
+  },
+  "commands": [
+   "mode ble",
+   "bch 37,38,39",
+   "bdwell 300",
+   "brssi -127",
+   "badv on",
+   "brsp off",
+   "bfollow off"
+  ],
+  "context": {
+   "mode": "ble",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "sync_mode": "address",
+   "address": "c1:c2:c3:c4:c5",
+   "payload_length": 8
+  },
+  "effective": {
+   "mode": "xn297l",
+   "sync_mode": "address",
+   "address": "C1C2C3C4C5",
+   "payload_length": 8,
+   "channels": "2,26,80",
+   "xn_dwell_ms": 300,
+   "rate": "nrf1m",
+   "scrambled": true,
+   "extra_bytes": 0
+  },
+  "commands": [
+   "mode xn297l",
+   "sync 2675882844",
+   "len 10",
+   "ch 2,26,80",
+   "dwell 300",
+   "rate nrf1m"
+  ],
+  "context": {
+   "mode": "xn297l",
+   "addr_len": 5,
+   "payload_len": 8,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "sync_mode": "address"
+  },
+  "error": "sync_mode 'address' needs an 'address' (3 to 5 hex bytes, TX_ADDR order)"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "sync_mode": "raw",
+   "sync": "aaaaaa",
+   "raw_length": 100
+  },
+  "effective": {
+   "mode": "xn297l",
+   "sync_mode": "raw",
+   "payload_length": 0,
+   "channels": "2,26,80",
+   "xn_dwell_ms": 300,
+   "rate": "nrf1m",
+   "scrambled": true,
+   "extra_bytes": 0,
+   "sync": "AAAAAA",
+   "raw_length": 100
+  },
+  "commands": [
+   "mode xn297l",
+   "sync AAAAAA",
+   "len 100",
+   "ch 2,26,80",
+   "dwell 300",
+   "rate nrf1m"
+  ],
+  "context": {
+   "mode": "xn297l",
+   "addr_len": 3,
+   "payload_len": 0,
+   "scrambled": true,
+   "promiscuous": false,
+   "raw": true,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "channels": "0-83",
+   "xn_dwell_ms": 100,
+   "rate": "nrf2m",
+   "scrambled": false,
+   "extra_bytes": 3
+  },
+  "effective": {
+   "mode": "xn297l",
+   "sync_mode": "promiscuous",
+   "address_length": 5,
+   "payload_length": 0,
+   "channels": "0-83",
+   "xn_dwell_ms": 100,
+   "rate": "nrf2m",
+   "scrambled": false,
+   "extra_bytes": 3
+  },
+  "commands": [
+   "mode xn297l",
+   "sync 710F55",
+   "len 42",
+   "ch 0-83",
+   "dwell 100",
+   "rate nrf2m"
+  ],
+  "context": {
+   "mode": "xn297l",
+   "addr_len": 5,
+   "payload_len": 0,
+   "scrambled": false,
+   "promiscuous": true,
+   "raw": false,
+   "rate": 1,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "address_length": 4,
+   "payload_length": 20
+  },
+  "effective": {
+   "mode": "xn297l",
+   "sync_mode": "promiscuous",
+   "address_length": 4,
+   "payload_length": 20,
+   "channels": "2,26,80",
+   "xn_dwell_ms": 300,
+   "rate": "nrf1m",
+   "scrambled": true,
+   "extra_bytes": 0
+  },
+  "commands": [
+   "mode xn297l",
+   "sync 710F55",
+   "len 26",
+   "ch 2,26,80",
+   "dwell 300",
+   "rate nrf1m"
+  ],
+  "context": {
+   "mode": "xn297l",
+   "addr_len": 4,
+   "payload_len": 20,
+   "scrambled": true,
+   "promiscuous": true,
+   "raw": false,
+   "rate": 0,
+   "gen": 7
+  }
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "adv_channels": "37"
+  },
+  "error": "'adv_channels' is not valid in mode xn297l"
+ },
+ {
+  "updates": {
+   "sync_mode": "raw"
+  },
+  "error": "'sync_mode' is not valid in mode ble"
+ },
+ {
+  "updates": {
+   "mode": "xx"
+  },
+  "error": "'mode' must be 'ble' or 'xn297l'"
+ },
+ {
+  "updates": {
+   "foo": 1
+  },
+  "error": "unknown configuration key(s) ['foo']; valid keys: mode, adv_channels, dwell_ms, rssi_min, only_advertising, follow_scan_rsp, follow, sync_mode, address, address_length, payload_length, channels, xn_dwell_ms, rate, scrambled, extra_bytes, sync, raw_length"
+ },
+ {
+  "updates": {
+   "dwell_ms": -1
+  },
+  "error": "'dwell_ms' must be 0..60000"
+ },
+ {
+  "updates": {
+   "dwell_ms": true
+  },
+  "error": "'dwell_ms' must be an integer"
+ },
+ {
+  "updates": {
+   "dwell_ms": 1.5
+  },
+  "error": "'dwell_ms' must be an integer"
+ },
+ {
+  "updates": {
+   "rssi_min": 5
+  },
+  "error": "'rssi_min' must be -127..0"
+ },
+ {
+  "updates": {
+   "adv_channels": "40"
+  },
+  "error": "'40' is not an advertising channel; use 37, 38 and 39, e.g. 37,38,39"
+ },
+ {
+  "updates": {
+   "follow": "zz"
+  },
+  "error": "'zz' is not a device address; use AA:BB:CC:DD:EE:FF optionally followed by ,0 (public) or ,1 (random)"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "channels": "1,,2"
+  },
+  "error": "channel list '1,,2' has an empty entry (example: 2,26,80 or 0-83)"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "rate": "bad"
+  },
+  "error": "'rate' must be one of nrf1m, nrf2m, ble1m"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "address": "12"
+  },
+  "error": "'address' must be 3 to 5 bytes"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "address": "gg"
+  },
+  "error": "'address' must be hex bytes, e.g. C1C2C3C4C5"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "raw_length": 300
+  },
+  "error": "'raw_length' must be 1..250"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "payload_length": 65
+  },
+  "error": "'payload_length' must be 0..64"
+ },
+ {
+  "updates": {
+   "only_advertising": "yes"
+  },
+  "error": "'only_advertising' must be true or false"
+ },
+ {
+  "updates": {
+   "mode": "xn297l",
+   "sync_mode": "other"
+  },
+  "error": "'sync_mode' must be 'address', 'promiscuous' or 'raw'"
+ }
+]

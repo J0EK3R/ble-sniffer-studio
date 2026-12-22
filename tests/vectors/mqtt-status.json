@@ -1,0 +1,41 @@
+{
+ "input": {
+  "fw": "2.1.0",
+  "link": "connected",
+  "mode": "ble",
+  "running": true,
+  "port": "COM7",
+  "follow": {
+   "addr": null,
+   "connected": false
+  },
+  "buffer": {
+   "last_seq": 9,
+   "count": 9
+  },
+  "counters": {
+   "frames": 6,
+   "ble": 6
+  }
+ },
+ "output": {
+  "online": true,
+  "version": "0.1.1",
+  "fw": "2.1.0",
+  "link": "connected",
+  "mode": "ble",
+  "running": true,
+  "port": "COM7",
+  "follow": {
+   "addr": null,
+   "connected": false
+  },
+  "buffer": {
+   "last_seq": 9
+  },
+  "counters": {
+   "frames": 6,
+   "ble": 6
+  }
+ }
+}
