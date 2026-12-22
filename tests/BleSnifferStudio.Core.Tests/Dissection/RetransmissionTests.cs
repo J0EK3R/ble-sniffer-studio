@@ -1,6 +1,7 @@
 // Tests of the retransmission decision: a packet is only skipped as a repetition when SN, NESN and the event counter
 // prove it; whenever packets may have been missed it is analysed and marked uncertain (never dropped silently).
 
+using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.Dissection;
 using BleSnifferStudio.Model;
 using Xunit;
