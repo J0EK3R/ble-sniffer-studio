@@ -20,7 +20,7 @@ workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `w
 | `src/BleSnifferStudio.Core` | protocol, decoder, ring buffer, filters, configuration, dongle link, engine, recording, simulated dongle |
 | `src/BleSnifferStudio.Mcp` | MCP (JSON-RPC) dispatcher and the 16 tools, transport neutral |
 | `src/BleSnifferStudio.Mqtt` | MQTT publisher |
-| `src/BleSnifferStudio.Host` | composition root: ASP.NET Core / Kestrel, `/mcp`, `/healthz`, settings loading |
+| `src/BleSnifferStudio.Host` | composition root (`StudioApp`): ASP.NET Core / Kestrel, `/mcp`, `/healthz`, logging |
 | `src/BleSnifferStudio.Cli` | start project for the headless command line (`ble-sniffer-studio`) |
 | `tests/*` | unit and end-to-end tests, `tests/vectors` golden data generated from the Python bridge |
 
@@ -43,8 +43,10 @@ python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 |---|---|---|---|
 | MQTTnet | 5.2.0.1603 | MIT | MQTT client |
 | MQTTnet.Server (tests only) | 5.2.0.1603 | MIT | in-process broker for tests |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | logging interfaces in Core |
 | System.IO.Ports | 10.0.16 | MIT | serial port |
 | Tomlyn | 2.11.6 | BSD-2-Clause | TOML configuration files |
 | Microsoft.NET.Test.Sdk (tests only) | 18.11.0 | MIT | test host |
 | xunit.v3 (tests only) | 3.2.2 | Apache-2.0 | test framework |
+| xunit.v3.assert (tests only) | 3.2.2 | Apache-2.0 | assertions in the shared test support library |
 | xunit.runner.visualstudio (tests only) | 3.1.5 | Apache-2.0 | test adapter |

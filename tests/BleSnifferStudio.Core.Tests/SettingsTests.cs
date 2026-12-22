@@ -201,4 +201,24 @@ public sealed class SettingsTests : IDisposable
         var s = SettingsLoader.Load(path, TokenEnv);
         Assert.Equal((8765, 60.0, 500), (s.Mcp.Port, s.Mcp.MaxWaitS, s.Mqtt.AdvDedupeMs));
     }
+
+    /// <summary>
+    /// The shipped example file must load without errors and reproduce the documented defaults.
+    /// </summary>
+    [Fact]
+    public void ExampleConfigLoads()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "config.example.toml")))
+        {
+            dir = dir.Parent;
+        }
+
+        var settings = SettingsLoader.Load(Path.Combine(dir!.FullName, "config.example.toml"), TokenEnv);
+        Assert.Equal(8780, settings.Mcp.Port);
+        Assert.True(settings.Web.Enabled);
+        Assert.False(settings.Mqtt.Enabled);
+        Assert.Equal(1883, settings.Mqtt.Port);
+        Assert.Equal("ble", settings.Sniffer.Initial["mode"]!.GetValue<string>());
+    }
 }

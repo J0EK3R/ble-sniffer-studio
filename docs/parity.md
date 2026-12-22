@@ -1,0 +1,31 @@
+# Parity with the Python bridge
+
+ble-sniffer-studio reproduces the Python `ble-sniffer-bridge` 0.1.1 (same MCP tools, MQTT topics, configuration keys,
+filter language and recordings). The 16 tool definitions equal the Python `tools/list` byte for byte (descriptions,
+schemas, key order); decoder output, filters, pcap files and MQTT payloads are checked against golden vectors
+generated from the Python code.
+
+## Deviations
+
+| # | Area | Difference |
+|---|---|---|
+| D1 | MCP | `serverInfo` is `ble-sniffer-studio` with the Studio version; the instructions text is identical |
+| D2 | MCP | default port 8780 (8765 belongs to another tool); same `[mcp] host/port` keys |
+| D3 | `status` | additive field `impl: "ble-sniffer-studio"` |
+| D4 | JSON | numbers compare equal as JSON, the text may differ (`-71.0` vs `-71`); `rssi_avg` is rounded to one decimal, on exact ties the result can differ from Python's banker's rounding |
+| D5 | filters | `where` uses strict JSON type equality (Python's `True == 1` quirk is not reproduced) |
+| D6 | config | new `[web]` section (a file containing it is rejected by the Python bridge); lookup name is `ble-sniffer-studio.toml` |
+| D7 | config | the CLI never writes the config file; a future GUI Save rewrites it and keeps the old one as `<file>.bak` |
+| D8 | recording | the pcapng interface / application name is `ble-sniffer-studio` (golden tests compare with the Python name) |
+| D9 | logging | .NET log line format; same levels and 5 x 1 MB rotation |
+| D10 | MQTT | the status payload reports the Studio version; MQTT 3.1.1 like Python |
+| D11 | HTTP | verbs other than GET/POST answer 405 (Python: 501); an invalid `Content-Length` is rejected by Kestrel with a plain 400 (no JSON body) |
+| D12 | recorder | flushes on the next write after 0.5 s like Python, no timer |
+| D13 | not ported | Python's unused firmware-twin parsers (`parse_connect_ind` etc.) |
+
+## Implementation choices
+
+- Hand written command line parser (no System.CommandLine) and a small rotating file logger (no Serilog): the flag set
+  is small and fixed, and it keeps the dependency list short.
+- Settings are read with Tomlyn and converted to JSON nodes, so the config validation messages stay identical.
+- The UI projects and the Windows start project are not part of this version (see [architecture.md](architecture.md)).

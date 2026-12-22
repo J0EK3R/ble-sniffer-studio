@@ -1,0 +1,44 @@
+# Architecture
+
+```
+Cli  ->  Host  ->  Mcp   ->  Core
+              \->  Mqtt  ->  Core
+```
+
+| Project | Responsibility |
+|---|---|
+| `Core` | protocol and decoder, ring buffer, device registry, filters, settings, recording (pcapng/pcap), dongle link, `SnifferEngine`, simulated dongle. No ASP.NET and no UI reference (checked by `ArchitectureTests`). |
+| `Mcp` | JSON-RPC dispatcher (`McpDispatcher`), schema validation, the 16 tools. Transport neutral: takes bytes, returns status and body. |
+| `Mqtt` | `MqttPublisher` (frames, retained status, last will), token buckets, de-duplication; `IMqttConnection` abstracts MQTTnet. |
+| `Host` | `StudioApp`: builds engine, MQTT and the Kestrel listener (`/mcp`, `/healthz`), logging, shutdown order. |
+| `Cli` | `ble-sniffer-studio` executable: argument parsing, exit codes, signal handling. |
+
+## Data flow
+
+The dongle sends text lines over a serial port. `DongleLink` reads them on a dedicated thread; `SnifferEngine` decodes
+them into `Frame`s, appends them to the ring buffer, updates the device table, feeds the recorder and offers every
+frame to subscribers (the MQTT publisher). The MCP tools read the same engine. The firmware forgets its settings when
+the port is opened, so the engine keeps the desired state and applies it again after every (re)connect.
+
+`wait_for` is race free: waiters share a completion source that is captured under the same lock that scans the buffer,
+so a frame cannot slip in between the scan and the wait.
+
+## Threading
+
+- reader thread: decodes and ingests frames, never blocks (subscribers only enqueue);
+- supervisor task: connect, back-off, release/reacquire of the port;
+- control operations are serialised by an async semaphore, data access by a short lock;
+- MQTT: one pump task and one connection task, a bounded channel in between.
+
+## Testing without hardware
+
+`SimulatedDongle` implements the serial opener with the firmware's text protocol; `SimulatedTraffic` produces
+advertisers and a remote control. `--simulate` uses both. Golden vectors in `tests/vectors` are generated from the
+Python bridge by `tools/export-vectors.py` and pin down decoder output, filters, pcap bytes, MQTT topics and the tool
+list.
+
+## Planned
+
+The UI (Blazor, shared Razor class library, hosted in a WPF `BlazorWebView` and served to browsers by the same
+Kestrel listener) and the Windows start project follow; `Core`, `Mcp`, `Mqtt` and `Host` are already UI free so that
+both can reuse them.
