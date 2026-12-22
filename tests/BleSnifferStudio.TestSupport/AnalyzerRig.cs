@@ -27,7 +27,11 @@ public sealed class AnalyzerRig
     /// </summary>
     public List<Frame> Frames { get; } = [];
 
-    public AnalyzerRig() => Service = new DissectionService(seq => Frames.FirstOrDefault(f => f.Seq == seq), new TestClock(), NullLogger.Instance, null, true);
+    /// <summary>
+    /// Creates the rig; <paramref name="modules"/> are extra dissector modules (for example the vendor protocols).
+    /// </summary>
+    public AnalyzerRig(IEnumerable<IDissectorModule>? modules = null) =>
+        Service = new DissectionService(seq => Frames.FirstOrDefault(f => f.Seq == seq), new TestClock(), NullLogger.Instance, modules, true);
 
     /// <summary>
     /// Link analyzer of the service.

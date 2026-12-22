@@ -20,6 +20,22 @@ public sealed class SimulatedTraffic : IAsyncDisposable
         ([0x01, 0x02, 0x03, 0x04, 0x05, 0x06], [2, 1, 6], 0x42),
     ];
 
+    // Vendor remote-control advertising data (documented test vectors, kept as fixed bytes so the simulation does not
+    // depend on the decoder it demonstrates): a 6 channel command, an 8 channel command in the service-list frame shape,
+    // a 4 channel command and a connect datagram. They are sent in turn, one per VendorEveryTicks ticks.
+    private static readonly string[] VendorAdvertising =
+    [
+        "0201061bfff0ff6db643cf7e8f471184665938d17aaa34674a55bf15161718",
+        "02011a1b03f908492247bac4bc2fef190aed39353c6d511213141516171819",
+        "02010615ff00ff6db643cf7e8f4711a56659b851fa2a0b988f",
+        "0201061bfff0ff6db643cf7e8f471148665938d17a65e6347f131415161718",
+    ];
+
+    private const int VendorEveryTicks = 5;
+
+    // Address of the simulated remote control (LSB first).
+    private static readonly byte[] VendorAddress = [0x5E, 0x4D, 0x3C, 0x2B, 0x1A, 0x0F];
+
     private readonly SimulatedDongle _dongle;
     private readonly TimeSpan _interval;
     private readonly CancellationTokenSource _cts = new();
@@ -81,12 +97,25 @@ public sealed class SimulatedTraffic : IAsyncDisposable
                 var hex = "D6BE898E" + header.ToString("X2") + payload.Length.ToString("X2") + Convert.ToHexString(payload) + "ABCDEF";
                 _dongle.EmitBle(t + i, 37 + (_tick + i) % 3, -45 - 8 * i - _tick % 5, 0x01, 0, hex);
             }
+
+            if (_tick % VendorEveryTicks == 0)
+            {
+                EmitVendorAdvertising(t + Advertisers.Length);
+            }
         }
         else
         {
             byte[] payload = [0x7D, (byte)_tick, 0x34, 0x88, 0x88, 0x88];
             _dongle.EmitXn(t, 2 + 24 * (_tick % 3), -55, [0xC1, 0xC2, 0xC3, 0xC4, 0xC5], payload);
         }
+    }
+
+    // One advertising packet (ADV_NONCONN_IND) of the simulated remote control, cycling through the sample frames.
+    private void EmitVendorAdvertising(long t)
+    {
+        byte[] payload = [.. VendorAddress, .. Convert.FromHexString(VendorAdvertising[_tick / VendorEveryTicks % VendorAdvertising.Length])];
+        var hex = "D6BE898E" + "42" + payload.Length.ToString("X2") + Convert.ToHexString(payload) + "ABCDEF";
+        _dongle.EmitBle(t, 38, -52, 0x01, 0, hex);
     }
 
     // Starts a connection when it is due and emits the lines whose time has come.

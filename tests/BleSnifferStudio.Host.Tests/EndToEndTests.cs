@@ -33,6 +33,25 @@ public class EndToEndTests
     }
 
     [Fact]
+    public async Task SimulatedVendorAdvertisingIsDecodedAndFilterable()
+    {
+        await using var rig = await HostRig.StartAsync();
+        await using var traffic = new Simulation.SimulatedTraffic(rig.Dongle, TimeSpan.FromMilliseconds(10));
+        traffic.Start();
+        await rig.CallAsync("configure", new JsonObject { ["mode"] = "ble", ["start"] = true });
+        JsonNode? found = null;
+        Assert.True(await TestSupport.Polling.UntilAsync(() =>
+        {
+            var (answer, _) = rig.CallAsync("get_decoded_frames", new JsonObject { ["dfilter"] = "mouldking || powerbox", ["limit"] = 100 }).GetAwaiter().GetResult();
+            found = answer;
+            return answer["count"]!.Num() >= 4; // the four sample frames of the simulation
+        }, 20000));
+        var summaries = found!["frames"]!.AsArray().Select(f => f!["summary"]!.GetValue<string>()).ToList();
+        Assert.Contains(summaries, x => x.StartsWith("MouldKing - MK6.0[1] Command", StringComparison.Ordinal));
+        Assert.Contains(summaries, x => x.StartsWith("PowerBox - Command", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task StartMarkWaitForGetFramesSequence()
     {
         await using var rig = await HostRig.StartAsync();
