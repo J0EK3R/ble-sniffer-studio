@@ -112,7 +112,9 @@ public abstract class VendorDissector : IHeuristicDissector
         var kind = Classify(variant, decoded.Data);
         var detail = Detail(kind, decoded.Data);
         tree.AddProtocol(Abbrev);
-        tree.SetSummary($"{kind.Manufacturer} - {kind.Name}{detail}");
+        // A weak match (right shape, damaged or foreign payload) says so in the summary: the packet list shows no flags.
+        var doubt = decoded.CrcOk && decoded.SeedOk ? "" : decoded.SeedOk ? " (CRC16 mismatch)" : " (seed bytes differ)";
+        tree.SetSummary($"{kind.Manufacturer} - {kind.Name}{detail}{doubt}");
         tree.Begin(Title, Abbrev, default, null, new ByteRange(input.Buffer, input.Offset, input.Length));
         GeneratedText(tree, "Frame shape", ".platform", variant.Shape);
         GeneratedText(tree, "Manufacturer", ".manufacturer", kind.Manufacturer);

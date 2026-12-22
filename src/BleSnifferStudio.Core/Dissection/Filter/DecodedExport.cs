@@ -25,6 +25,11 @@ public static class DecodedExport
     public const int MaxFrames = 1_000_000;
 
     /// <summary>
+    /// Upper bound of the size of an export file in bytes (the export stops there and reports <c>byte_limit_reached</c>).
+    /// </summary>
+    public const long MaxBytes = 100L * 1024 * 1024;
+
+    /// <summary>
     /// Scans the buffer and writes the matching frames; the file name follows the recording name rules.
     /// </summary>
     /// <returns>An object with the file name, path, count and whether the scan was cut short.</returns>
@@ -41,28 +46,65 @@ public static class DecodedExport
             throw new RecordingException($"limit and max_scan must be between 1 and {MaxFrames}");
         }
 
-        var (path, stream) = RecordingFiles.Create(engine.RecordDir, name, format, clock);
+        // The final name is reserved (created empty, never overwritten); the content goes to a temporary file that replaces the
+        // reserved one only after a complete run, so a cancelled or failed export leaves no partial file behind.
+        var (path, reserved) = RecordingFiles.Create(engine.RecordDir, name, format, clock);
+        reserved.Dispose();
+        var temp = path + ".part";
         ScanResult scan;
-        using (stream)
-        using (var writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n" })
+        long bytes = 0;
+        var written = 0;
+        var byteLimitReached = false;
+        try
         {
-            if (format == "csv")
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)) { NewLine = "\n" })
             {
-                writer.WriteLine("seq,time,dir,proto,summary,flags");
+                if (format == "csv")
+                {
+                    writer.WriteLine("seq,time,dir,proto,summary,flags");
+                }
+
+                scan = DecodedQuery.Scan(engine, source, display, filter, since, maxScan, (frame, tree) =>
+                {
+                    var line = Line(format, frame, tree);
+                    writer.WriteLine(line);
+                    bytes += Encoding.UTF8.GetByteCount(line) + 1;
+                    written++;
+                    byteLimitReached = bytes >= MaxBytes;
+                    return written < limit && !byteLimitReached;
+                }, ct);
             }
 
-            scan = DecodedQuery.Scan(engine, source, display, filter, since, maxScan, (frame, tree) =>
-            {
-                writer.WriteLine(Line(format, frame, tree));
-                return true;
-            }, ct);
+            File.Move(temp, path, true);
+        }
+        catch
+        {
+            DeleteQuietly(temp);
+            DeleteQuietly(path); // the reserved, still empty file
+            throw;
         }
 
         return new JsonObject
         {
             ["file"] = Path.GetFileName(path), ["path"] = path, ["format"] = format, ["frames"] = scan.Matched, ["scanned"] = scan.Scanned,
-            ["next_seq"] = scan.NextSeq, ["truncated"] = scan.Truncated,
+            ["next_seq"] = scan.NextSeq, ["truncated"] = scan.Truncated || byteLimitReached, ["byte_limit_reached"] = byteLimitReached, ["bytes"] = bytes,
         };
+    }
+
+    private static void DeleteQuietly(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // nothing more can be done; the original error is the one that matters
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
     }
 
     // One output line (no line breaks inside).
@@ -97,7 +139,7 @@ public static class DecodedExport
     // Quotes a CSV cell; a leading formula character is neutralised so spreadsheets do not run it.
     private static string Csv(string text)
     {
-        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@')
+        if (text.Length > 0 && text[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
         {
             text = "'" + text;
         }

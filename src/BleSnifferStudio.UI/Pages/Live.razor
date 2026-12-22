@@ -226,12 +226,14 @@
         {
             var result = DecodedExport.Write(Studio.Engine, Studio.Engine.Dissection!, SystemClock.Instance, "decoded", _exportFormat, _dfilter,
                 _filter, 0, 100_000, 200_000);
-            _exported = $"Exported {result["frames"]} frames to {result["file"]} in the recordings folder";
+            _exported = $"Exported {result["frames"]} frames to {result["file"]} in the recordings folder"
+                + (result["byte_limit_reached"]!.GetValue<bool>() ? " (size limit reached: the export stops there)" : "");
             _error = null;
         }
-        catch (Exception ex) when (ex is BleSnifferStudio.Recording.RecordingException or IOException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _error = ex.Message;
+            _exported = null; // any failure (folder not writable, disk full, cancelled scan) is shown, it must not end the circuit
+            _error = "Export failed: " + ex.Message;
         }
     }
 

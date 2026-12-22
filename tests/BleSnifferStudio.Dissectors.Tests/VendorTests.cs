@@ -42,9 +42,9 @@ public class VendorTests
         var result = Dissect(Vectors.Hex(frame["ad"]!.GetValue<string>()), header0);
         var info = frame["expected_info"]!.GetValue<string>();
         var expected = info[(info.IndexOf(" - ", StringComparison.Ordinal) + 3)..]; // the platform label is replaced by the frame shape
-        Assert.Equal(expected, result.Summary);
-        // two captured frames carry a CRC16 that does not match their datagram: decoded, but shown as uncertain
+        // two captured frames carry a CRC16 that does not match their datagram: decoded, but shown as uncertain (also in the text)
         var uncertain = id is "shape-capture-2-15" or "shape-capture-2-35";
+        Assert.Equal(uncertain ? expected + " (CRC16 mismatch)" : expected, result.Summary);
         var expectedFlags = uncertain ? NodeFlags.Inferred | NodeFlags.Warning : NodeFlags.None;
         Assert.Equal(expectedFlags, result.Flags & (NodeFlags.Inferred | NodeFlags.Malformed | NodeFlags.Warning));
     }
@@ -168,6 +168,7 @@ public class VendorTests
         Assert.True(IsVendor(result)); // the shape still matches
         Assert.NotEqual(0, (int)(result.Flags & NodeFlags.Inferred)); // but the frame is marked as a guess
         Assert.NotEqual(0, (int)(result.Flags & NodeFlags.Warning)); // and names the failed check
+        Assert.EndsWith("(CRC16 mismatch)", result.Summary); // the packet list shows no flags, so the text says it too
     }
 
     // Dissects the golden frame whose expected Info line contains <paramref name="marker"/>.
