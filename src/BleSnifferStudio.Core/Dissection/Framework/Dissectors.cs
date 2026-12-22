@@ -144,6 +144,11 @@ public interface IDissectorRegistrar
     /// Registers a heuristic dissector for a table (lower priority numbers are tried first).
     /// </summary>
     void RegisterHeuristic(string table, IHeuristicDissector dissector, int priority = 100);
+
+    /// <summary>
+    /// Registers a framer that assembles messages from the values of a characteristic (see <see cref="IValueFramer"/>).
+    /// </summary>
+    void RegisterFramer(IValueFramer framer);
 }
 
 /// <summary>
@@ -170,6 +175,7 @@ public sealed class DissectorRegistry : IDissectorRegistrar
     private readonly Dictionary<(string Table, string Key), IDissector> _exact = [];
     private readonly Dictionary<string, List<(int Priority, IHeuristicDissector Dissector)>> _heuristics = [];
     private readonly Dictionary<(string Table, string Key), string> _overrides = [];
+    private readonly List<IValueFramer> _framers = [];
     private readonly Dictionary<string, IDissector> _byId = [];
 
     private static (string, string) K(string table, string key) => (table, key.ToUpperInvariant());
@@ -193,6 +199,14 @@ public sealed class DissectorRegistry : IDissectorRegistrar
         list.Sort((a, b) => a.Priority.CompareTo(b.Priority)); // stable for equal priorities (List.Sort is not; ids break ties)
         _byId[dissector.Info.Id] = dissector;
     }
+
+    /// <inheritdoc />
+    public void RegisterFramer(IValueFramer framer) => _framers.Add(framer);
+
+    /// <summary>
+    /// The registered value framers.
+    /// </summary>
+    public IReadOnlyList<IValueFramer> Framers => _framers;
 
     /// <summary>
     /// Adds the dissectors of a module.

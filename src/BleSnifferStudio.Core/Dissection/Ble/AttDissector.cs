@@ -458,6 +458,11 @@ internal sealed class AttDissector : IDissector
 
         var shown = Convert.ToHexString(span.AsSpan(0, Math.Min(span.Length, 16))) + (span.Length > 16 ? "..." : "");
         summary.Append(decoded is null ? $" {shown}" : $" {shown} ({decoded})");
+        if (attr?.Uuid is null)
+        {
+            x.Tree.Note("the characteristic of this handle is not known (no discovery was captured): no device protocol is applied", NodeFlags.Info);
+        }
+
         var abs = x.Input.Offset + at;
         return attr?.Uuid is { } uuid ? new NextLayer("att.value", uuid.ToString(), x.Input.Buffer, abs, count) : null;
     }

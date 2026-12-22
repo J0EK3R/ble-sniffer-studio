@@ -100,6 +100,7 @@ public sealed class DissectionService : IDissectionSource
             registry.Add(module);
         }
 
+        _analyzer.SetFramers(registry.Framers);
         _pipeline = new DissectionPipeline(registry, clock, log, null, strict);
         Catalog = new FieldCatalog();
         foreach (var module in modules ?? [])
