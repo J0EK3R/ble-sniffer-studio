@@ -47,8 +47,11 @@ public class LinkLayerTests
         Assert.Equal(3UL, Number(tree, "ll.conn.sca"));
         Assert.Equal("FFFFFFFF1F", Convert.ToHexString(Find(tree, "ll.conn.chmap")!.Value.Bytes.Span));
         Assert.Equal(2UL, Number(tree, "ll.conn.chsel"));
+        Assert.Empty(rig.Service.Connections()); // a CONNECT_IND alone may belong to a connection nobody follows
+        rig.Feed("I conn new aa=50655A21 crcinit=ABCDEF int=24 lat=2 to=300 map=FFFFFFFF1F hop=9 chsel=2 sca=3 t=2000");
         var connection = Assert.Single(rig.Service.Connections());
         Assert.Equal("50655A21", connection.AccessAddress);
+        Assert.Equal("A6:A5:A4:A3:A2:A1", connection.Initiator); // taken over from the CONNECT_IND frame
         Assert.Equal(30.0, connection.IntervalMs);
         Assert.Equal(9, connection.Hop);
         Assert.Equal(2, connection.Latency);

@@ -1,15 +1,20 @@
 // Ingest-time analysis of the frame stream: the part of dissection that needs order and memory.
 //
 // Called on the reader thread for every frame, in stream order, before the frame becomes visible to anybody
-// (and outside the engine's data lock). It tracks connections (from the CONNECT_IND frame and the "I conn" events),
-// decides retransmission by SN, collects L2CAP fragments, matches ATT requests with responses and learns the GATT
-// database from discovery responses. The result is an immutable LinkAnnotation stored on the frame.
+// (and outside the engine's data lock). It tracks connections (from the "I conn" events and data packets; a CONNECT_IND
+// frame is only remembered until the firmware reports that it follows that connection), decides retransmission by SN
+// and NESN, collects L2CAP fragments, matches ATT requests with responses and learns the GATT database from discovery
+// responses. The result is an immutable LinkAnnotation stored on the frame.
+//
+// Principle: data is never dropped silently. A packet is only treated as a retransmission (and skipped) when SN, NESN
+// and the event counter prove it; whenever packets may have been missed it is analysed and marked uncertain.
 //
 // Cost is O(frame length), without I/O and without waiting. All state sits behind one short lock (_lock) that is only
 // shared with Snapshot readers (UI / MCP, a few calls per second); an exception inside the analysis marks the frame
 // and resets the state of its connection but never reaches the caller.
 
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Globalization;
 using BleSnifferStudio.Model;
 using BleSnifferStudio.Protocol;
@@ -47,6 +52,8 @@ public sealed class LinkAnalyzer(ILogger log)
 
     private const int ImplausibleLimit = 3;
     private const int CacheLimit = 2048;
+    private const int MaxPending = 8; // CONNECT_IND frames remembered until the firmware reports which one it follows
+    private static readonly long FailureLogInterval = Stopwatch.Frequency * 60; // analysis failures are logged once a minute
 
     private readonly object _lock = new();
 
@@ -57,10 +64,19 @@ public sealed class LinkAnalyzer(ILogger log)
     private readonly Dictionary<uint, Connection> _byAa = [];
     private readonly Dictionary<string, GattCache> _peers = [];
     private readonly Dictionary<(int, LinkFlags), LinkAnnotation> _shared = [];
-    private Connection? _current;
+    private readonly Dictionary<uint, ConnectInd> _pending = [];
+    private Connection? _current; // the connection the dongle follows (the firmware follows one at a time)
     private int _nextId = 1;
     private long _use;
     private long _errors;
+    private long _lastFailureLog; // Stopwatch timestamp of the last logged failure (0 = none yet)
+    private long _suppressedFailures;
+
+    /// <summary>
+    /// What a CONNECT_IND frame announced (kept until the matching "I conn new" or the first data packet).
+    /// </summary>
+    private sealed record ConnectInd(uint AccessAddress, string Initiator, string Advertiser, string PeerKey, double IntervalMs, int Latency,
+        double TimeoutMs, string ChannelMap, int Hop, int ChSel, long Order);
 
     /// <summary>
     /// Counters for the status.
@@ -92,15 +108,40 @@ public sealed class LinkAnalyzer(ILogger log)
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            long suppressed;
+            bool report;
             lock (_lock)
             {
                 _errors++;
                 _current?.BreakPending();
+                report = ShouldLogFailure(Stopwatch.GetTimestamp());
+                suppressed = _suppressedFailures;
+                _suppressedFailures = report ? 0 : _suppressedFailures;
             }
 
-            log.LogError(ex, "analysing frame failed; the frame is shown without connection details");
+            // A persistent bug fails on every frame: log the first failure and then one line per minute, not one per frame.
+            if (report)
+            {
+                log.LogError(ex, "analysing frame failed; the frame is shown without connection details ({Suppressed} similar failures not logged)", suppressed);
+            }
+
             frame.Link = LinkAnnotation.Failed;
         }
+    }
+
+    /// <summary>
+    /// Rate limit of the failure log: true for the first failure and then at most once per minute (analyzer lock held).
+    /// </summary>
+    internal bool ShouldLogFailure(long nowTicks)
+    {
+        if (_lastFailureLog != 0 && nowTicks - _lastFailureLog < FailureLogInterval)
+        {
+            _suppressedFailures++;
+            return false;
+        }
+
+        _lastFailureLog = nowTicks == 0 ? 1 : nowTicks;
+        return true;
     }
 
     /// <summary>
@@ -126,7 +167,11 @@ public sealed class LinkAnalyzer(ILogger log)
                 string.Equals(c.AccessAddress.ToString("X8", CultureInfo.InvariantCulture), wanted, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(c.Advertiser, wanted, StringComparison.OrdinalIgnoreCase) || string.Equals(c.Peer, wanted, StringComparison.OrdinalIgnoreCase));
             var peerKey = connection?.Peer ?? wanted;
-            var peer = _peers.FirstOrDefault(p => string.Equals(p.Key, peerKey, StringComparison.OrdinalIgnoreCase)).Value;
+
+            // A plain address (without the "/public" or "/random" suffix of the peer key) finds the most recently used device.
+            var peer = _peers.Values.Where(p => string.Equals(p.Key, peerKey, StringComparison.OrdinalIgnoreCase)
+                    || p.Key.StartsWith(peerKey + "/", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(p => p.LastUsed).FirstOrDefault();
             return peer?.Snapshot(connection?.Id ?? 0, limit);
         }
     }
@@ -146,11 +191,10 @@ public sealed class LinkAnalyzer(ILogger log)
         {
             case "new":
                 var aa = info.Str("aa") is { } text && uint.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0u;
-                var connection = FindOrCreate(aa, frame);
-                connection.State = "following";
-                _current = connection;
+                var connection = CreateConnection(aa, frame);
                 ApplyParameters(connection, info);
                 break;
+            // "upd" and "lost" carry no access address: the firmware follows one connection at a time, so they belong to _current.
             case "upd":
                 if (_current is not null)
                 {
@@ -191,28 +235,48 @@ public sealed class LinkAnalyzer(ILogger log)
         c.ChannelMap = info.Str("map") ?? c.ChannelMap;
     }
 
-    // Finds the connection of an access address or creates it (oldest one is dropped beyond MaxConnections).
-    private Connection FindOrCreate(uint aa, Frame frame)
+    // Creates the connection the dongle follows (from "I conn new" or, without that line, from its first data packet).
+    // Details of a CONNECT_IND seen before are taken over. An older connection with the same access address is replaced;
+    // a connection that was still being followed is over now, because the firmware follows one connection at a time.
+    private Connection CreateConnection(uint aa, Frame frame)
     {
-        if (_byAa.TryGetValue(aa, out var existing) && existing.State == "connecting")
+        _byAa.Remove(aa);
+        if (_current is { State: "following" } previous)
         {
-            return existing; // created by the CONNECT_IND frame just before
-        }
-
-        if (existing is not null)
-        {
-            _byAa.Remove(aa); // the same access address reused: a new connection
+            previous.State = "lost";
+            previous.BreakPending();
         }
 
         if (_byAa.Count >= MaxConnections)
         {
-            var oldest = _byAa.Values.OrderBy(c => c.Id).First();
-            _byAa.Remove(oldest.AccessAddress);
+            EvictConnection();
         }
 
-        var connection = new Connection(_nextId++, aa) { FirstFrame = frame };
+        var connection = new Connection(_nextId++, aa) { FirstFrame = frame, State = "following" };
+        if (_pending.Remove(aa, out var announced))
+        {
+            connection.Initiator = announced.Initiator;
+            connection.Advertiser = announced.Advertiser;
+            connection.Peer = announced.PeerKey;
+            connection.IntervalMs = announced.IntervalMs;
+            connection.Latency = announced.Latency;
+            connection.TimeoutMs = announced.TimeoutMs;
+            connection.ChannelMap = announced.ChannelMap;
+            connection.Hop = announced.Hop;
+            connection.ChSel = announced.ChSel;
+        }
+
         _byAa[aa] = connection;
+        _current = connection;
         return connection;
+    }
+
+    // Drops the oldest connection that is not being followed (only if all of them are followed, the oldest of them).
+    private void EvictConnection()
+    {
+        var candidates = _byAa.Values.Where(c => c.State != "following").ToList();
+        var victim = (candidates.Count > 0 ? candidates : [.. _byAa.Values]).OrderBy(c => c.Id).First();
+        _byAa.Remove(victim.AccessAddress);
     }
 
     // ------------------------------------------------------------ BLE packets
@@ -233,7 +297,8 @@ public sealed class LinkAnalyzer(ILogger log)
         return aa == BlePhdr.AdvAccessAddress && frame.CrcOk == true ? OnAdvertising(frame) : null;
     }
 
-    // Reads a CONNECT_IND: addresses and parameters of the connection that starts.
+    // Reads a CONNECT_IND and remembers it. It creates no connection: the frame may belong to a neighbour's connection
+    // that is not followed. The connection starts with the firmware's "I conn new" line (or the first data packet).
     private LinkAnnotation? OnAdvertising(Frame frame)
     {
         var pdu = frame.Pdu;
@@ -244,21 +309,22 @@ public sealed class LinkAnalyzer(ILogger log)
 
         var p = pdu.AsSpan(2);
         var aa = BinaryPrimitives.ReadUInt32LittleEndian(p[12..]);
-        _byAa.Remove(aa);
-        var connection = FindOrCreate(aa, frame);
-        connection.Initiator = BleAdvParser.FormatAddress(p[..6]);
-        connection.Advertiser = BleAdvParser.FormatAddress(p.Slice(6, 6));
-        connection.Peer = connection.Advertiser;
-        connection.IntervalMs = BinaryPrimitives.ReadUInt16LittleEndian(p[22..]) * 1.25;
-        connection.Latency = BinaryPrimitives.ReadUInt16LittleEndian(p[24..]);
-        connection.TimeoutMs = BinaryPrimitives.ReadUInt16LittleEndian(p[26..]) * 10.0;
-        connection.ChannelMap = Convert.ToHexString(p.Slice(28, 4)) + (p[32] & 0x1F).ToString("X2", CultureInfo.InvariantCulture);
-        connection.Hop = p[33] & 0x1F;
-        connection.ChSel = (pdu[0] & 0x20) != 0 ? 2 : 1;
-        _current = connection;
-        Peer(connection.Peer); // makes the map known as soon as the connection exists
-        return Shared(connection.Id, LinkFlags.None);
+        var advertiser = BleAdvParser.FormatAddress(p.Slice(6, 6));
+        if (_pending.Count >= MaxPending && !_pending.ContainsKey(aa))
+        {
+            _pending.Remove(_pending.Values.OrderBy(c => c.Order).First().AccessAddress);
+        }
+
+        // The address type bits (TxAdd = initiator, RxAdd = advertiser) belong to the identity of the peer: a public and
+        // a random address with the same bytes are two devices.
+        _pending[aa] = new ConnectInd(aa, BleAdvParser.FormatAddress(p[..6]), advertiser, PeerKey(advertiser, (pdu[0] & 0x80) != 0),
+            BinaryPrimitives.ReadUInt16LittleEndian(p[22..]) * 1.25, BinaryPrimitives.ReadUInt16LittleEndian(p[24..]),
+            BinaryPrimitives.ReadUInt16LittleEndian(p[26..]) * 10.0, Convert.ToHexString(p.Slice(28, 4)) + (p[32] & 0x1F).ToString("X2", CultureInfo.InvariantCulture),
+            p[33] & 0x1F, (pdu[0] & 0x20) != 0 ? 2 : 1, ++_use);
+        return null;
     }
+
+    private static string PeerKey(string address, bool random) => address + (random ? "/random" : "/public");
 
     // ------------------------------------------------------------ data channel packets
 
@@ -266,22 +332,22 @@ public sealed class LinkAnalyzer(ILogger log)
     {
         if (!_byAa.TryGetValue(aa, out var c))
         {
-            c = new Connection(_nextId++, aa) { State = "following" }; // capture without CONNECT_IND: implicit connection
-            if (_byAa.Count >= MaxConnections)
+            if (frame.CrcOk != true)
             {
-                _byAa.Remove(_byAa.Values.OrderBy(x => x.Id).First().AccessAddress);
+                return Shared(0, LinkFlags.BadCrc); // a damaged packet must not start a connection with a garbage access address
             }
 
-            _byAa[aa] = c;
-            _current ??= c;
+            c = CreateConnection(aa, frame); // capture without the "I conn new" line: implicit connection
         }
 
         c.FirstFrame ??= frame; // sequence numbers are assigned after the analysis; the frames are read later
         c.LastFrame = frame;
         c.State = c.State == "connecting" ? "following" : c.State;
+        var dir = (frame.Flags & LineProtocol.FlagDirS2M) != 0 ? 1 : 0;
         var flags = LinkFlags.None;
         if (frame.CrcOk != true)
         {
+            c.Dir[dir].ChainBroken = true; // a packet of this direction was on the air but gave no state: its SN is unknown
             return Shared(c.Id, LinkFlags.BadCrc); // a packet with a wrong CRC feeds no state
         }
 
@@ -291,27 +357,52 @@ public sealed class LinkAnalyzer(ILogger log)
             return Shared(c.Id, LinkFlags.BadLength);
         }
 
-        var dir = (frame.Flags & LineProtocol.FlagDirS2M) != 0 ? 1 : 0;
         var header = pdu[0];
         var llid = header & 0x03;
         var sn = (header >> 3) & 1;
+        var nesn = (header >> 2) & 1;
+        var evt = frame.Decoded.Int("evt") ?? -1;
         c.Frames++;
-        var missed = MissedEvents(c, frame);
-        var gap = (frame.Flags & LineProtocol.FlagGap) != 0;
-        if (missed > 0 || gap)
+        var twice = SameDirectionTwice(c, dir, evt, frame); // needs the event of the previous packet: ask before MissedEvents moves it
+        var missed = MissedEvents(c, evt);
+        var anomaly = missed > 0 || twice || (frame.Flags & LineProtocol.FlagGap) != 0;
+        var state = c.Dir[dir];
+        if (anomaly)
         {
             c.BreakPending();
+            c.Dir[0].ChainBroken = c.Dir[1].ChainBroken = true; // packets of either direction may be missing
+        }
+
+        if (anomaly || state.ChainBroken)
+        {
             flags |= LinkFlags.Uncertain;
         }
 
-        var state = c.Dir[dir];
-        if (state.LastSn == sn && missed == 0)
+        if (state.LastSn == sn)
         {
-            c.Retransmissions++;
-            return Annotation(c.Id, flags | LinkFlags.Retransmission, missed, null, null);
+            if (IsProvenRetransmission(c, dir, sn, evt, anomaly))
+            {
+                c.Retransmissions++;
+                Remember(c, dir, nesn, evt, false, sn);
+                return Annotation(c.Id, flags | LinkFlags.Retransmission, missed, null, null);
+            }
+
+            // Same SN and the very same bytes right after the previous packet, nothing missed: the other side's
+            // acknowledgement was lost. Appending it to a reassembly would corrupt the SDU, so it is not analysed.
+            if (IsIdenticalRepeat(state, llid, pdu, evt, anomaly))
+            {
+                c.Retransmissions++;
+                Remember(c, dir, nesn, evt, false, sn);
+                return Annotation(c.Id, flags | LinkFlags.LikelyRetransmission, missed, null, null);
+            }
+
+            // Same SN, but a missed packet could have made it a new one: analyse it and say so.
+            flags |= LinkFlags.Uncertain | LinkFlags.PossibleRetransmission;
         }
 
-        state.LastSn = sn;
+        state.LastBody = pdu.Length > 2 ? [(byte)llid, .. pdu.AsSpan(2)] : null;
+
+        Remember(c, dir, nesn, evt, true, sn);
         var payload = pdu.AsSpan(2);
         if ((header & 0x20) != 0 && payload.Length > 0)
         {
@@ -326,10 +417,58 @@ public sealed class LinkAnalyzer(ILogger log)
         };
     }
 
-    // Connection events skipped between the previous packet and this one (event counter is 16 bit and wraps).
-    private static int MissedEvents(Connection c, Frame frame)
+    // Two packets of the same direction in one connection event without the anchor flag: the answer of the other side was
+    // missed (or the event number is wrong), so the sequence of SNs cannot be trusted.
+    private static bool SameDirectionTwice(Connection c, int dir, int evt, Frame frame) =>
+        evt >= 0 && c.LastDir == dir && c.LastEvt == evt && (frame.Flags & LineProtocol.FlagAnchor) == 0;
+
+    // A packet with the SN of the previous packet of its direction is a proven repetition only if
+    //  - no packet can have been missed (no gap, no skipped event, the previous packet of this direction was in the same
+    //    or the previous connection event),
+    //  - the other side has been heard since, recently, and its NESN never acknowledged the previous packet (SN == NESN
+    //    means "send this one again"). Without that witness a missed new packet with the same SN is just as likely.
+    private static bool IsProvenRetransmission(Connection c, int dir, int sn, int evt, bool anomaly)
     {
-        var evt = frame.Decoded.Int("evt") ?? -1;
+        var own = c.Dir[dir];
+        var other = c.Dir[1 - dir];
+        return !anomaly && !own.ChainBroken && evt >= 0 && Distance(own.LastEvt, evt) <= 1 && Distance(other.LastEvt, evt) <= 1
+            && own.AckWitness == sn && other.LastNesn == sn;
+    }
+
+    // The packet has the SN, the LLID and the payload of the previous non-empty packet of its direction, in the same or the
+    // next event, and nothing was missed (NESN and MD may differ in a real repeat, so they are not compared).
+    private static bool IsIdenticalRepeat(Connection.DirectionState own, int llid, byte[] pdu, int evt, bool anomaly) =>
+        !anomaly && !own.ChainBroken && evt >= 0 && Distance(own.LastEvt, evt) <= 1 && own.LastBody is { } last
+        && last.Length == pdu.Length - 1 && last[0] == llid && last.AsSpan(1).SequenceEqual(pdu.AsSpan(2));
+
+    // Events from <paramref name="from"/> to <paramref name="to"/> (16 bit counter, wraps); a large value if unknown or backwards.
+    private static int Distance(int from, int to) => from < 0 ? int.MaxValue : (to - from) & 0xFFFF;
+
+    // Records what a good packet told: its NESN is the acknowledgement of the other direction's last packet; a packet that
+    // was analysed as new becomes the reference for the next SN comparison of its direction.
+    private static void Remember(Connection c, int dir, int nesn, int evt, bool accepted, int sn)
+    {
+        var own = c.Dir[dir];
+        var other = c.Dir[1 - dir];
+        if (other.AckWitness < 0)
+        {
+            other.AckWitness = nesn;
+        }
+
+        own.LastNesn = nesn;
+        own.LastEvt = evt;
+        c.LastDir = dir;
+        if (accepted)
+        {
+            own.LastSn = sn;
+            own.AckWitness = -1; // the next packet of the other side will tell whether this one was acknowledged
+            own.ChainBroken = false;
+        }
+    }
+
+    // Connection events skipped between the previous packet and this one (event counter is 16 bit and wraps).
+    private static int MissedEvents(Connection c, int evt)
+    {
         var missed = 0;
         if (evt >= 0 && c.LastEvt >= 0)
         {
@@ -401,9 +540,22 @@ public sealed class LinkAnalyzer(ILogger log)
         }
 
         var take = Math.Min(payload.Length, sdu.Bytes.Length - sdu.Filled);
+        if (take < payload.Length)
+        {
+            // More bytes than the SDU announced: a fragment was lost or the length is wrong. Never cut silently.
+            state.Pending = null;
+            sdu.Break();
+            return Annotation(c.Id, flags | LinkFlags.Uncertain, missed, new FragmentInfo(FragmentKind.Overrun, sdu.Fragments + 1, sdu, false), null);
+        }
+
         payload[..take].CopyTo(sdu.Bytes.AsSpan(sdu.Filled));
         sdu.Filled += take;
         sdu.Fragments++;
+        if ((flags & (LinkFlags.Uncertain | LinkFlags.PossibleRetransmission)) != 0)
+        {
+            sdu.MarkUncertain(); // this fragment may be a repetition that was not provable: the SDU bytes are not certain
+        }
+
         if (sdu.Filled < sdu.Bytes.Length)
         {
             return Annotation(c.Id, flags, missed, new FragmentInfo(FragmentKind.Middle, sdu.Fragments, sdu, false), null);
@@ -411,8 +563,8 @@ public sealed class LinkAnalyzer(ILogger log)
 
         state.Pending = null;
         sdu.Complete(frame);
-        var att = InspectSdu(c, dir, frame, sdu.Bytes);
-        return Annotation(c.Id, flags, missed, new FragmentInfo(FragmentKind.Last, sdu.Fragments, sdu, false), att);
+        var att = InspectSdu(c, dir, frame, sdu.Bytes, sdu.IsUncertain);
+        return Annotation(c.Id, sdu.IsUncertain ? flags | LinkFlags.Uncertain : flags, missed, new FragmentInfo(FragmentKind.Last, sdu.Fragments, sdu, false), att);
     }
 
     // LLID 2: first (or only) fragment of an SDU.
@@ -438,7 +590,7 @@ public sealed class LinkAnalyzer(ILogger log)
         if (payload.Length >= total)
         {
             // complete in one packet
-            var att = payload.Length == total ? InspectSdu(c, dir, frame, payload[..total]) : null;
+            var att = payload.Length == total ? InspectSdu(c, dir, frame, payload[..total], false) : null;
             return Annotation(c.Id, flags, missed, abandoned ? new FragmentInfo(FragmentKind.Single, 1, null, true) : null, att);
         }
 
@@ -477,7 +629,9 @@ public sealed class LinkAnalyzer(ILogger log)
     // ------------------------------------------------------------ ATT
 
     // Looks at a complete L2CAP SDU; returns ATT facts when it is an ATT PDU (and notes SMP traffic).
-    private AttInfo? InspectSdu(Connection c, int dir, Frame frame, ReadOnlySpan<byte> sdu)
+    // With <paramref name="uncertain"/> (a fragment may be a repeat) the bytes are not trusted: nothing is learned and the
+    // request / response pairing is only a candidate.
+    private AttInfo? InspectSdu(Connection c, int dir, Frame frame, ReadOnlySpan<byte> sdu, bool uncertain)
     {
         if (sdu.Length < 5)
         {
@@ -500,18 +654,22 @@ public sealed class LinkAnalyzer(ILogger log)
         var cache = Peer(c.Peer);
         var own = c.Dir[dir];
         var other = c.Dir[1 - dir];
-        if (dir == 0 && op is AttInspector.WriteReq or AttInspector.WriteCmd)
+        if (dir == 0 && op == AttInspector.WriteReq && !uncertain)
         {
-            AttInspector.InferCccd(cache, c.Id, pdu); // no discovery captured: guess a notification switch
+            AttInspector.InferCccd(cache, c.Id, pdu); // no discovery captured: guess a notification switch (a Write Request, answered by the device)
         }
 
         // The GATT database of the peripheral is addressed by the central's requests and described by its answers.
         var attribute = dir == 0 || op is AttInspector.Notify or AttInspector.Indicate or AttInspector.NotifyMulti or AttInspector.ErrorRsp
             ? ResolvePrimary(cache, c, pdu) : null;
+        if (uncertain)
+        {
+            attribute = null; // the handle may be wrong
+        }
         if (AttInspector.IsRequest(op))
         {
             var previous = own.OpenRequest is not null;
-            own.OpenRequest = AttInspector.ParseRequest(op, pdu, frame);
+            own.OpenRequest = AttInspector.ParseRequest(op, pdu, frame) with { Uncertain = uncertain };
             return new AttInfo(attribute, null, 0, false, previous);
         }
 
@@ -520,25 +678,27 @@ public sealed class LinkAnalyzer(ILogger log)
             var request = other.OpenRequest;
             other.OpenRequest = null;
             var matched = request is { Opcode: AttInspector.Indicate };
-            return new AttInfo(null, matched ? request : null, matched ? request!.Frame.Seq : 0, !matched, false);
+            return new AttInfo(null, matched ? request : null, matched ? request!.Frame.Seq : 0, !matched, false, matched && (request!.Uncertain || uncertain));
         }
 
         if (op == AttInspector.Indicate)
         {
-            own.OpenRequest = new AttRequest(op, 0, 0, null, null, frame); // waits for the confirmation
+            own.OpenRequest = new AttRequest(op, 0, 0, null, null, frame, uncertain); // waits for the confirmation
         }
 
         if (AttInspector.IsResponse(op) || op == AttInspector.ErrorRsp)
         {
-            return OnResponse(c, dir, cache, other, op, pdu, attribute);
+            return OnResponse(c, dir, cache, other, op, pdu, attribute, uncertain);
         }
 
         return new AttInfo(attribute, null, 0, false, false);
     }
 
     // Matches a response with the open request of the other side; discovery responses teach the GATT cache.
+    // A request that was open while packets were missed is only a candidate: nothing is learned from the pair and the
+    // handle of the request is not shown as the target, because the real request may be one that was missed.
     private static AttInfo OnResponse(Connection c, int dir, GattCache cache, Connection.DirectionState other, byte op,
-        ReadOnlySpan<byte> pdu, AttributeRef? attribute)
+        ReadOnlySpan<byte> pdu, AttributeRef? attribute, bool uncertain)
     {
         var request = other.OpenRequest;
         var matches = request is not null && (op == AttInspector.ErrorRsp
@@ -550,12 +710,17 @@ public sealed class LinkAnalyzer(ILogger log)
         }
 
         other.OpenRequest = null;
-        if (dir == 1 && op != AttInspector.ErrorRsp)
+        if (request!.Uncertain || uncertain)
         {
-            AttInspector.Learn(cache, c.Id, request!, pdu);
+            return new AttInfo(attribute, request, request.Frame.Seq, false, false, true);
         }
 
-        var requested = request!.Opcode is AttInspector.ReadReq or AttInspector.ReadBlobReq or AttInspector.WriteReq or AttInspector.PrepareWriteReq
+        if (dir == 1 && op != AttInspector.ErrorRsp)
+        {
+            AttInspector.Learn(cache, c.Id, request, pdu);
+        }
+
+        var requested = request.Opcode is AttInspector.ReadReq or AttInspector.ReadBlobReq or AttInspector.WriteReq or AttInspector.PrepareWriteReq
             ? cache.Resolve(request.Handle, c.Id) : null;
         return new AttInfo(requested ?? attribute, request, request.Frame.Seq, false, false);
     }
@@ -572,7 +737,10 @@ public sealed class LinkAnalyzer(ILogger log)
         {
             if (_peers.Count >= MaxPeers)
             {
-                var oldest = _peers.Values.OrderBy(p => p.LastUsed).First();
+                // Least recently used goes, but never the map of a device that is being followed.
+                var active = _byAa.Values.Where(x => x.State == "following").Select(x => x.Peer).ToHashSet();
+                var victims = _peers.Values.Where(p => !active.Contains(p.Key)).ToList();
+                var oldest = (victims.Count > 0 ? victims : [.. _peers.Values]).OrderBy(p => p.LastUsed).First();
                 _peers.Remove(oldest.Key);
             }
 

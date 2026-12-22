@@ -139,11 +139,16 @@ public sealed class DissectionService : IDissectionSource
             var data = frame.Decoded.Str("dir");
             var context = new DissectContext("ble", data ?? "", frame.Channel, frame.Rssi, frame.CrcOk == true, frame.Link, frame.Decoded.Int("evt"),
                 frame.Decoded.TryGetValue("anchor", out var anchor) && anchor is true);
-            return _pipeline.Dissect(frame.Seq, frame.Data, context, "frame", "ble");
+            var result = _pipeline.Dissect(frame.Seq, frame.Data, context, "frame", "ble");
+            return frame.Link?.Fragment is { Kind: FragmentKind.Last, Sdu.IsUncertain: true } ? MarkUncertain(result) : result;
         }
 
         return Plain(frame);
     }
+
+    // The summary (Info column, MCP) of a message reassembled from doubtful fragments says so.
+    private static DissectedFrame MarkUncertain(DissectedFrame d) =>
+        new(d.Seq, d.Data, d.Buffers, d.Roots, d.Summary + " (content not certain)", d.Protocol, d.Flags, d.NodeCount, d.Limited);
 
     /// <inheritdoc />
     public DissectedFrame DissectBytes(byte[] data, string direction = "") =>

@@ -41,6 +41,9 @@ internal static class LlControl
         [0x19] = [new("PHYs", "ll.phys", 1), new("Min Used Channels", "ll.minchannels", 1)],
     };
 
+    // Opcodes that carry no parameters at all: extra bytes after them are really malformed.
+    private static readonly HashSet<int> NoParameters = [0x05, 0x06, 0x0A, 0x0B, 0x12, 0x13];
+
     private static Param[] ConnParams() =>
     [
         new("Interval Min", "ll.intervalmin", 2, "ms", 1.25), new("Interval Max", "ll.intervalmax", 2, "ms", 1.25), new("Latency", "ll.latency", 2),
@@ -85,7 +88,11 @@ internal static class LlControl
             }
         }
 
-        if (c.Remaining > 0)
+        if (c.Remaining > 0 && !Layouts.ContainsKey(opcode) && !NoParameters.Contains(opcode))
+        {
+            c.Leftover("Parameters (not decoded)"); // an opcode without a known layout: not an error, just not decoded
+        }
+        else if (c.Remaining > 0)
         {
             tree.Malformed($"{c.Remaining} unexpected byte(s) after the parameters", c.RestRange);
             c.Skip(c.Remaining);

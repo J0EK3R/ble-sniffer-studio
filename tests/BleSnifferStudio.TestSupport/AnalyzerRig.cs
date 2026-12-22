@@ -60,11 +60,20 @@ public sealed class AnalyzerRig
     /// </summary>
     public void Connect(string aa = "50655A21", string advertiser = "C0DE00000001", int interval = 24)
     {
+        ConnectInd(aa, advertiser, interval);
+        Feed($"I conn new aa={aa} crcinit=123456 int={interval} lat=0 to=200 map=FFFFFFFF1F hop=7 chsel=2 sca=5 t={_t += 1500}");
+    }
+
+    /// <summary>
+    /// Feeds only a CONNECT_IND frame (a connection the dongle does not follow, or the frame before "I conn new").
+    /// <paramref name="header"/> is the advertising PDU header (0xE5: ChSel 2, both addresses random; 0x25: public).
+    /// </summary>
+    public void ConnectInd(string aa = "50655A21", string advertiser = "C0DE00000001", int interval = 24, byte header = 0xE5)
+    {
         var llData = Convert.FromHexString(AccessAddressWire(aa)).Concat(new byte[] { 0x56, 0x34, 0x12, 3, 0, 0 })
             .Concat(BitConverter.GetBytes((ushort)interval)).Concat(new byte[] { 0, 0, 200, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0x1F, 0xA7 }).ToArray();
         byte[] payload = [.. Reverse("F00D00000002"), .. Reverse(advertiser), .. llData];
-        Feed($"B {_t += 1000} 37 -50 1 01 0 " + Lines.AdvHex(0xE5, payload));
-        Feed($"I conn new aa={aa} crcinit=123456 int={interval} lat=0 to=200 map=FFFFFFFF1F hop=7 chsel=2 sca=5 t={_t += 1500}");
+        Feed($"B {_t += 1000} 37 -50 1 01 0 " + Lines.AdvHex(header, payload));
     }
 
     /// <summary>

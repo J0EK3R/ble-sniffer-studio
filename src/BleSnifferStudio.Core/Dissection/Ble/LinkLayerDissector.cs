@@ -232,9 +232,9 @@ internal sealed class LinkLayerDissector : IDissector
             return null;
         }
 
-        if (ann is { } r && r.Has(LinkFlags.Retransmission))
+        if (ann is { } r && r.Has(LinkFlags.Retransmission | LinkFlags.LikelyRetransmission))
         {
-            tree.SetSummary(prefix + "Retransmission");
+            tree.SetSummary(prefix + (r.Has(LinkFlags.Retransmission) ? "Retransmission" : "Likely retransmission"));
             payload.Leftover("Payload (repeats the previous packet, not dissected again)");
             return null;
         }
@@ -289,6 +289,11 @@ internal sealed class LinkLayerDissector : IDissector
         var fragment = ann?.Fragment;
         if (fragment is { Kind: FragmentKind.Last, Sdu: { IsComplete: true } sdu })
         {
+            if (sdu.IsUncertain)
+            {
+                tree.Note("reassembled from fragments that may include a repeated packet: the content is not certain and nothing is learned from it", NodeFlags.Warning);
+            }
+
             var index = tree.AddBuffer("Reassembled L2CAP SDU", sdu.Bytes);
             tree.Add($"Reassembled L2CAP SDU ({sdu.Bytes.Length} bytes from {fragment.Index} fragments, first fragment in frame {sdu.FirstFrame.Seq})", "ll.reassembled",
                 FieldValue.OfUInt((ulong)sdu.Bytes.Length), null, payload.RestRange, 0, NodeFlags.Info);
@@ -329,6 +334,8 @@ internal sealed class LinkLayerDissector : IDissector
                 "L2CAP continuation fragment"),
             FragmentKind.Orphan => ("L2CAP continuation without a start fragment (the start was missed or the SDU was abandoned)", NodeFlags.Warning,
                 "L2CAP orphan fragment"),
+            FragmentKind.Overrun => ("L2CAP continuation carries more bytes than the SDU announced: a fragment was missed or the length is wrong, the SDU is dropped", NodeFlags.Warning,
+                "L2CAP fragment (overrun)"),
             FragmentKind.Oversize => ($"L2CAP start fragment of an SDU of more than {LinkAnalyzer.MaxSdu} bytes: not reassembled", NodeFlags.Warning,
                 "L2CAP start fragment (oversize)"),
             _ => ("L2CAP message (an unfinished message before it was abandoned)", NodeFlags.Warning, "L2CAP"),
@@ -375,6 +382,16 @@ internal sealed class LinkLayerDissector : IDissector
         if (a.Has(LinkFlags.Retransmission))
         {
             tree.Note("retransmission: same sequence number as the previous packet of this direction", NodeFlags.Warning);
+        }
+
+        if (a.Has(LinkFlags.LikelyRetransmission))
+        {
+            tree.Note("likely retransmission: same sequence number and the same payload as the previous packet of this direction (the acknowledgement was probably lost); it is not added to a reassembly", NodeFlags.Warning);
+        }
+
+        if (a.Has(LinkFlags.PossibleRetransmission))
+        {
+            tree.Note("possible retransmission: same sequence number as the previous packet of this direction, but packets may have been missed, so it is analysed like a new packet", NodeFlags.Warning);
         }
 
         if (a.MissedEvents > 0)

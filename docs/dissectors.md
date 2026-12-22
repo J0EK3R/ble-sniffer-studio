@@ -73,3 +73,9 @@ pcap / pcapng recordings are unchanged; open them in Wireshark for an independen
 `<base>/decoded/ble/conn/<aa>` for data frames and `<base>/decoded/ble/<mac>` for advertising frames that a protocol
 above the link layer recognised. Payload: `{seq,t,dir,proto,summary[,att{op,handle,uuid,value_hex,n}][,vendor{...}]}`,
 bounded (summary 200 characters, value hex 64 bytes, 12 vendor fields). Existing topics and payloads are unchanged.
+
+## Known limits
+
+The full list is in [ble-stack.md](ble-stack.md#known-limits-reviewed-not-fixed). One that concerns tools: "clear
+buffer" removes the frames but keeps the analyzer state, so `first_seq` / `last_seq` of `get_connections` can point to
+frames that are gone.
