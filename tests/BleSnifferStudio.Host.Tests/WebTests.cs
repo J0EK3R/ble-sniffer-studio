@@ -106,7 +106,8 @@ public class WebTests
         using var http = Client(rig);
         var genuine = await LoginAsync(http);
         var value = genuine.Split('=')[1];
-        foreach (var forged in new[] { "bss_session=1.AAAA", "bss_session=" + value[..^1] + "0", "bss_session=99999999999.deadbeef", "bss_session=garbage" })
+        var lastChar = value[^1] == '0' ? "1" : "0"; // the forgery must always differ from the genuine last character
+        foreach (var forged in new[] { "bss_session=1.AAAA", "bss_session=" + value[..^1] + lastChar, "bss_session=99999999999.deadbeef", "bss_session=garbage" })
         {
             using var response = await http.SendAsync(With(HttpMethod.Get, "/", forged));
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
