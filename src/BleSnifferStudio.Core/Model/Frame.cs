@@ -157,6 +157,12 @@ public sealed class Frame
     public DecodeContext? Ctx { get; init; }
 
     /// <summary>
+    /// Result of the ingest analysis (connection, reassembly, request matching); null when there is nothing to say.
+    /// Set once on the reader thread before the frame is stored, never changed afterwards.
+    /// </summary>
+    public Dissection.LinkAnnotation? Link { get; internal set; }
+
+    /// <summary>
     /// Sequence number assigned by the ring buffer (starts at 1).
     /// </summary>
     public long Seq { get; internal set; }

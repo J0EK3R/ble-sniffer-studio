@@ -17,6 +17,7 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Config;
+using BleSnifferStudio.Dissection;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Model;
 using BleSnifferStudio.Protocol;
@@ -43,6 +44,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
     private readonly FrameBuffer _buffer;
     private readonly DeviceRegistry _devices = new();
     private readonly Recorder _recorder;
+    private readonly DissectionService? _dissection;
     private readonly string _application;
     private readonly long _startedUs;
     private readonly Queue<string> _diag = new();
@@ -78,6 +80,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         _buffer = new FrameBuffer(options.BufferFrames);
         _recorder = new Recorder(options.RecordDir, _clock, options.Application);
         _startedUs = _clock.NowUs();
+        _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log) : null;
         Link = new DongleLink(opener, portSelector, OnLine, _clock,
             new DongleLinkOptions { RetryInitial = options.RetryInitial, RetryMax = options.RetryMax }, _log)
         {
@@ -90,6 +93,18 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
     /// The recorder (tests replace its writer factory).
     /// </summary>
     internal Recorder Recorder => _recorder;
+
+    /// <inheritdoc />
+    public IDissectionSource? Dissection => _dissection;
+
+    // The buffered frame with a sequence number (null when it was overwritten or cleared).
+    private Frame? GetBufferedFrame(long seq)
+    {
+        lock (_gate)
+        {
+            return _buffer.Get(seq);
+        }
+    }
 
     /// <summary>
     /// The dongle link (for status details and tests).
@@ -198,6 +213,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
 
         foreach (var frame in frames)
         {
+            _dissection?.Analyzer.Analyze(frame); // never throws; before the frame becomes visible, outside the data lock
             Ingest(frame);
         }
     }

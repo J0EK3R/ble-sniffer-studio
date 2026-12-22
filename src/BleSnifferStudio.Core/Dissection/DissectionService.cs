@@ -1,0 +1,168 @@
+// What the UI, the MCP tools and later MQTT use to look at dissected frames and connections.
+//
+// The service owns the stateful analyzer (called by the engine on the reader thread) and the stateless pipeline
+// (called by readers on demand, never on the reader thread). Dissecting a frame is deterministic: the same frame
+// always gives the same tree, because everything that depends on earlier frames was resolved at ingest time.
+
+using BleSnifferStudio.Model;
+using Microsoft.Extensions.Logging;
+
+namespace BleSnifferStudio.Dissection;
+
+/// <summary>
+/// Counters of the dissection layer for the status.
+/// </summary>
+/// <param name="Connections">Connections tracked.</param>
+/// <param name="Peers">Devices with a GATT map.</param>
+/// <param name="Dissectors">Registered dissectors.</param>
+/// <param name="DissectorErrors">Dissector failures that were contained.</param>
+/// <param name="AnalysisErrors">Frames whose ingest analysis failed.</param>
+/// <param name="Disabled">Dissectors switched off after repeated failures.</param>
+public sealed record DissectionStats(int Connections, int Peers, int Dissectors, long DissectorErrors, long AnalysisErrors, IReadOnlyList<string> Disabled);
+
+/// <summary>
+/// Read access to dissected frames and connections (implemented by the engine's dissection service).
+/// </summary>
+public interface IDissectionSource
+{
+    /// <summary>
+    /// The buffered frame with this sequence number, or null if it is not (or no longer) in the buffer.
+    /// </summary>
+    Frame? GetFrame(long seq);
+
+    /// <summary>
+    /// The field tree of a frame.
+    /// </summary>
+    DissectedFrame Dissect(Frame frame);
+
+    /// <summary>
+    /// Dissects raw bytes (access address first, as in <c>Frame.Data</c>) without any connection knowledge.
+    /// <paramref name="direction"/> is "M->S" or "S->M" for data channel packets and empty for advertising packets.
+    /// </summary>
+    DissectedFrame DissectBytes(byte[] data, string direction = "");
+
+    /// <summary>
+    /// One line description of a frame for the packet list (empty when there is nothing to say beyond the link layer fields).
+    /// </summary>
+    string Summary(Frame frame);
+
+    /// <summary>
+    /// The connections seen, newest first.
+    /// </summary>
+    IReadOnlyList<ConnectionInfo> Connections();
+
+    /// <summary>
+    /// The GATT map of a device (peer key, advertiser address or access address), or null if nothing is known.
+    /// </summary>
+    GattMapSnapshot? GattMap(string key, int limit = 300);
+
+    /// <summary>
+    /// Counters.
+    /// </summary>
+    DissectionStats Stats();
+}
+
+/// <summary>
+/// Default implementation: analyzer plus pipeline.
+/// </summary>
+public sealed class DissectionService : IDissectionSource
+{
+    private readonly Func<long, Frame?> _lookup;
+    private readonly LinkAnalyzer _analyzer;
+    private readonly DissectionPipeline _pipeline;
+
+    /// <summary>
+    /// Creates the service with the built-in BLE stack and the given extra modules.
+    /// </summary>
+    /// <param name="lookup">Finds a buffered frame by sequence number.</param>
+    /// <param name="clock">Clock for the error windows.</param>
+    /// <param name="log">Logger.</param>
+    /// <param name="modules">More dissector modules.</param>
+    /// <param name="strict">Strict tree builders (tests).</param>
+    public DissectionService(Func<long, Frame?> lookup, IClock clock, ILogger log, IEnumerable<IDissectorModule>? modules = null, bool strict = false)
+    {
+        _lookup = lookup;
+        _analyzer = new LinkAnalyzer(log);
+        var registry = new DissectorRegistry();
+        registry.Add(new BleDissectorModule());
+        foreach (var module in modules ?? [])
+        {
+            registry.Add(module);
+        }
+
+        _pipeline = new DissectionPipeline(registry, clock, log, null, strict);
+    }
+
+    /// <summary>
+    /// The ingest analysis (called by the engine for every frame, in order, on the reader thread).
+    /// </summary>
+    public LinkAnalyzer Analyzer => _analyzer;
+
+    /// <summary>
+    /// The dissection pipeline (selection tables, error containment).
+    /// </summary>
+    public DissectionPipeline Pipeline => _pipeline;
+
+    /// <inheritdoc />
+    public Frame? GetFrame(long seq) => _lookup(seq);
+
+    /// <inheritdoc />
+    public DissectedFrame Dissect(Frame frame)
+    {
+        if (frame.Kind == FrameKinds.Ble)
+        {
+            var data = frame.Decoded.Str("dir");
+            var context = new DissectContext("ble", data ?? "", frame.Channel, frame.Rssi, frame.CrcOk == true, frame.Link, frame.Decoded.Int("evt"),
+                frame.Decoded.TryGetValue("anchor", out var anchor) && anchor is true);
+            return _pipeline.Dissect(frame.Seq, frame.Data, context, "frame", "ble");
+        }
+
+        return Plain(frame);
+    }
+
+    /// <inheritdoc />
+    public DissectedFrame DissectBytes(byte[] data, string direction = "") =>
+        _pipeline.Dissect(0, data, new DissectContext("ble", direction, null, null, true, null), "frame", "ble");
+
+    /// <inheritdoc />
+    public string Summary(Frame frame) => frame.Kind == FrameKinds.Ble ? Dissect(frame).Summary : "";
+
+    /// <inheritdoc />
+    public IReadOnlyList<ConnectionInfo> Connections() => _analyzer.Connections();
+
+    /// <inheritdoc />
+    public GattMapSnapshot? GattMap(string key, int limit = 300) => _analyzer.GattMap(key, limit);
+
+    /// <inheritdoc />
+    public DissectionStats Stats()
+    {
+        var a = _analyzer.Stats();
+        var p = _pipeline.Stats();
+        return new DissectionStats(a.Connections, a.Peers, p.Dissectors, p.Errors, a.Errors, p.Disabled);
+    }
+
+    // Frames without a link layer packet (events, markers, XN297L): their fields as a flat tree.
+    private static DissectedFrame Plain(Frame frame)
+    {
+        var tree = new FieldTreeBuilder(frame.Data.Length);
+        var title = frame.Kind switch
+        {
+            FrameKinds.Conn => "Connection event",
+            FrameKinds.Mark => "Marker",
+            _ => "XN297L packet",
+        };
+        tree.Begin(title, frame.Kind, default, null, frame.Data.Length > 0 ? new ByteRange(0, 0, frame.Data.Length) : null);
+        if (frame.Kind == FrameKinds.Mark)
+        {
+            tree.Add("Label", "mark.label", FieldValue.OfText(frame.Label ?? ""), $"\"{frame.Label}\"");
+        }
+
+        foreach (var (key, value) in frame.MatchFields)
+        {
+            tree.Add(key, frame.Kind + "." + key, FieldValue.OfText(value.ToString() ?? ""), null);
+        }
+
+        tree.End();
+        return tree.Build(frame.Data, frame.Seq);
+    }
+}

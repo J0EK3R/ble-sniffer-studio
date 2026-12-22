@@ -28,7 +28,7 @@ public static class Tools
     // ----------------------------------------------------------- schema helpers
 
     // Property schema: type, description, then extra keywords in the given order.
-    private static JsonObject P(string type, string description, params (string Key, JsonNode Value)[] extra)
+    internal static JsonObject P(string type, string description, params (string Key, JsonNode Value)[] extra)
     {
         var obj = new JsonObject { ["type"] = type, ["description"] = description };
         foreach (var (key, value) in extra)
@@ -39,21 +39,21 @@ public static class Tools
         return obj;
     }
 
-    private static (string, JsonNode) Enum(params string[] values) => ("enum", new JsonArray(values.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray()));
+    internal static (string, JsonNode) Enum(params string[] values) => ("enum", new JsonArray(values.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray()));
 
-    private static (string, JsonNode) Min(long v) => ("minimum", v);
+    internal static (string, JsonNode) Min(long v) => ("minimum", v);
 
-    private static (string, JsonNode) Max(long v) => ("maximum", v);
+    internal static (string, JsonNode) Max(long v) => ("maximum", v);
 
     // Object schema with additionalProperties: false.
-    private static JsonObject Schema(JsonObject properties, params string[] required) => new()
+    internal static JsonObject Schema(JsonObject properties, params string[] required) => new()
     {
         ["type"] = "object", ["properties"] = properties,
         ["required"] = new JsonArray(required.Select(r => (JsonNode)JsonValue.Create(r)!).ToArray()),
         ["additionalProperties"] = false,
     };
 
-    private static JsonObject Props(params (string Name, JsonObject Schema)[] items)
+    internal static JsonObject Props(params (string Name, JsonObject Schema)[] items)
     {
         var obj = new JsonObject();
         foreach (var (name, schema) in items)
@@ -92,11 +92,11 @@ public static class Tools
 
     private static Task<JsonNode> Guard(Func<JsonNode> call) => Guard(() => Task.FromResult(call()));
 
-    private static string Str(JsonObject args, string key, string fallback) => args[key]?.GetValue<string>() ?? fallback;
+    internal static string Str(JsonObject args, string key, string fallback) => args[key]?.GetValue<string>() ?? fallback;
 
-    private static long Long(JsonObject args, string key, long fallback) => args[key] is { } n ? Json.AsLong(n) : fallback;
+    internal static long Long(JsonObject args, string key, long fallback) => args[key] is { } n ? Json.AsLong(n) : fallback;
 
-    private static int Int(JsonObject args, string key, int fallback) => (int)Long(args, key, fallback);
+    internal static int Int(JsonObject args, string key, int fallback) => (int)Long(args, key, fallback);
 
     private static JsonNode? Take(JsonObject args, string key) => args[key]?.DeepClone();
 
@@ -147,6 +147,16 @@ public static class Tools
         status["version"] = StudioInfo.Version;
         status["impl"] = StudioInfo.Name; // additive deviation D3: tells clients which implementation answers
         status["mqtt"] = ctx.MqttStatus?.Invoke() ?? new JsonObject { ["enabled"] = false };
+        if (ctx.Engine.Dissection is { } dissection)
+        {
+            var stats = dissection.Stats(); // additive deviation D19
+            status["dissect"] = new JsonObject
+            {
+                ["enabled"] = true, ["connections"] = stats.Connections, ["peers"] = stats.Peers, ["dissectors"] = stats.Dissectors,
+                ["errors"] = stats.DissectorErrors, ["analysis_errors"] = stats.AnalysisErrors,
+                ["disabled"] = new JsonArray(stats.Disabled.Select(d => (JsonNode)JsonValue.Create(d)!).ToArray()),
+            };
+        }
         return Task.FromResult<JsonNode>(status);
     }
 

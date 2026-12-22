@@ -24,6 +24,17 @@ public sealed class SettingsTests : IDisposable
     }
 
     /// <summary>
+    /// The dissection is on by default and the [dissect] section can switch it off.
+    /// </summary>
+    [Fact]
+    public void DissectSectionControlsTheDissection()
+    {
+        Assert.True(SettingsLoader.Load(null, TokenEnv, workingDir: _dir).Dissect.Enabled);
+        var off = SettingsLoader.Load(Write("[dissect]\nenabled = false\n"), TokenEnv);
+        Assert.False(off.Dissect.Enabled);
+    }
+
+    /// <summary>
     /// Defaults: loopback 8780, MQTT off, token from the environment.
     /// </summary>
     [Fact]

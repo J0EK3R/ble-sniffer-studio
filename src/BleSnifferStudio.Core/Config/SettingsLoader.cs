@@ -120,7 +120,10 @@ public static class SettingsLoader
     private static readonly Section<WebSettings> WebSection = new Section<WebSettings>("web")
         .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>());
 
-    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web"];
+    private static readonly Section<DissectSettings> DissectSection = new Section<DissectSettings>("dissect")
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>());
+
+    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web", "dissect"];
 
     /// <summary>
     /// First existing config file of the lookup chain, or null.
@@ -364,6 +367,7 @@ public static class SettingsLoader
             Mqtt = Apply(MqttSection, mqttTable, new() { ["password"] = EnvMqttPassword }),
             Log = Apply(LogSection, Table("log"), []),
             Web = Apply(WebSection, Table("web"), []),
+            Dissect = Apply(DissectSection, Table("dissect"), []),
             NoAuth = noAuth,
             ConfigDir = path is null ? "." : Path.GetDirectoryName(Path.GetFullPath(path))!,
         };
