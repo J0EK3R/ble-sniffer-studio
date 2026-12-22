@@ -35,7 +35,7 @@
                     <tr class="@FrameView.RowClass(c) @(row.Frame.Seq == _selected?.Seq ? "sel" : "")" @onclick="() => Select(row.Frame)" @key="row.Frame.Seq">
                         <td class="num">@c["seq"]</td><td>@FrameView.Time(c)</td><td>@c["k"]</td><td class="num">@c["ch"]</td>
                         <td class="num">@c["rssi"]</td><td>@(c["crc"] is null ? "" : c["crc"]!.ToString() == "1" ? "ok" : "bad")</td>
-                        <td>@FrameView.Text(c, "pdu")</td><td class="mono">@FrameView.Who(c)</td><td>@FrameView.Info(c)</td><td class="num">@c["n"]</td>
+                        <td>@FrameView.Text(c, "pdu")</td><td class="mono">@FrameView.Who(c)</td><td>@InfoText(row)</td><td class="num">@c["n"]</td>
                     </tr>
                 }
                 </tbody>
@@ -56,18 +56,27 @@
         {
             var full = _selected.ToJson(Frame.DetailFull, Frame.HexBytesMax);
             <h3>Frame @_selected.Seq</h3>
-            <dl>
-                @foreach (var (key, value) in full.Where(p => p.Key != "hex"))
-                {
-                    <dt>@key</dt><dd class="mono">@value</dd>
-                }
-            </dl>
-            @if (full["hex"] is { } hex)
+            @if (_tree is not null)
+            {
+                <div class="summary">@_tree.Summary</div>
+                <HexView Tree="_tree" Selected="_node" OnPick="SelectNode" />
+                <FieldTree Tree="_tree" Selected="_node" OnSelect="SelectNode" />
+            }
+            <details open="@(_tree is null)">
+                <summary>Fields</summary>
+                <dl>
+                    @foreach (var (key, value) in full.Where(p => p.Key != "hex"))
+                    {
+                        <dt>@key</dt><dd class="mono">@value</dd>
+                    }
+                </dl>
+            </details>
+            @if (_tree is null && full["hex"] is { } hex)
             {
                 <h3>Bytes</h3>
                 <pre class="hex">@FrameView.HexDump(hex.ToString())</pre>
-                <button @onclick='() => _filterToDevice(full)' disabled="@(FrameView.Who(full).Length == 0)">Filter to this device</button>
             }
+            <button @onclick='() => _filterToDevice(full)' disabled="@(FrameView.Who(full).Length == 0)">Filter to this device</button>
         }
     </aside>
 </div>
@@ -79,6 +88,9 @@
     private JsonObject _filter = [];
     private List<Row> _rows = [];
     private Frame? _selected;
+    private DissectedFrame? _tree; // protocol tree of the selected frame (null: dissection off or not a BLE frame)
+    private FieldNode? _node; // selected tree node (its bytes are highlighted)
+    private readonly Dictionary<long, string> _summaries = []; // Info column text per sequence number, only for visible rows
     private string? _error;
     private string _label = "";
     private int _limit = 200;
@@ -123,6 +135,11 @@
         _scanned = result.Scanned;
         _olderUnexamined = (_status["buffer"]?["count"]?.GetValue<int>() ?? 0) > _scanned;
         _rows = result.Frames.Select(f => new Row(f, f.ToJson(Frame.DetailCompact, 0))).ToList();
+        var visible = _rows.Select(r => r.Frame.Seq).ToHashSet();
+        foreach (var gone in _summaries.Keys.Where(k => !visible.Contains(k)).ToList())
+        {
+            _summaries.Remove(gone); // keeps the cache as small as the table
+        }
         return true;
     }
 
@@ -153,7 +170,31 @@
         ApplyFilter();
     }
 
-    private void Select(Frame frame) => _selected = frame;
+    private void Select(Frame frame)
+    {
+        _selected = frame;
+        _node = null;
+        _tree = Studio.Engine.Dissection is { } source && frame.Kind == FrameKinds.Ble ? source.Dissect(frame) : null;
+    }
+
+    private void SelectNode(FieldNode? node) => _node = node;
+
+    // Info column: the protocol summary of a BLE frame, else the legacy free text. Summaries are computed once per row.
+    private string InfoText(Row row)
+    {
+        if (Studio.Engine.Dissection is not { } source || row.Frame.Kind != FrameKinds.Ble)
+        {
+            return FrameView.Info(row.Compact);
+        }
+
+        if (!_summaries.TryGetValue(row.Frame.Seq, out var summary))
+        {
+            summary = source.Summary(row.Frame);
+            _summaries[row.Frame.Seq] = summary;
+        }
+
+        return summary.Length > 0 ? summary : FrameView.Info(row.Compact);
+    }
 
     private void TogglePause() => _paused = !_paused;
 
@@ -182,6 +223,8 @@
     {
         Studio.Engine.ClearBuffer(false);
         _selected = null;
+        _tree = null;
+        _summaries.Clear();
         _dirty = true;
         Reload();
     }

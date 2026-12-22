@@ -1,0 +1,76 @@
+@* Hex dump of the frame bytes and of derived buffers (e.g. a reassembled L2CAP message). The selected node's bytes are
+   highlighted; a click on a byte selects the innermost node that covers it. *@
+@if (Tree is not null)
+{
+    @if (Tree.Buffers.Count > 0)
+    {
+        <div class="tabs" role="tablist">
+            <button role="tab" class="@(_buffer == 0 ? "on" : "")" @onclick="() => _buffer = 0">Frame</button>
+            @for (var i = 0; i < Tree.Buffers.Count; i++)
+            {
+                var index = i + 1;
+                <button role="tab" class="@(_buffer == index ? "on" : "")" @onclick="() => _buffer = index">@Tree.Buffers[i].Name</button>
+            }
+        </div>
+    }
+    var bytes = Tree.Buffer(Math.Min(_buffer, Tree.Buffers.Count)).Span;
+    var range = Selected?.Range;
+    <div class="hexgrid mono" aria-label="bytes">
+        @for (var row = 0; row < bytes.Length; row += 8)
+        {
+            var count = Math.Min(8, bytes.Length - row);
+            <div class="hexrow">
+                <span class="off">@row.ToString("X4")</span>
+                @for (var i = row; i < row + count; i++)
+                {
+                    var at = i;
+                    <span class="b @(range is { } r && r.Contains(_buffer, at) ? "hl" : "")" data-i="@at" @onclick="() => Pick(at)">@bytes[i].ToString("X2")</span>
+                }
+                <span class="ascii">@Ascii(bytes.Slice(row, count))</span>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private int _buffer;
+    private DissectedFrame? _lastTree;
+
+    /// <summary>The dissected frame (provides the buffers).</summary>
+    [Parameter] public DissectedFrame? Tree { get; set; }
+
+    /// <summary>The selected node whose bytes are highlighted, or null.</summary>
+    [Parameter] public FieldNode? Selected { get; set; }
+
+    /// <summary>Raised with the innermost node of a clicked byte (null when no node covers it).</summary>
+    [Parameter] public EventCallback<FieldNode?> OnPick { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (_lastTree != Tree)
+        {
+            _buffer = 0;
+            _lastTree = Tree;
+        }
+
+        // selecting a node that lives in a derived buffer shows that buffer
+        if (Selected?.Range is { } range && range.Buffer != _buffer && range.Buffer <= (Tree?.Buffers.Count ?? 0))
+        {
+            _buffer = range.Buffer;
+        }
+    }
+
+    private Task Pick(int index) => OnPick.InvokeAsync(Tree is null ? null : TreeNav.Deepest(Tree.Roots, _buffer, index));
+
+    private static string Ascii(ReadOnlySpan<byte> row)
+    {
+        var chars = new char[row.Length];
+        for (var i = 0; i < row.Length; i++)
+        {
+            chars[i] = row[i] is >= 32 and < 127 ? (char)row[i] : '.';
+        }
+
+        return new string(chars);
+    }
+}

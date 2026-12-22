@@ -39,3 +39,11 @@ so a frame cannot slip in between the scan and the wait.
 advertisers and a remote control. `--simulate` uses both. Golden vectors in `tests/vectors` are generated from the
 Python bridge by `tools/export-vectors.py` and pin down decoder output, filters, pcap bytes, MQTT topics and the tool
 list.
+
+## Dissection
+
+Two tiers (details in [dissectors.md](dissectors.md)). Tier 1, `LinkAnalyzer`, runs on the serial reader thread before a
+frame is ingested: it tracks connections (sequence numbers, missed events, L2CAP reassembly, ATT request/response
+pairs, GATT learning) in O(frame length) without I/O, under its own short lock that nothing else waits on. The result
+is an immutable `LinkAnnotation` stored in `Frame.Link`. Tier 2 builds the protocol tree lazily and statelessly when a
+page or MCP tool asks for it; a failing dissector becomes an error node and is switched off after 20 errors a minute.

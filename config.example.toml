@@ -29,6 +29,9 @@ max_response_chars = 30000       # hard cap of one tool answer
 [web]
 enabled = true                   # serve the web UI on the MCP port (UI follows in a later version)
 
+[dissect]
+enabled = true                   # protocol dissection (tree, Connections page, dissect tools); false = exactly the 16 original tools
+
 [mqtt]
 enabled = false
 host = "broker.example"          # your MQTT broker

@@ -111,7 +111,7 @@ public sealed class PageTests : BunitContext
         var cut = Render<Live>();
         cut.FindAll("table.grid tbody tr")[0].Click();
         Assert.Contains("Frame 5", cut.Find(".detail").TextContent);
-        Assert.Contains("0000  D6 BE 89 8E", cut.Find(".detail pre.hex").TextContent);
+        Assert.Contains("D6 BE 89 8E", string.Join(' ', cut.FindAll(".detail .hexgrid .b").Take(4).Select(b => b.TextContent)));
     }
 
     [Fact]
