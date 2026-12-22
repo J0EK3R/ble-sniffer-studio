@@ -3,8 +3,8 @@
 //
 // The scenario is generated as firmware text lines ("B ..." packets and "I conn ..." events) with the times at which
 // they are due, so tests can emit them at once and the demo traffic can play them in real time. All addresses, names
-// and payloads are made up; the "vendor" service uses UUID AE3A like devices seen in captures, but carries only
-// neutral ASCII text.
+// and payloads are made up; the "vendor" service uses UUID AE3A and carries a session of the documented ASCII hub
+// protocol (handshake, version, speed, position).
 
 using System.Globalization;
 using System.Text;
@@ -164,23 +164,37 @@ public sealed class ConnectionScenario
         Att(1, [0x05, 0x01, 0x0F, 0x00, 0x02, 0x29]);
     }
 
-    // Writes of a message split into 20 byte chunks and a notification as the answer.
+    // A hub session like the documented ASCII hub protocol: requests of the controller on the write characteristic (messages
+    // longer than 20 characters split over several writes) and the answers on the notify characteristic.
     private void VendorTraffic()
     {
-        var message = Encoding.ASCII.GetBytes("SIM|SET|CH1|PWR=100|END");
-        for (var i = 0; i < message.Length; i += 20)
-        {
-            Att(0, [0x52, 0x0C, 0x00, .. message[i..Math.Min(message.Length, i + 20)]]); // Write Command, no response
-        }
-
-        Att(1, [0x1B, 0x0E, 0x00, .. Encoding.ASCII.GetBytes("SIM|ACK|CH1")]); // notification
+        Message("T041AABBW", "T01711W"); // handshake
+        Message("T00EW", "T067E410012W"); // version
+        Message("T14407FFF000000000000000W", null); // speed of four ports, 25 characters: two writes
+        Message("T00CW", "T027C02W"); // motor status
+        Message("T303CFFF00024414800000000000800000000000800000000000W", "T027300W"); // position of port A, 53 characters: three writes
         if (_o.Losses)
         {
-            Sdu(1, [0x1B, 0x0E, 0x00, .. Encoding.ASCII.GetBytes("SIM|ACK|CH2")], 4);
+            Sdu(1, [0x1B, 0x0E, 0x00, .. Encoding.ASCII.GetBytes("T027408W")], 4);
             Event(true); // the master misses the slave's packet, so the slave sends it again
             Flush();
             _event += 3; // three connection events without any captured packet
             _clockUs += 3L * _o.Interval * 1250;
+        }
+    }
+
+    // Writes a message in chunks of 20 characters (Write Command, no response) and notifies the answer, if there is one.
+    private void Message(string request, string? answer)
+    {
+        var bytes = Encoding.ASCII.GetBytes(request);
+        for (var i = 0; i < bytes.Length; i += 20)
+        {
+            Att(0, [0x52, 0x0C, 0x00, .. bytes[i..Math.Min(bytes.Length, i + 20)]]);
+        }
+
+        if (answer is not null)
+        {
+            Att(1, [0x1B, 0x0E, 0x00, .. Encoding.ASCII.GetBytes(answer)]);
         }
     }
 
@@ -200,8 +214,8 @@ public sealed class ConnectionScenario
         Control(0, [0x06]); // LL_START_ENC_RSP, encrypted from now on
         Control(1, [0x06]);
         Flush();
-        Att(0, [0x52, 0x0C, 0x00, .. Encoding.ASCII.GetBytes("SIM|SET|CH1|PWR=0")]); // what the capture shows is ciphertext
-        Att(1, [0x1B, 0x0E, 0x00, .. Encoding.ASCII.GetBytes("SIM|ACK|CH1")]);
+        Att(0, [0x52, 0x0C, 0x00, .. Encoding.ASCII.GetBytes("T14400000000000000000000W")]); // what the capture shows is ciphertext
+        Att(1, [0x1B, 0x0E, 0x00, .. Encoding.ASCII.GetBytes("T027408W")]);
     }
 
     // ------------------------------------------------------------------ building blocks
