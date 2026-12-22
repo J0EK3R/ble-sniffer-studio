@@ -32,6 +32,10 @@ what you see is what Claude sees.
 
 ![Protocol tree and bytes (simulated data)](images/live-dissection.png)
 
+Vendor advertising decoded (display filter `mouldking || powerbox`, simulated data):
+
+![Vendor advertising and display filter (simulated data)](images/vendor-dissection.png)
+
 ![Connections (simulated data)](images/connections.png)
 
 ## Web access and login

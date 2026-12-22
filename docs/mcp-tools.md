@@ -24,7 +24,7 @@ Dissection tools are appended when the dissection is on (see [dissectors.md](dis
 | `dissect_frame` | protocol tree of a buffered frame (`seq`) or of raw bytes (`hex`, `dir`); `tree_depth` (default 4, max 8) and `max_nodes` (default 120, max 200) bound the answer, which also respects `max_response_chars` |
 | `get_connections` | followed connections with parameters, encryption state, counters and the key of the peer's GATT map |
 | `get_gatt_map` | attributes known for a device (`address` = `peer` or access address of `get_connections`), each with its quality |
-| `get_decoded_frames` | packet list with one summary per frame, filtered by a display filter (`dfilter`, see [dissectors.md](dissectors.md#display-filter)) and the usual `filter`; bounded by `max_scan`, `next_seq` continues |
+| `get_decoded_frames` | packet list with one summary per frame, plus a `flags` list when the content is not certain, filtered by a display filter (`dfilter`, see [dissectors.md](dissectors.md#display-filter)) and the usual `filter`; bounded by `max_scan`, `next_seq` continues |
 | `export_decoded` | write the decoded packet list (`jsonl`, `text`, `csv`) to the recordings folder (the only one that writes a file) |
 
 The authoritative list with all arguments is the `tools/list` answer; a test compares it with the Python bridge's
