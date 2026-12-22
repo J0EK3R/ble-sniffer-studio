@@ -8,6 +8,7 @@ using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Mcp;
+using BleSnifferStudio.Mqtt;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -42,6 +43,11 @@ public sealed class StudioOptions
     public bool ConsoleLog { get; init; }
 
     /// <summary>
+    /// Creates MQTT connections; default: MQTTnet (tests inject a fake or an in-process broker address).
+    /// </summary>
+    public IMqttConnectionFactory? MqttConnections { get; init; }
+
+    /// <summary>
     /// Engine retry timings (tests shorten them).
     /// </summary>
     public TimeSpan? RetryInitial { get; init; }
@@ -61,6 +67,7 @@ public sealed class StudioApp : IAsyncDisposable
     private readonly ILoggerFactory _logs;
     private readonly ILogger _log;
     private readonly McpDispatcher? _dispatcher;
+    private readonly MqttPublisher? _mqtt;
     private WebApplication? _web;
     private bool _stopped;
 
@@ -83,9 +90,16 @@ public sealed class StudioApp : IAsyncDisposable
         };
         Engine = new SnifferEngine(options.Opener ?? new SerialPortOpener(),
             () => PortSelection.Select(ports.List(), settings.Sniffer.Port, settings.Sniffer.UsbIds), engineOptions, null, _logs.CreateLogger("engine"));
+        if (settings.Mqtt.Enabled)
+        {
+            _mqtt = new MqttPublisher(settings.Mqtt, Engine.Status, options.MqttConnections ?? new MqttNetConnectionFactory(settings.Mqtt),
+                null, null, _logs.CreateLogger("mqtt"));
+            Engine.Subscribe(_mqtt);
+        }
+
         if (settings.Mcp.Enabled)
         {
-            _dispatcher = new McpDispatcher(new ToolContext(Engine, new Limits(settings.Mcp.MaxResponseChars, settings.Mcp.MaxWaitS), null),
+            _dispatcher = new McpDispatcher(new ToolContext(Engine, new Limits(settings.Mcp.MaxResponseChars, settings.Mcp.MaxWaitS), _mqtt is null ? null : _mqtt.Status),
                 _logs.CreateLogger("mcp"));
         }
     }
@@ -124,6 +138,7 @@ public sealed class StudioApp : IAsyncDisposable
         Engine.Open();
         // desired state: applied when the dongle is (or becomes) available
         await Engine.ConfigureAsync(_settings.Sniffer.Initial, _settings.Sniffer.Autostart, ct);
+        _mqtt?.Start();
         if (_web is not null)
         {
             _log.LogInformation("MCP endpoint: http://{Host}:{Port}/mcp", _settings.Mcp.Host, Port);
@@ -145,6 +160,11 @@ public sealed class StudioApp : IAsyncDisposable
         {
             await _web.StopAsync();
             await _web.DisposeAsync();
+        }
+
+        if (_mqtt is not null)
+        {
+            await _mqtt.DisposeAsync(); // publishes offline
         }
 
         await Engine.DisposeAsync();
