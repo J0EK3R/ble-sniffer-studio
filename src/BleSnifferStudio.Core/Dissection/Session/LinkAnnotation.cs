@@ -22,7 +22,8 @@ public enum LinkFlags
     None = 0,
 
     /// <summary>
-    /// Same SN as the previous packet of the direction: the packet repeats the one before.
+    /// Proven repetition of the previous packet of the direction (same SN, nothing missed, the other side did not
+    /// acknowledge it): the payload is not analysed again.
     /// </summary>
     Retransmission = 1,
 
@@ -55,6 +56,12 @@ public enum LinkFlags
     /// The analysis failed for this frame.
     /// </summary>
     AnalysisError = 64,
+
+    /// <summary>
+    /// Same SN as the previous packet of the direction, but packets may have been missed, so it cannot be proven to be
+    /// a repetition. The packet is analysed like a new one.
+    /// </summary>
+    PossibleRetransmission = 128,
 }
 
 /// <summary>
@@ -91,6 +98,11 @@ public enum FragmentKind
     /// First fragment of an SDU that is too large to be reassembled.
     /// </summary>
     Oversize,
+
+    /// <summary>
+    /// Continuation that carries more bytes than the SDU still needs: the SDU is broken.
+    /// </summary>
+    Overrun,
 }
 
 /// <summary>
@@ -236,7 +248,8 @@ public sealed record AttributeRef(ushort Handle, AttrKind Kind, Uuid? Uuid, byte
 /// <param name="Type">Attribute type of type requests.</param>
 /// <param name="ValueUuid">UUID in the value of Find By Type Value requests.</param>
 /// <param name="Frame">Frame that carried the request.</param>
-public sealed record AttRequest(byte Opcode, ushort Handle, ushort EndHandle, Uuid? Type, Uuid? ValueUuid, Frame Frame);
+/// <param name="Uncertain">Packets were missed after the request: a later response may belong to another request.</param>
+public sealed record AttRequest(byte Opcode, ushort Handle, ushort EndHandle, Uuid? Type, Uuid? ValueUuid, Frame Frame, bool Uncertain = false);
 
 /// <summary>
 /// ATT knowledge attached to one packet.
@@ -246,7 +259,10 @@ public sealed record AttRequest(byte Opcode, ushort Handle, ushort EndHandle, Uu
 /// <param name="RequestSeq">Sequence number of that request frame.</param>
 /// <param name="Unmatched">A response without a matching open request.</param>
 /// <param name="PreviousUnanswered">For requests: the previous request got no response.</param>
-public sealed record AttInfo(AttributeRef? Attribute, AttRequest? Request, long RequestSeq, bool Unmatched, bool PreviousUnanswered);
+/// <param name="MatchUncertain">For responses: the request is the best candidate, but packets were missed in between, so the
+/// pairing (and everything derived from it: handle, UUID, device name) is not certain.</param>
+public sealed record AttInfo(AttributeRef? Attribute, AttRequest? Request, long RequestSeq, bool Unmatched, bool PreviousUnanswered,
+    bool MatchUncertain = false);
 
 /// <summary>
 /// Result of the ingest analysis of one frame.

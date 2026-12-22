@@ -92,8 +92,11 @@ internal static class AttInspector
                 }
 
                 break;
-            case ReadReq or ReadBlobReq when response[0] is ReadRsp or ReadBlobRsp:
-                if (cache.Resolve(request.Handle, connectionId) is { Uuid: { } u } && u.Short16 == 0x2A00)
+            case ReadReq when response[0] == ReadRsp:
+                // The device name is only taken from a plain Read (offset 0) of a handle that this connection's discovery
+                // identified as Device Name: not from a Read Blob (a later part of the value) and not from a handle that
+                // is only remembered from an earlier connection (the table may have changed since).
+                if (cache.Resolve(request.Handle, connectionId) is { Uuid: { } u, Quality: AttrQuality.Discovered } && u.Short16 == 0x2A00)
                 {
                     cache.DeviceName = System.Text.Encoding.UTF8.GetString(response[1..]).Replace('\0', ' ');
                 }

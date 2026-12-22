@@ -42,7 +42,32 @@ internal sealed class Connection
     /// </summary>
     public sealed class DirectionState
     {
+        /// <summary>
+        /// SN of the last packet of this direction that was analysed (-1 = none yet).
+        /// </summary>
         public int LastSn = -1;
+
+        /// <summary>
+        /// NESN of the last good packet of this direction: what this side expects from the other one next.
+        /// </summary>
+        public int LastNesn = -1;
+
+        /// <summary>
+        /// Connection event of the last good packet of this direction (-1 = none yet).
+        /// </summary>
+        public int LastEvt = -1;
+
+        /// <summary>
+        /// NESN of the first packet of the other direction that was heard after the last analysed packet of this direction:
+        /// equals <see cref="LastSn"/> if the other side did not acknowledge it (-1 = no such packet heard yet).
+        /// </summary>
+        public int AckWitness = -1;
+
+        /// <summary>
+        /// True if a packet of this direction may have been lost since the last analysed one (missed event, gap, bad CRC).
+        /// </summary>
+        public bool ChainBroken;
+
         public SduAssembly? Pending;
         public AttRequest? OpenRequest;
         public int Implausible;
@@ -92,7 +117,15 @@ internal sealed class Connection
 
     public long Retransmissions { get; set; }
 
+    /// <summary>
+    /// Connection event of the last good packet of either direction (counts events without any packet).
+    /// </summary>
     public int LastEvt { get; set; } = -1;
+
+    /// <summary>
+    /// Direction (0 or 1) of the last good packet, -1 if there was none.
+    /// </summary>
+    public int LastDir { get; set; } = -1;
 
     public Frame? FirstFrame { get; set; }
 
@@ -108,7 +141,8 @@ internal sealed class Connection
     public bool IsEncrypted => Encryption is 2 or 3;
 
     /// <summary>
-    /// Marks every unfinished SDU as broken (packets were missed) and forgets it.
+    /// Marks every unfinished SDU as broken (packets were missed) and forgets it. Open ATT requests stay, but their
+    /// matching with a later response is no longer certain.
     /// </summary>
     public void BreakPending()
     {
@@ -116,6 +150,10 @@ internal sealed class Connection
         {
             d.Pending?.Break();
             d.Pending = null;
+            if (d.OpenRequest is { Uncertain: false } open)
+            {
+                d.OpenRequest = open with { Uncertain = true };
+            }
         }
     }
 

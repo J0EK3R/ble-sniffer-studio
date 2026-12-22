@@ -179,7 +179,7 @@
 
     private void SelectNode(FieldNode? node) => _node = node;
 
-    // Info column: the protocol summary of a BLE frame, else the legacy free text. Summaries are computed once per row.
+    // Info column: the protocol summary of a BLE frame, else the legacy free text. Summaries are computed once per row, except those of open SDU fragments.
     private string InfoText(Row row)
     {
         if (Studio.Engine.Dissection is not { } source || row.Frame.Kind != FrameKinds.Ble)
@@ -190,7 +190,12 @@
         if (!_summaries.TryGetValue(row.Frame.Seq, out var summary))
         {
             summary = source.Summary(row.Frame);
-            _summaries[row.Frame.Seq] = summary;
+
+            // The text of a fragment of a still open SDU changes when the SDU completes or breaks: do not keep it.
+            if (row.Frame.Link?.Fragment?.Sdu is not { IsComplete: false, IsBroken: false })
+            {
+                _summaries[row.Frame.Seq] = summary;
+            }
         }
 
         return summary.Length > 0 ? summary : FrameView.Info(row.Compact);

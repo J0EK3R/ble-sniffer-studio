@@ -323,6 +323,8 @@ internal sealed class LinkLayerDissector : IDissector
                 "L2CAP continuation fragment"),
             FragmentKind.Orphan => ("L2CAP continuation without a start fragment (the start was missed or the SDU was abandoned)", NodeFlags.Warning,
                 "L2CAP orphan fragment"),
+            FragmentKind.Overrun => ("L2CAP continuation carries more bytes than the SDU announced: a fragment was missed or the length is wrong, the SDU is dropped", NodeFlags.Warning,
+                "L2CAP fragment (overrun)"),
             FragmentKind.Oversize => ($"L2CAP start fragment of an SDU of more than {LinkAnalyzer.MaxSdu} bytes: not reassembled", NodeFlags.Warning,
                 "L2CAP start fragment (oversize)"),
             _ => ("L2CAP message (an unfinished message before it was abandoned)", NodeFlags.Warning, "L2CAP"),
@@ -369,6 +371,11 @@ internal sealed class LinkLayerDissector : IDissector
         if (a.Has(LinkFlags.Retransmission))
         {
             tree.Note("retransmission: same sequence number as the previous packet of this direction", NodeFlags.Warning);
+        }
+
+        if (a.Has(LinkFlags.PossibleRetransmission))
+        {
+            tree.Note("possible retransmission: same sequence number as the previous packet of this direction, but packets may have been missed, so it is analysed like a new packet", NodeFlags.Warning);
         }
 
         if (a.MissedEvents > 0)

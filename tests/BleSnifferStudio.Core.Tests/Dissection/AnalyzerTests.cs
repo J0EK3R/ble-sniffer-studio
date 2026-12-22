@@ -25,9 +25,13 @@ public class AnalyzerTests
     {
         var rig = new AnalyzerRig();
         rig.Connect();
-        var first = rig.Data("S->M", 1, 0, 0, [], 1);
+        // complete exchanges: the master's NESN shows that the slave's SN 1 was not acknowledged, so the slave repeats it
+        rig.Data("M->S", 1, 0, 0, [], 1, "50655A21", 0x20);
+        var first = rig.Data("S->M", 1, 0, 1, [], 1);
+        rig.Data("M->S", 1, 1, 1, [], 2, "50655A21", 0x20);
         var second = rig.Data("S->M", 1, 1, 0, [], 2);
-        var repeat = rig.Data("S->M", 1, 1, 0, [], 3);
+        rig.Data("M->S", 1, 0, 1, [], 3, "50655A21", 0x20);
+        var repeat = rig.Data("S->M", 1, 1, 1, [], 3);
         Assert.False(first.Link!.Has(LinkFlags.Retransmission));
         Assert.False(second.Link!.Has(LinkFlags.Retransmission));
         Assert.True(repeat.Link!.Has(LinkFlags.Retransmission));
@@ -41,9 +45,11 @@ public class AnalyzerTests
         rig.Connect();
         byte[] pdu = [0x12, 0x0E, 0x00, .. new byte[40]];
         byte[] sdu = [.. BitConverter.GetBytes((ushort)pdu.Length), 4, 0, .. pdu];
-        rig.Data("M->S", 2, 0, 0, sdu[..27], 1);
-        rig.Data("M->S", 2, 0, 0, sdu[..27], 2); // same SN again: the packet was repeated
-        var last = rig.Data("M->S", 1, 1, 0, sdu[27..], 3);
+        rig.Data("M->S", 2, 0, 0, sdu[..27], 1, "50655A21", 0x20);
+        rig.Data("S->M", 1, 0, 0, [], 1); // the slave did not acknowledge it (NESN still 0) ...
+        rig.Data("M->S", 2, 0, 1, sdu[..27], 2, "50655A21", 0x20); // ... so the same SN again is a repetition
+        rig.Data("S->M", 1, 0, 1, [], 2);
+        var last = rig.Data("M->S", 1, 1, 1, sdu[27..], 3, "50655A21", 0x20);
         var tree = rig.Service.Dissect(last);
         Assert.Contains("Write Request", Text(tree));
         Assert.DoesNotContain(tree.Roots, n => n.Flags.HasFlag(NodeFlags.Malformed));

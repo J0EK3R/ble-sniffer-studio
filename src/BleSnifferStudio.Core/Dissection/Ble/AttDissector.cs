@@ -66,7 +66,9 @@ internal sealed class AttDissector : IDissector
 
         if (info.Request is { } request && info.RequestSeq > 0)
         {
-            tree.Note($"response to frame {info.RequestSeq} ({BleNames.AttOpcode(request.Opcode)})", NodeFlags.Info);
+            tree.Note(info.MatchUncertain
+                ? $"match uncertain: probably the response to frame {info.RequestSeq} ({BleNames.AttOpcode(request.Opcode)}), but packets were missed since that request"
+                : $"response to frame {info.RequestSeq} ({BleNames.AttOpcode(request.Opcode)})", info.MatchUncertain ? NodeFlags.Warning : NodeFlags.Info);
         }
         else if (info.Unmatched)
         {
@@ -331,7 +333,7 @@ internal sealed class AttDissector : IDissector
             return;
         }
 
-        var requestType = x.Info?.Request?.Type?.Short16;
+        var requestType = x.Info is { MatchUncertain: false } ? x.Info.Request?.Type?.Short16 : null; // an uncertain match must not decide how the items are read
         var minimum = group ? 4 : 2;
         if (length < minimum)
         {
