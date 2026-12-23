@@ -6,7 +6,6 @@
 
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -121,11 +120,11 @@ public partial class App : Application
         {
             s.Sniffer.Port = ValueOf(args, "--port") ?? s.Sniffer.Port;
             s.Mcp.Enabled &= !args.Contains("--no-mcp");
-        }, defaultToken: EnsureToken);
+        }, tokenStore: new TokenStore(StudioPaths.DataDir(env)));
         var dongle = simulate ? new SimulatedDongle() : null;
         // the Windows module brings the real port enumeration and the Explorer actions; --simulate swaps the dongle on top
         IReadOnlyList<Autofac.Module> modules = dongle is null ? [new WindowsModule()] : [new WindowsModule(), new SimulationModule(dongle)];
-        _studio = new StudioApp(settings, new StudioOptions { ConfigPath = configPath ?? SettingsLoader.DefaultConfigPath(env), Modules = modules });
+        _studio = new StudioApp(settings, new StudioOptions { ConfigPath = configPath ?? SettingsLoader.DefaultConfigPath(env) ?? StudioPaths.ConfigFile(env), Modules = modules });
         await _studio.StartAsync();
         if (dongle is not null)
         {
@@ -137,21 +136,6 @@ public partial class App : Application
         MainWindow = new MainWindow(_studio.CreateDesktopServices(services => services.AddWpfBlazorWebView()), _log);
         MainWindow.Show();
         _log.Write("window-shown");
-    }
-
-    // Fallback token of the MCP endpoint: a file in the user profile that is created on first start.
-    private static string EnsureToken()
-    {
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ble-sniffer-studio", "mcp-token.txt");
-        if (File.Exists(path))
-        {
-            return File.ReadAllText(path).Trim();
-        }
-
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
-        File.WriteAllText(path, token + "\n"); // the profile directory is private to the user
-        return token;
     }
 
     private static string? ValueOf(string[] args, string name)

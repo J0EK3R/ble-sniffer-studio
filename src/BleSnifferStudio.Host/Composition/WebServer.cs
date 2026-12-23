@@ -8,6 +8,7 @@ using BleSnifferStudio.UI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -43,7 +44,7 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
         var web = settings.Web.Enabled;
         if (web)
         {
-            builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider(); // no key files on disk
+            AddDataProtection(builder.Services);
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.WebHost.UseStaticWebAssets(); // framework scripts (_framework/blazor.web.js) from the build manifest
         }
@@ -55,6 +56,18 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
             k.Listen(ResolveHost(settings.Mcp.Host), settings.Mcp.Port);
         });
         var app = builder.Build();
+        var loopbackOnly = RequestHardening.IsLoopback(ResolveHost(settings.Mcp.Host));
+        app.Use(async (ctx, next) =>
+        {
+            RequestHardening.AddHeaders(ctx.Response);
+            if (!RequestHardening.HostAllowed(ctx.Request.Headers.Host.ToString(), loopbackOnly))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden; // DNS rebinding: the page names another host
+                return;
+            }
+
+            await next(ctx);
+        });
         // /mcp and /healthz always belong to the MCP handler (bearer token); without the web UI it answers everything
         app.Use(async (ctx, next) =>
         {
@@ -88,6 +101,34 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
 
         _app = app;
         listener.Port = new Uri(app.Urls.First().Replace("[::]", "localhost").Replace("0.0.0.0", "localhost")).Port;
+    }
+
+    // Keys of the antiforgery tokens: kept in the data directory so that a page opened before a restart still works
+    // afterwards; without a data directory (tests) they only live in memory.
+    private void AddDataProtection(IServiceCollection services)
+    {
+        var protection = services.AddDataProtection().SetApplicationName("ble-sniffer-studio");
+        if (settings.DataDir is null)
+        {
+            protection.UseEphemeralDataProtectionProvider();
+            return;
+        }
+
+        var keys = Path.Combine(settings.DataDir, "keys");
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(keys);
+        }
+        else
+        {
+            Directory.CreateDirectory(keys, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); // private to the user
+        }
+
+        protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
+        if (OperatingSystem.IsWindows())
+        {
+            protection.ProtectKeysWithDpapi(); // only this Windows user can read the keys
+        }
     }
 
     /// <summary>

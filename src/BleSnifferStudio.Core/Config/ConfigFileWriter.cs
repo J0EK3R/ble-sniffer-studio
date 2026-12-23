@@ -1,8 +1,11 @@
 // Writes the configuration file back when the UI saves the startup configuration.
 //
-// Only [sniffer.initial] is replaced; everything else in the file is kept (comments are not: the file is rewritten).
-// The previous file is copied to <file>.bak first, so a mistake can always be undone. Runtime overrides (command line,
-// environment) are never written because the file content, not the effective settings, is the starting point.
+// Only the changed keys are replaced; everything else in the file is kept (comments are not: the file is rewritten).
+// A file the application did not write itself is copied once to <file>.orig (never overwritten, so its comments survive),
+// every later save copies the previous version to <file>.bak. The generated text is parsed again and compared with the
+// intended settings before the file is replaced, so a bad value can never leave an unreadable file behind. Runtime
+// overrides (command line, environment) are never written because the file content, not the effective settings, is the
+// starting point.
 
 using System.Globalization;
 using System.Text;
@@ -26,25 +29,174 @@ public static class ConfigFileWriter
         var sniffer = data["sniffer"] as JsonObject ?? [];
         sniffer["initial"] = initial.DeepClone();
         data["sniffer"] = sniffer;
+        return Write(path, data);
+    }
+
+    /// <summary>
+    /// Merges <paramref name="patch"/> (<c>{ "section": { "key": value } }</c>) into the file and writes it atomically. A
+    /// <c>null</c> value removes the key (back to the default). The previous file is copied to <c>&lt;file&gt;.bak</c>
+    /// first (a file the application did not write is also kept once as <c>&lt;file&gt;.orig</c>), other sections and keys are kept,
+    /// comments are not (the file is rewritten). Keys of the
+    /// <c>[mqtt.limits]</c> table are written there. Secrets are never written: a <c>token</c> or <c>password</c> key throws.
+    /// </summary>
+    /// <returns>Path of the backup, or null when the file did not exist yet (it and its folder are created).</returns>
+    public static string? SaveSections(string path, JsonObject patch) =>
+        Write(path, Merge(File.Exists(path) ? SettingsLoader.ReadFile(path) : [], patch));
+
+    /// <summary>
+    /// The result of <see cref="SaveSections"/> without writing anything (the Settings page validates it first).
+    /// </summary>
+    public static JsonObject Merge(JsonObject current, JsonObject patch)
+    {
+        var data = (JsonObject)current.DeepClone();
+        foreach (var (section, node) in patch)
+        {
+            var table = data[section] as JsonObject ?? [];
+            foreach (var (key, value) in (JsonObject)node!)
+            {
+                if (key is "token" or "password")
+                {
+                    throw new ArgumentException($"[{section}] {key} is a secret and is never written to the config file");
+                }
+
+                var target = section == "mqtt" && SettingsCatalog.MqttLimitKeys.Contains(key) ? LimitsTable(table) : table;
+                Set(target, key, value?.DeepClone());
+                if (target != table)
+                {
+                    table.Remove(key); // the flat spelling of the same key must not shadow or repeat the table entry
+                }
+            }
+
+            if (table["limits"] is JsonObject { Count: 0 })
+            {
+                table.Remove("limits");
+            }
+
+            if (table.Count == 0)
+            {
+                data.Remove(section);
+            }
+            else
+            {
+                data[section] = table;
+            }
+        }
+
+        return data;
+    }
+
+    // The [mqtt.limits] table of an [mqtt] table (created when missing).
+    private static JsonObject LimitsTable(JsonObject mqtt)
+    {
+        if (mqtt["limits"] is not JsonObject limits)
+        {
+            mqtt["limits"] = limits = [];
+        }
+
+        return limits;
+    }
+
+    // Sets or (null) removes a key.
+    private static void Set(JsonObject table, string key, JsonNode? value)
+    {
+        if (value is null)
+        {
+            table.Remove(key);
+        }
+        else
+        {
+            table[key] = value;
+        }
+    }
+
+    // Marker on the first line of every file this class writes.
+    private const string Marker = "# Written by ble-sniffer-studio";
+
+    /// <summary>
+    /// Path of the one-time copy of a hand-written file.
+    /// </summary>
+    public static string OriginalCopyPath(string path) => path + ".orig";
+
+    /// <summary>
+    /// True when <paramref name="path"/> exists, was not written by this application and has no <c>.orig</c> copy yet: the
+    /// next save moves its comments there.
+    /// </summary>
+    public static bool NeedsOriginalCopy(string path)
+    {
+        if (!File.Exists(path) || File.Exists(OriginalCopyPath(path)))
+        {
+            return false;
+        }
+
+        using var reader = new StreamReader(path);
+        return reader.ReadLine()?.StartsWith(Marker, StringComparison.Ordinal) != true;
+    }
+
+    // Verify the text, keep the copies, then atomic write (temp file + move); returns the backup path.
+    private static string? Write(string path, JsonObject data)
+    {
+        var text = ToToml(data);
+        Verify(text, data); // before anything on disk changes
         string? backup = null;
         if (File.Exists(path))
         {
+            if (NeedsOriginalCopy(path))
+            {
+                File.Copy(path, OriginalCopyPath(path), false); // once, never overwritten
+            }
+
             backup = path + ".bak";
             File.Copy(path, backup, true);
         }
 
         var full = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        File.WriteAllText(full, ToToml(data), new UTF8Encoding(false));
+        PrivateFiles.CreateDirectory(Path.GetDirectoryName(full)!);
+        var temp = full + ".tmp";
+        File.WriteAllText(temp, text, new UTF8Encoding(false));
+        File.Move(temp, full, true);
         return backup;
     }
+
+    // The numeric value of a JSON value, or null for other kinds.
+    private static double? Number(JsonValue v) =>
+        v.TryGetValue<long>(out var l) ? l : v.TryGetValue<double>(out var d) ? d : v.TryGetValue<int>(out var i) ? i : null;
+
+    // The generated text must parse and mean exactly what was intended.
+    private static void Verify(string text, JsonObject intended)
+    {
+        JsonObject parsed;
+        try
+        {
+            parsed = SettingsLoader.ParseText(text, "the new settings");
+        }
+        catch (ConfigFileException ex)
+        {
+            throw new ConfigFileException($"a value cannot be written to the config file ({ex.Message}); the file was not changed");
+        }
+
+        if (!Same(parsed, intended))
+        {
+            throw new ConfigFileException("a value does not survive being written to the config file; the file was not changed");
+        }
+    }
+
+    // Structural equality; numbers compare by value (5 and 5.0 are the same setting).
+    private static bool Same(JsonNode? a, JsonNode? b) => (a, b) switch
+    {
+        (null, null) => true,
+        (JsonObject x, JsonObject y) => x.Count == y.Count && x.All(p => y.ContainsKey(p.Key) && Same(p.Value, y[p.Key])),
+        (JsonArray x, JsonArray y) => x.Count == y.Count && x.Zip(y).All(p => Same(p.First, p.Second)),
+        (JsonValue x, JsonValue y) when Number(x) is { } nx && Number(y) is { } ny => nx == ny,
+        (JsonValue x, JsonValue y) => x.ToJsonString() == y.ToJsonString(),
+        _ => false,
+    };
 
     /// <summary>
     /// TOML text of a JSON object: scalars first, then sub tables as <c>[a.b]</c> sections.
     /// </summary>
     public static string ToToml(JsonObject root)
     {
-        var sb = new StringBuilder("# Written by ble-sniffer-studio (comments of an earlier version are not kept; see the .bak file).\n");
+        var sb = new StringBuilder("# Written by ble-sniffer-studio (comments of an earlier version are not kept; see the .orig and .bak files).\n");
         WriteTable(sb, root, "");
         return sb.ToString();
     }
@@ -85,7 +237,7 @@ public static class ConfigFileWriter
             sb.Append(c switch
             {
                 '"' => "\\\"", '\\' => "\\\\", '\n' => "\\n", '\r' => "\\r", '\t' => "\\t",
-                _ when c < 0x20 => $"\\u{(int)c:X4}", _ => c.ToString(),
+                _ when c < 0x20 || c == 0x7F => $"\\u{(int)c:X4}", _ => c.ToString(),
             });
         }
 

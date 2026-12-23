@@ -1,11 +1,12 @@
 // Configuration loader: TOML file + environment + command line, validated before anything starts (port of config.py).
 //
 // Precedence (highest first): command line, environment, TOML file, defaults. Unknown keys are an error (typo guard).
-// Secrets never live in the file: the MCP token comes from the environment (BLE_SNIFFER_MCP_TOKEN) or a token_file,
+// Secrets never live in the file: the MCP token comes from the environment (BLE_SNIFFER_MCP_TOKEN), a token_file or the
+// stored token of the application (TokenStore),
 // the MQTT password only from BLE_SNIFFER_MQTT_PASSWORD; a token / password key in the TOML is rejected.
 //
 // File lookup when no path is given: $BLE_SNIFFER_CONFIG, ./ble-sniffer-studio.toml,
-// %APPDATA%\ble-sniffer-studio\config.toml (Linux/macOS: ~/.config/ble-sniffer-studio/config.toml).
+// <data dir>/config.toml (see StudioPaths: %APPDATA%\ble-sniffer-studio, Linux/macOS ~/.config/ble-sniffer-studio).
 
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Model;
@@ -129,16 +130,28 @@ public static class SettingsLoader
     /// <summary>
     /// First existing config file of the lookup chain, or null.
     /// </summary>
-    public static string? DefaultConfigPath(IReadOnlyDictionary<string, string> env, string? workingDir = null)
+    public static string? DefaultConfigPath(IReadOnlyDictionary<string, string> env, string? workingDir = null) => FindConfig(env, workingDir).Path;
+
+    /// <summary>
+    /// First existing config file of the lookup chain with the reason why it is the one in use (or why there is none).
+    /// </summary>
+    public static (string? Path, string Reason) FindConfig(IReadOnlyDictionary<string, string> env, string? workingDir = null)
     {
-        var appData = env.TryGetValue("APPDATA", out var a) && a.Length > 0
-            ? a
-            : Path.Combine(env.TryGetValue("HOME", out var h) ? h : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-        var candidates = new List<string?>
+        var candidates = new (string? Path, string Reason)[]
         {
-            env.GetValueOrDefault(EnvConfig), Path.Combine(workingDir ?? ".", ConfigFileName), Path.Combine(appData, "ble-sniffer-studio", "config.toml"),
+            (env.GetValueOrDefault(EnvConfig), "environment variable " + EnvConfig),
+            (Path.Combine(workingDir ?? ".", ConfigFileName), $"{ConfigFileName} in the working directory (it takes precedence over the file in the data directory)"),
+            (StudioPaths.ConfigFile(env), "config.toml in the data directory"),
         };
-        return candidates.FirstOrDefault(c => !string.IsNullOrEmpty(c) && File.Exists(c));
+        foreach (var candidate in candidates)
+        {
+            if (!string.IsNullOrEmpty(candidate.Path) && File.Exists(candidate.Path))
+            {
+                return candidate;
+            }
+        }
+
+        return (null, "no config file found: defaults are in use");
     }
 
     // Converts a parsed TOML value into a JSON node (tables keep their order).
@@ -266,10 +279,12 @@ public static class SettingsLoader
         mqtt.Prefix = mqtt.Prefix.Trim('/');
     }
 
-    // Token from the environment, else from token_file; enforces the "no token" rule.
-    private static void ResolveToken(Settings settings, IReadOnlyDictionary<string, string> env, Func<string>? defaultToken)
+    // Token: environment, else token_file, else the stored token (created on first use); enforces the "no token" rule.
+    private static void ResolveToken(Settings settings, IReadOnlyDictionary<string, string> env, TokenStore? store)
     {
         var token = env.GetValueOrDefault(EnvMcpToken);
+        var source = string.IsNullOrEmpty(token) ? TokenSource.None : TokenSource.Environment;
+        var origin = source == TokenSource.Environment ? "environment variable " + EnvMcpToken : "";
         if (string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(settings.Mcp.TokenFile))
         {
             var path = Path.IsPathRooted(settings.Mcp.TokenFile) ? settings.Mcp.TokenFile : Path.Combine(settings.ConfigDir, settings.Mcp.TokenFile);
@@ -281,15 +296,19 @@ public static class SettingsLoader
             {
                 throw new ConfigFileException($"[mcp] token_file {path}: {ex.Message}");
             }
+
+            (source, origin) = (TokenSource.File, "[mcp] token_file " + Path.GetFullPath(path));
         }
 
-        if (string.IsNullOrEmpty(token) && settings.Mcp.Enabled && defaultToken is not null)
+        var loopback = LoopbackHosts.Contains(settings.Mcp.Host);
+        if (string.IsNullOrEmpty(token) && settings.Mcp.Enabled && !settings.NoAuth && store is not null)
         {
-            token = defaultToken(); // last resort: neither the environment nor token_file gave a token
+            token = store.GetOrCreate(); // last resort: neither the environment nor token_file gave a token
+            (source, origin) = (TokenSource.Stored, "stored token " + store.Path);
         }
 
         settings.McpToken = string.IsNullOrEmpty(token) ? null : token;
-        var loopback = LoopbackHosts.Contains(settings.Mcp.Host);
+        (settings.TokenSource, settings.TokenOrigin) = settings.McpToken is null ? (TokenSource.None, "") : (source, origin);
         if (settings.Mcp.Enabled && settings.McpToken is null && !(settings.NoAuth && loopback))
         {
             throw new ConfigFileException($"no MCP token: set the environment variable {EnvMcpToken} or [mcp] token_file " +
@@ -312,34 +331,48 @@ public static class SettingsLoader
             return [];
         }
 
+        string text;
         try
         {
-            return (JsonObject)ToJson(TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path)))!;
+            text = File.ReadAllText(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new ConfigFileException($"cannot read {path}: {ex.Message}");
         }
+
+        return ParseText(text, path);
+    }
+
+    /// <summary>
+    /// Parses TOML text into a JSON object.
+    /// </summary>
+    /// <param name="text">The TOML text.</param>
+    /// <param name="origin">Name used in the error message (the file path).</param>
+    /// <exception cref="ConfigFileException">The text is not valid TOML.</exception>
+    public static JsonObject ParseText(string text, string origin)
+    {
+        try
+        {
+            return (JsonObject)ToJson(TomlSerializer.Deserialize<TomlTable>(text))!;
+        }
         catch (TomlException ex)
         {
-            throw new ConfigFileException($"{path}: {ex.Message}");
+            throw new ConfigFileException($"{origin}: {ex.Message}");
         }
     }
 
     /// <summary>
-    /// Loads, merges and validates the configuration.
+    /// Settings of the file content alone (plus defaults): no environment, no command line, no token. The Settings page
+    /// uses it to validate an edit before the file is written and to show what the file says.
     /// </summary>
-    /// <param name="configPath">Explicit file, or null to use the lookup chain (which may find none).</param>
-    /// <param name="env">Environment variables (injected for tests).</param>
-    /// <param name="overrides">Command line overrides, applied after the environment.</param>
-    /// <param name="noAuth">The <c>--no-auth</c> flag.</param>
-    /// <param name="workingDir">Directory searched for the default file name (default: the current directory).</param>
-    /// <param name="defaultToken">Supplies a token when neither the environment nor <c>token_file</c> has one (desktop app).</param>
-    public static Settings Load(string? configPath, IReadOnlyDictionary<string, string> env, Action<Settings>? overrides = null, bool noAuth = false,
-        string? workingDir = null, Func<string>? defaultToken = null)
+    /// <param name="data">Parsed file content (empty = no file).</param>
+    /// <param name="path">The file the content comes from, null when there is none.</param>
+    /// <param name="dataDir">The data directory (base of relative paths when there is no file).</param>
+    /// <param name="validate">Run the range and consistency checks (the loader validates after the overrides instead).</param>
+    /// <exception cref="ConfigFileException">Unknown key, wrong type or invalid value.</exception>
+    public static Settings Build(JsonObject data, string? path, string dataDir, bool validate = true)
     {
-        var path = configPath ?? DefaultConfigPath(env, workingDir);
-        var data = ReadFile(path);
         var unknown = data.Select(p => p.Key).Where(k => !SectionNames.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
         {
@@ -369,32 +402,69 @@ public static class SettingsLoader
             Log = Apply(LogSection, Table("log"), []),
             Web = Apply(WebSection, Table("web"), []),
             Dissect = Apply(DissectSection, Table("dissect"), []),
-            NoAuth = noAuth,
-            ConfigDir = path is null ? "." : Path.GetDirectoryName(Path.GetFullPath(path))!,
+            DataDir = dataDir,
+            ConfigFile = path is null ? null : Path.GetFullPath(path),
         };
-        if (path is not null)
+        // paths of the file are relative to the file; without a file they are relative to the data directory, never to
+        // the working directory (which depends on how the program was started)
+        settings.ConfigDir = path is null ? settings.DataDir! : Path.GetDirectoryName(Path.GetFullPath(path))!;
+        if (settings.Sniffer.RecordDir.Length > 0 && !Path.IsPathRooted(settings.Sniffer.RecordDir))
         {
-            // paths in the file are relative to the file
-            if (settings.Sniffer.RecordDir.Length > 0 && !Path.IsPathRooted(settings.Sniffer.RecordDir))
-            {
-                settings.Sniffer.RecordDir = Path.Combine(settings.ConfigDir, settings.Sniffer.RecordDir);
-            }
-
-            if (settings.Log.File.Length > 0 && !Path.IsPathRooted(settings.Log.File))
-            {
-                settings.Log.File = Path.Combine(settings.ConfigDir, settings.Log.File);
-            }
+            settings.Sniffer.RecordDir = Path.Combine(settings.ConfigDir, settings.Sniffer.RecordDir);
         }
 
+        if (settings.Log.File.Length > 0 && !Path.IsPathRooted(settings.Log.File))
+        {
+            settings.Log.File = Path.Combine(settings.ConfigDir, settings.Log.File);
+        }
+
+        if (validate)
+        {
+            Validate(settings);
+        }
+
+        return settings;
+    }
+
+    /// <summary>
+    /// The config keys the loader knows, per section (the Settings page must offer every one of them or name an exception).
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> KnownKeys { get; } = new Dictionary<string, IReadOnlyCollection<string>>
+    {
+        ["sniffer"] = SnifferSection.Keys.Keys, ["mcp"] = McpSection.Keys.Keys, ["mqtt"] = MqttSection.Keys.Keys,
+        ["log"] = LogSection.Keys.Keys, ["web"] = WebSection.Keys.Keys, ["dissect"] = DissectSection.Keys.Keys,
+    };
+
+    /// <summary>
+    /// Loads, merges and validates the configuration.
+    /// </summary>
+    /// <param name="configPath">Explicit file, or null to use the lookup chain (which may find none).</param>
+    /// <param name="env">Environment variables (injected for tests).</param>
+    /// <param name="overrides">Command line overrides, applied after the environment.</param>
+    /// <param name="noAuth">The <c>--no-auth</c> flag.</param>
+    /// <param name="workingDir">Directory searched for the default file name (default: the current directory).</param>
+    /// <param name="tokenStore">Provides (and creates on first use) the stored token when neither the environment nor
+    /// <c>token_file</c> has one; null = no stored token, such a start is an error.</param>
+    public static Settings Load(string? configPath, IReadOnlyDictionary<string, string> env, Action<Settings>? overrides = null, bool noAuth = false,
+        string? workingDir = null, TokenStore? tokenStore = null)
+    {
+        var (path, reason) = configPath is not null ? (configPath, "--config on the command line") : FindConfig(env, workingDir);
+        var settings = Build(ReadFile(path), path, StudioPaths.DataDir(env), validate: false);
+        settings.ConfigFileReason = reason;
+        settings.NoAuth = noAuth;
         if (!string.IsNullOrEmpty(env.GetValueOrDefault(EnvMqttUser)))
         {
             settings.Mqtt.Username = env[EnvMqttUser];
         }
 
         settings.Mqtt.Password = env.GetValueOrDefault(EnvMqttPassword) is { Length: > 0 } pw ? pw : null;
+        settings.MqttPasswordFromEnvironment = settings.Mqtt.Password is not null;
         overrides?.Invoke(settings);
+        // a command line value is relative to the working directory: make every path absolute so it can be shown and reused
+        settings.Sniffer.RecordDir = Path.GetFullPath(settings.Sniffer.RecordDir);
+        settings.Log.File = settings.Log.File.Length > 0 ? Path.GetFullPath(settings.Log.File) : "";
         Validate(settings);
-        ResolveToken(settings, env, defaultToken);
+        ResolveToken(settings, env, tokenStore);
         return settings;
     }
 }

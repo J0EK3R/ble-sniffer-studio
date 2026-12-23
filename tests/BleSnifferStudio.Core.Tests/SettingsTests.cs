@@ -165,19 +165,43 @@ public sealed class SettingsTests : IDisposable
     }
 
     /// <summary>
-    /// A generated default token is only used when neither the environment nor token_file has one.
+    /// The stored token is only used when neither the environment nor token_file has one; the source says which one won.
     /// </summary>
     [Fact]
-    public void DefaultTokenIsOnlyAFallback()
+    public void StoredTokenIsOnlyAFallback()
     {
         var none = new Dictionary<string, string>();
-        Assert.Equal("generated", SettingsLoader.Load(Write(""), none, defaultToken: () => "generated").McpToken);
-        Assert.Equal("tok", SettingsLoader.Load(Write(""), TokenEnv, defaultToken: () => "generated").McpToken);
+        var store = new TokenStore(Path.Combine(_dir, "data"));
+        Assert.Null(store.Read()); // nothing created before it is needed
+        var stored = SettingsLoader.Load(Write(""), none, tokenStore: store);
+        Assert.Equal((TokenSource.Stored, store.Read()), (stored.TokenSource, stored.McpToken));
+        Assert.Contains(store.Path, stored.TokenOrigin);
+        var env = SettingsLoader.Load(Write(""), TokenEnv, tokenStore: store);
+        Assert.Equal((TokenSource.Environment, "tok"), (env.TokenSource, env.McpToken));
+        Assert.DoesNotContain("tok", env.TokenOrigin.Replace("BLE_SNIFFER_MCP_TOKEN", "")); // the origin never contains the value
         File.WriteAllText(Path.Combine(_dir, "tok.txt"), "file-token\n");
-        var withFile = Write("[mcp]\ntoken_file = \"tok.txt\"\n", "tf.toml");
-        Assert.Equal("file-token", SettingsLoader.Load(withFile, none, defaultToken: () => throw new InvalidOperationException("must not be called")).McpToken);
-        // MCP off: nothing to protect, the fallback is not even asked for
-        Assert.Null(SettingsLoader.Load(Write("[mcp]\nenabled = false\n", "off.toml"), none, defaultToken: () => throw new InvalidOperationException("must not be called")).McpToken);
+        var withFile = SettingsLoader.Load(Write("[mcp]\ntoken_file = \"tok.txt\"\n", "tf.toml"), none, tokenStore: store);
+        Assert.Equal((TokenSource.File, "file-token"), (withFile.TokenSource, withFile.McpToken));
+        // MCP off or --no-auth: nothing to protect, no token is created
+        var fresh = new TokenStore(Path.Combine(_dir, "data2"));
+        Assert.Null(SettingsLoader.Load(Write("[mcp]\nenabled = false\n", "off.toml"), none, tokenStore: fresh).McpToken);
+        var noAuth = SettingsLoader.Load(Write(""), none, noAuth: true, tokenStore: fresh);
+        Assert.Equal((null, TokenSource.None), (noAuth.McpToken, noAuth.TokenSource));
+        Assert.Null(fresh.Read());
+    }
+
+    /// <summary>
+    /// Relative paths do not depend on the working directory: they follow the config file, or the data directory without one.
+    /// </summary>
+    [Fact]
+    public void PathsAreIndependentOfTheWorkingDirectory()
+    {
+        var env = new Dictionary<string, string>(TokenEnv) { ["XDG_CONFIG_HOME"] = Path.Combine(_dir, "xdg") };
+        var s = SettingsLoader.Load(null, env, workingDir: Path.Combine(_dir, "empty"));
+        var data = Path.Combine(_dir, "xdg", "ble-sniffer-studio");
+        Assert.Equal((data, Path.Combine(data, "recordings"), null), (s.DataDir, s.Sniffer.RecordDir, s.ConfigFile));
+        var cli = SettingsLoader.Load(null, env, x => x.Sniffer.RecordDir = "rel", workingDir: Path.Combine(_dir, "empty"));
+        Assert.Equal(Path.GetFullPath("rel"), cli.Sniffer.RecordDir); // an explicit command line value is the caller's directory
     }
 
     /// <summary>

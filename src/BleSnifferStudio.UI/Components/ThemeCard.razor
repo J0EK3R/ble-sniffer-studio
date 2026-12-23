@@ -1,0 +1,32 @@
+@* Card "Appearance": dark, light or like the system; applies at once and is remembered by the browser / the window. *@
+@inject IJSRuntime JS
+<div class="card">
+    <h3>Appearance</h3>
+    <div class="toolbar" role="radiogroup" aria-label="Theme">
+        @foreach (var (value, label) in Choices)
+        {
+            <button type="button" role="radio" aria-checked="@(_theme == value ? "true" : "false")" class="@(_theme == value ? "primary" : "")" @onclick="() => Choose(value)">@label</button>
+        }
+    </div>
+    <p class="muted">"Like the system" follows the dark / light setting of the operating system.</p>
+</div>
+
+@code {
+    private static readonly (string Value, string Label)[] Choices = [("system", "Like the system"), ("light", "Light"), ("dark", "Dark")];
+    private string _theme = "system";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _theme = await JS.InvokeAsync<string>("studio.getTheme");
+            StateHasChanged();
+        }
+    }
+
+    private async Task Choose(string value)
+    {
+        _theme = value;
+        await JS.InvokeVoidAsync("studio.setTheme", value);
+    }
+}

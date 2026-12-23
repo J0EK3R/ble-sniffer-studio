@@ -1,0 +1,36 @@
+# Using ble-sniffer-studio from another PC
+
+The default listener only answers on this PC (`127.0.0.1:8780`). To use MCP (for example from Claude on another
+machine) or the web UI over the LAN:
+
+1. **Let it listen on the LAN.** Start with `--mcp-host 0.0.0.0` (or set `[mcp] host = "0.0.0.0"`, or use Settings,
+   which writes the file; the listener settings need a restart). Allow the port in the Windows firewall, in an
+   administrator PowerShell:
+
+   ```powershell
+   New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort 8780 -Action Allow -Profile Private
+   ```
+
+2. **Open the web UI on the other PC.** The CLI prints one login link per address (computer name and IPv4 addresses):
+   open it once in the browser and press "Log in". The Windows app has no console: open Settings, "Login link for
+   another browser" and paste the link into the other browser (valid 10 minutes, works once). The link cannot be used a second time.
+
+3. **Register MCP in Claude.** Settings, "Copy claude command" puts the complete `claude mcp add ...` line (with the
+   token) on the clipboard; run it on the machine that runs Claude. Open the Settings page in a browser at the
+   address of the PC, so the command contains an address the other machine can reach.
+
+## Things to know
+
+- The connection is plain HTTP. Anyone who can read your network traffic can see the login link, the token or the session
+  cookie. A login link is better than typing the token because it is useless after its first use. Use a trusted LAN,
+  a VPN or a reverse proxy with TLS.
+- Regenerate the token in Settings if it may have leaked. Every MCP client then gets 401 until it uses the new
+  token (copy the new command), and all browsers must log in again.
+- The token is stored in `mcp-token.txt` in the data directory (see [config.md](config.md)); `ble-sniffer-studio --show-token`
+  prints it for scripts. A token from `BLE_SNIFFER_MCP_TOKEN` or `[mcp] token_file` keeps working and wins; Settings can take it over
+  into the store.
+- While the listener is bound to the loopback address it only answers requests whose Host is `localhost`, `127.0.0.1` or `[::1]`
+  (against DNS rebinding); responses carry `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
+- Known limits: the session cookie has no `Secure` flag (plain HTTP by design), a weak token from the environment can be guessed offline from a captured cookie, and wrong bearer tokens on `/mcp` are not rate limited. Use the stored 256-bit token.
+- CLI and Windows app share the data directory, so both use the same token and settings when run alternately. Do not run both at the same time
+  (they use the same port).

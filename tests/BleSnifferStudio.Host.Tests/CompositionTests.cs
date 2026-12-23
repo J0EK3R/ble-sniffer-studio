@@ -70,7 +70,7 @@ public class CompositionTests
         var services = container.ComponentRegistry.Registrations.SelectMany(r => r.Services).OfType<TypedService>()
             .Select(s => s.ServiceType).Where(t => !t.IsGenericTypeDefinition && t != typeof(IStartable)).Distinct().ToList();
         Assert.Contains(typeof(SnifferEngine), services);
-        Assert.Contains(typeof(MqttPublisher), services);
+        Assert.Contains(typeof(MqttHost), services);
         Assert.Contains(typeof(McpDispatcher), services);
         Assert.Contains(typeof(WebServer), services);
         foreach (var service in services)
@@ -90,7 +90,7 @@ public class CompositionTests
         await using var rig = await HostRig.StartAsync(tweak: s => s.Mcp.Enabled = false);
         Assert.False(rig.App.Container.IsRegistered<McpDispatcher>());
         Assert.False(rig.App.Container.IsRegistered<WebServer>());
-        Assert.False(rig.App.Container.IsRegistered<MqttPublisher>());
+        Assert.Null(rig.App.Container.Resolve<MqttHost>().Current); // MQTT is off: no publisher (it can be switched on later)
         Assert.False(rig.App.Container.IsRegistered<ConsoleLogging>());
         Assert.Equal(0, rig.App.Port);
         Assert.NotNull(rig.App.Context); // the desktop shell still shows the UI in-process
@@ -108,16 +108,18 @@ public class CompositionTests
         var container = app.Container;
         var web = container.Resolve<WebServer>().Services!;
         var desktop = app.CreateDesktopServices(s => s.AddSingleton<Marker>());
-        var mqtt = container.Resolve<MqttPublisher>();
+        var host = container.Resolve<MqttHost>();
+        var mqtt = host.Current!;
 
         Assert.Same(app.Engine, container.Resolve<ISnifferEngine>());
         Assert.Same(app.Engine, web.GetRequiredService<SnifferEngine>());
         Assert.Same(app.Engine, desktop.GetRequiredService<SnifferEngine>());
         Assert.Same(app.Engine, container.Resolve<ToolContext>().Engine);
         Assert.Same(app.Engine, app.Context.Engine);
-        Assert.Same(mqtt, web.GetRequiredService<MqttPublisher>());
-        Assert.Same(mqtt, app.Context.MqttStatus!.Target); // the status the UI shows is the publisher's
-        Assert.Same(mqtt, container.Resolve<ToolContext>().MqttStatus!.Target); // and the one MCP reports
+        Assert.Same(host, web.GetRequiredService<MqttHost>());
+        Assert.Same(mqtt, web.GetRequiredService<MqttHost>().Current);
+        Assert.Same(host, app.Context.MqttStatus!.Target); // the status the UI shows is the one of the MQTT host
+        Assert.Same(host, container.Resolve<ToolContext>().MqttStatus!.Target); // and the one MCP reports
         Assert.Same(app.Context, web.GetRequiredService<StudioContext>());
         Assert.Same(app.Context.Activity, desktop.GetRequiredService<StudioContext>().Activity);
         Assert.Same(container.Resolve<McpDispatcher>(), web.GetRequiredService<McpDispatcher>());
@@ -177,7 +179,7 @@ public class CompositionTests
     {
         await using var rig = await HostRig.StartAsync(web: true, tweak: MqttOn);
         var registry = rig.App.Container.ComponentRegistry;
-        foreach (var type in new[] { typeof(SnifferEngine), typeof(MqttPublisher), typeof(WebServer) })
+        foreach (var type in new[] { typeof(SnifferEngine), typeof(MqttHost), typeof(WebServer) })
         {
             var registration = registry.Registrations.Single(r => r.Services.OfType<TypedService>().Any(s => s.ServiceType == type));
             Assert.Equal(InstanceOwnership.ExternallyOwned, registration.Ownership);
@@ -185,6 +187,50 @@ public class CompositionTests
 
         var steps = rig.App.Container.Resolve<IEnumerable<ShutdownStep>>().OrderBy(s => s.Order).Select(s => s.Name).ToArray();
         Assert.Equal(["web server", "MQTT", "engine"], steps);
+    }
+
+    /// <summary>
+    /// A component that fails while the constructor resolves it: the container and the ordered components created so far
+    /// are disposed before the exception reaches the caller.
+    /// </summary>
+    [Fact]
+    public void FailingConstructorDisposesTheContainer()
+    {
+        var counted = new Counted();
+        var ran = new List<string>();
+        var module = new FailingModule(counted, ran);
+        var settings = new Config.Settings { McpToken = "t", NoAuth = false };
+        settings.Mcp.Port = 0;
+        var error = Assert.ThrowsAny<Exception>(() => new StudioApp(settings, new StudioOptions { Modules = [module] })); // Autofac wraps the cause
+        Assert.Contains("broken component", error.ToString());
+        Assert.Equal(1, counted.Disposed); // container disposed
+        Assert.Contains("engine", ran); // and the engine that was already created got its shutdown step
+    }
+
+    /// <summary>
+    /// After the stop the port reads 0 instead of throwing from the disposed container.
+    /// </summary>
+    [Fact]
+    public async Task PortIsReadableAfterStop()
+    {
+        await using var rig = await HostRig.StartAsync();
+        Assert.NotEqual(0, rig.App.Port);
+        await rig.App.StopAsync();
+        Assert.Equal(0, rig.App.Port);
+    }
+
+    private sealed class FailingModule(Counted counted, List<string> ran) : Module
+    {
+        protected override void Load(ContainerBuilder builder)
+        {
+            builder.RegisterInstance(counted).AsSelf();
+            builder.RegisterInstance(new ShutdownStep("probe", ShutdownOrder.Engine + 1, () =>
+            {
+                ran.Add("engine"); // runs after the engine step: the engine existed and was disposed before it
+                return ValueTask.CompletedTask;
+            })).AsSelf();
+            builder.Register<McpDispatcher>(_ => throw new InvalidOperationException("broken component")).SingleInstance();
+        }
     }
 
     /// <summary>

@@ -13,8 +13,33 @@ With `--config PATH` that file is used (a missing file is an error). Otherwise t
 2. `ble-sniffer-studio.toml` in the current directory,
 3. Windows `%APPDATA%\ble-sniffer-studio\config.toml`, Linux/macOS `~/.config/ble-sniffer-studio/config.toml`.
 
-Without a file the defaults apply (MCP on `127.0.0.1:8780`, no MQTT) and a token is still required. Relative paths
-inside the file are relative to the file.
+Without a file the defaults apply (MCP on `127.0.0.1:8780`, no MQTT). Relative paths inside the file are relative to
+the file; without a file they are relative to the data directory, never to the working directory. A relative path given on the command line
+(`--record-dir`) is relative to the directory the program was started in and shown as a full path in the UI.
+Note that a `ble-sniffer-studio.toml` in the current directory takes precedence over the one in the data directory:
+the Settings page always shows which file is in use and why.
+
+## Data directory
+
+One directory per user holds everything the program writes itself, so the CLI and the Windows app share it:
+Windows `%APPDATA%\ble-sniffer-studio`, Linux/macOS `$XDG_CONFIG_HOME` or `~/.config` plus `ble-sniffer-studio`.
+
+| File | Content |
+|---|---|
+| `secrets/mqtt-password` | the MQTT password written on the Settings page (Windows: protected with DPAPI for the user; elsewhere a file with user-only permissions); `BLE_SNIFFER_MQTT_PASSWORD` wins over it |
+| `mcp-token.txt` | the stored access token (plain text, user-only permissions on Linux/macOS, usable as `token_file`) |
+| `keys/` | keys of the web session protection (antiforgery); user-only directory, DPAPI protected on Windows |
+| `config.toml` | created by the Settings page when no config file exists yet |
+| `recordings/` | default recording directory when no config file sets `record_dir` |
+
+## Access token
+
+Precedence, highest first: the environment variable `BLE_SNIFFER_MCP_TOKEN`; `[mcp] token_file`; the stored token
+(created on the first start and reused afterwards). `--no-auth` on a loopback host uses no token and creates no file;
+`--no-auth` with another host is an error. The Settings page shows which source is in use. Only the stored token can be
+regenerated; a token from the environment or a file can be taken over into the store (it stays the same token), after
+which the variable can be removed. `ble-sniffer-studio --show-token` prints the stored token, `--regenerate-token` replaces it
+(a running program keeps the old one until it is restarted; use the Settings page for a live change).
 
 ## Command line
 
@@ -34,6 +59,8 @@ inside the file are relative to the file.
 | `--simulate` | | simulated dongle with synthetic traffic, no hardware needed |
 | `--startup-log PATH` | | Windows app only, for unattended runs (CI): milestones and startup errors go to the file, no error dialog, exit code 2 on a startup error |
 | `--init-token PATH` | | write a random 256 bit token file (never overwrites) and exit |
+| `--show-token` | | print the stored token (created on first use) and exit |
+| `--regenerate-token` | | replace the stored token, print it and exit |
 | `--version`, `-h` | | version, help |
 
 Exit codes: 0 normal end, 2 configuration or usage error, 3 the MCP port cannot be bound. Ctrl+C and SIGTERM stop
@@ -43,9 +70,9 @@ the application in order: MCP, MQTT (publishes `offline`), dongle.
 
 | Variable | Meaning |
 |---|---|
-| `BLE_SNIFFER_MCP_TOKEN` | bearer token; wins over `[mcp] token_file` |
+| `BLE_SNIFFER_MCP_TOKEN` | bearer token; wins over `[mcp] token_file` and the stored token |
 | `BLE_SNIFFER_MQTT_USER` | MQTT user; wins over `[mqtt] username` |
-| `BLE_SNIFFER_MQTT_PASSWORD` | MQTT password, the only way to set it |
+| `BLE_SNIFFER_MQTT_PASSWORD` | MQTT password; wins over the one stored by the Settings page |
 | `BLE_SNIFFER_CONFIG` | config file path |
 
 Secrets never belong into the file: a `token` or `password` key is rejected.

@@ -36,6 +36,9 @@ public sealed class CliOptions
           --log-level LEVEL    DEBUG, INFO, WARNING or ERROR
           --simulate           use a simulated dongle (demo / tests, no hardware)
           --init-token PATH    write a new random MCP token file (never overwrites) and exit
+          --show-token         print the stored access token (created on first use) and exit
+          --regenerate-token   replace the stored access token by a new one, print it and exit
+                               (a running program keeps the old token until it is restarted)
           --version            print the version and exit
           -h, --help           show this help
         """;
@@ -85,6 +88,12 @@ public sealed class CliOptions
     /// <summary>Token file to create.</summary>
     public string? InitToken { get; private set; }
 
+    /// <summary>Print the stored token.</summary>
+    public bool ShowToken { get; private set; }
+
+    /// <summary>Replace the stored token.</summary>
+    public bool RegenerateToken { get; private set; }
+
     /// <summary>Print the version.</summary>
     public bool ShowVersion { get; private set; }
 
@@ -125,6 +134,8 @@ public sealed class CliOptions
                 case "--no-web": o.NoWeb = Flag(arg, inline); break;
                 case "--no-mqtt": o.NoMqtt = Flag(arg, inline); break;
                 case "--simulate": o.Simulate = Flag(arg, inline); break;
+                case "--show-token": o.ShowToken = Flag(arg, inline); break;
+                case "--regenerate-token": o.RegenerateToken = Flag(arg, inline); break;
                 case "--version": o.ShowVersion = Flag(arg, inline); break;
                 case "-h" or "--help": o.ShowHelp = true; break;
                 default: throw new UsageException($"unknown argument: {arg}");

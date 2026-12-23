@@ -90,5 +90,9 @@ public class ArchitectureTests
     {
         Assert.Equal("ble-sniffer-studio", StudioInfo.Name);
         Assert.Matches(@"^\d+\.\d+\.\d+$", StudioInfo.Version);
+
+        // The single source of the version is Directory.Build.props.
+        var props = File.ReadAllText(Path.Combine(RepoRoot(), "Directory.Build.props"));
+        Assert.Contains($"<Version>{StudioInfo.Version}</Version>", props);
     }
 }

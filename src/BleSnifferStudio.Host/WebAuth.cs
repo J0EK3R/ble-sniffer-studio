@@ -1,7 +1,7 @@
 // Authentication of the web UI: the MCP token is exchanged for a signed session cookie.
 //
 // The cookie is stateless (expiry + HMAC keyed from the token), so it survives restarts and needs no server state;
-// changing the token invalidates every session. Failed logins are rate limited.
+// changing the token (SetToken) invalidates every session. Failed logins are rate limited.
 
 using System.Security.Cryptography;
 using System.Text;
@@ -26,8 +26,10 @@ public sealed class WebAuth
     private const int MaxFailures = 5;
     private static readonly TimeSpan FailureWindow = TimeSpan.FromMinutes(1);
 
-    private readonly string? _token;
-    private readonly byte[]? _key;
+    // token, signing key and generation as one immutable value: a regenerate swaps it atomically
+    private sealed record State(string? Token, byte[]? Key, int Generation);
+
+    private volatile State _state;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, Queue<DateTimeOffset>> _failures = [];
     private readonly object _lock = new();
@@ -37,21 +39,34 @@ public sealed class WebAuth
     /// </summary>
     public WebAuth(string? token, TimeProvider? time = null)
     {
-        _token = token;
         _time = time ?? TimeProvider.System;
-        _key = token is null ? null : HMACSHA256.HashData(Encoding.UTF8.GetBytes(token), "ble-sniffer-studio web session v1"u8);
+        _state = Make(token, 0);
     }
 
     /// <summary>
     /// True when a token is required.
     /// </summary>
-    public bool Required => _token is not null;
+    public bool Required => _state.Token is not null;
+
+    /// <summary>
+    /// Counts the token changes; a circuit that started under an older generation has to log in again.
+    /// </summary>
+    public int Generation => _state.Generation;
+
+    /// <summary>
+    /// Replaces the token: every session cookie signed with the old one becomes invalid at once.
+    /// </summary>
+    public void SetToken(string? token) => _state = Make(token, _state.Generation + 1);
+
+    // Derives the signing key from the token.
+    private static State Make(string? token, int generation) => new(token,
+        token is null ? null : HMACSHA256.HashData(Encoding.UTF8.GetBytes(token), "ble-sniffer-studio web session v1"u8), generation);
 
     /// <summary>
     /// Constant time token comparison.
     /// </summary>
-    public bool TokenMatches(string supplied) => _token is null
-        || CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(supplied)), SHA256.HashData(Encoding.UTF8.GetBytes(_token)));
+    public bool TokenMatches(string supplied) => _state.Token is not { } token
+        || CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(supplied)), SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     /// <summary>
     /// A new session cookie value.
@@ -59,7 +74,7 @@ public sealed class WebAuth
     public string IssueCookie()
     {
         var expiry = (_time.GetUtcNow() + Lifetime).ToUnixTimeSeconds().ToString();
-        return expiry + "." + Sign(expiry);
+        return expiry + "." + Sign(_state, expiry);
     }
 
     /// <summary>
@@ -67,7 +82,8 @@ public sealed class WebAuth
     /// </summary>
     public bool CookieValid(string? cookie)
     {
-        if (_token is null)
+        var state = _state; // one consistent token / key pair for the whole check
+        if (state.Token is null)
         {
             return true;
         }
@@ -78,7 +94,7 @@ public sealed class WebAuth
             return false;
         }
 
-        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Sign(parts[0])), Encoding.ASCII.GetBytes(parts[1]))
+        return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Sign(state, parts[0])), Encoding.ASCII.GetBytes(parts[1]))
             && expiry > _time.GetUtcNow().ToUnixTimeSeconds();
     }
 
@@ -126,5 +142,5 @@ public sealed class WebAuth
         return queue;
     }
 
-    private string Sign(string value) => Convert.ToHexString(HMACSHA256.HashData(_key!, Encoding.ASCII.GetBytes(value)));
+    private static string Sign(State state, string value) => Convert.ToHexString(HMACSHA256.HashData(state.Key!, Encoding.ASCII.GetBytes(value)));
 }

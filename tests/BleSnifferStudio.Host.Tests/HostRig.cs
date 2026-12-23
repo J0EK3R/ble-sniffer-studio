@@ -95,6 +95,16 @@ public sealed class HostRig : IAsyncDisposable
         return request;
     }
 
+    /// <summary>
+    /// Reads a text file that another component may still hold open (the log file on Windows).
+    /// </summary>
+    public static string ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
     public async ValueTask DisposeAsync()
     {
         Http.Dispose();

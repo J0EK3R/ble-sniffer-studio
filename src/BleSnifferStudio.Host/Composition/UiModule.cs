@@ -3,8 +3,8 @@
 using Autofac;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
-using BleSnifferStudio.Mqtt;
 using BleSnifferStudio.UI;
+using Microsoft.Extensions.Logging;
 
 namespace BleSnifferStudio.Host.Composition;
 
@@ -30,18 +30,24 @@ public sealed class UiModule(Settings settings) : Module
     protected override void Load(ContainerBuilder builder)
     {
         builder.RegisterType<ListenerState>().AsSelf().SingleInstance();
+        builder.RegisterType<LoginCodes>().AsSelf().SingleInstance();
+        // the same token file the loader may have created: the data directory is the single place
+        builder.Register(c => new TokenService(settings, settings.DataDir is null ? null : new TokenStore(settings.DataDir), c.ResolveOptional<WebAuth>(),
+            c.ResolveOptional<McpHttp>(), c.Resolve<LoginCodes>(), c.Resolve<ILoggerFactory>().CreateLogger("token"))).AsSelf().As<ITokenAccess>().SingleInstance();
         builder.Register(c => new ConfigFileSaver(ConfigPath(c))).As<IStartupConfigSaver>().SingleInstance();
+        builder.Register(c => new SettingsService(settings, ConfigPath(c), c.Resolve<SnifferEngine>(), c.Resolve<MqttHost>(),
+            c.Resolve<MqttConnectionSource>(), c.Resolve<ILoggerFactory>().CreateLogger("settings")))
+            .AsSelf().As<ISettingsAccess>().SingleInstance();
         // Built when first needed, which is after the listener is bound: the facts contain the port.
         builder.Register(c =>
         {
-            var mqtt = c.ResolveOptional<MqttPublisher>();
-            return new StudioContext(c.Resolve<SnifferEngine>(), c.Resolve<ActivityLog>(), Info(c), mqtt is null ? null : mqtt.Status,
-                c.Resolve<IStartupConfigSaver>());
+            return new StudioContext(c.Resolve<SnifferEngine>(), c.Resolve<ActivityLog>(), Info(c), c.Resolve<MqttHost>().Status,
+                c.Resolve<IStartupConfigSaver>(), Token: c.Resolve<ITokenAccess>(), Configuration: c.Resolve<ISettingsAccess>());
         }).AsSelf().SingleInstance();
     }
 
     // Config file the UI saves to.
-    private static string ConfigPath(IComponentContext c) => c.Resolve<StudioOptions>().ConfigPath ?? SettingsLoader.ConfigFileName;
+    private string ConfigPath(IComponentContext c) => c.Resolve<StudioOptions>().ConfigPath ?? settings.ConfigFile ?? Path.Combine(settings.DataDir ?? ".", StudioPaths.ConfigFileName);
 
     // The facts of the status page.
     private StudioInfoView Info(IComponentContext c)

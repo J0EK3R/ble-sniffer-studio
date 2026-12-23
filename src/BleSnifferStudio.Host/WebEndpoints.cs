@@ -14,7 +14,7 @@ namespace BleSnifferStudio.Host;
 /// <summary>
 /// Middleware and endpoints of the web UI.
 /// </summary>
-public sealed partial class WebEndpoints(WebAuth auth, string recordDir)
+public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenService tokens)
 {
     // A recording file name as the recorder creates it; nothing else is ever served.
     [GeneratedRegex(@"^[A-Za-z0-9._-]{1,200}\.(pcapng|pcap)$")]
@@ -41,6 +41,12 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir)
         if (!auth.CookieValid(ctx.Request.Cookies[WebAuth.CookieName]))
         {
             await DenyAsync(ctx);
+            return;
+        }
+
+        if (path == "/settings/token/regenerate")
+        {
+            await RegenerateAsync(ctx);
             return;
         }
 
@@ -96,7 +102,8 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir)
 
         if (HttpMethods.IsGet(ctx.Request.Method))
         {
-            await PageAsync(ctx, StatusCodes.Status200OK, null);
+            // the code is only shown to the form, never consumed by a GET: link previewers and scanners would burn it
+            await PageAsync(ctx, StatusCodes.Status200OK, null, ctx.Request.Query["code"].ToString());
             return;
         }
 
@@ -120,18 +127,58 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir)
         }
 
         var form = await ctx.Request.ReadFormAsync();
-        if (!auth.TokenMatches(form["token"].ToString()))
+        var code = form["code"].ToString();
+        // a login code (single use) or the token itself; both count against the same failure limit
+        var accepted = code.Length > 0 ? tokens.Codes.TryConsume(code) : auth.TokenMatches(form["token"].ToString());
+        if (!accepted)
         {
             auth.RecordFailure(client);
-            await PageAsync(ctx, StatusCodes.Status401Unauthorized, "Wrong token.");
+            await PageAsync(ctx, StatusCodes.Status401Unauthorized, code.Length > 0 ? "The login link is invalid, used or expired." : "Wrong token.");
             return;
         }
 
-        ctx.Response.Cookies.Append(WebAuth.CookieName, auth.IssueCookie(), new CookieOptions
-        {
-            HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = WebAuth.Lifetime, IsEssential = true,
-        });
+        SetCookie(ctx);
         ctx.Response.Redirect("/", false);
+    }
+
+    // The session cookie: not readable by scripts, never sent cross-site.
+    private void SetCookie(HttpContext ctx) => ctx.Response.Cookies.Append(WebAuth.CookieName, auth.IssueCookie(), new CookieOptions
+    {
+        HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = WebAuth.Lifetime, IsEssential = true,
+    });
+
+    // POST /settings/token/regenerate: replaces the stored token and keeps this browser logged in. Needs the session
+    // (the guard checked it), an Origin header naming this host and the one-time ticket of the form (CSRF protection).
+    private async Task RegenerateAsync(HttpContext ctx)
+    {
+        if (!auth.CookieValid(ctx.Request.Cookies[WebAuth.CookieName]))
+        {
+            await DenyAsync(ctx);
+            return;
+        }
+
+        if (!HttpMethods.IsPost(ctx.Request.Method))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return;
+        }
+
+        if (!ctx.Request.Headers.ContainsKey("Origin") || !OriginOk(ctx.Request))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden; // a form post of this page always carries its Origin
+            return;
+        }
+
+        var form = await ctx.Request.ReadFormAsync();
+        if (!tokens.RedeemTicket(form["ticket"].ToString()) || !tokens.View().CanRegenerate)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        tokens.RegenerateNow();
+        SetCookie(ctx); // signed with the new token: this browser stays logged in, all others are out
+        ctx.Response.Redirect("/settings?regenerated=1", false);
     }
 
     private async Task LogoutAsync(HttpContext ctx)
@@ -159,18 +206,21 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir)
         return host == request.Headers.Host.ToString();
     }
 
-    private static async Task PageAsync(HttpContext ctx, int status, string? error)
+    private static async Task PageAsync(HttpContext ctx, int status, string? error, string? code = null)
     {
         ctx.Response.StatusCode = status;
         ctx.Response.ContentType = "text/html; charset=utf-8";
         ctx.Response.Headers.CacheControl = "no-store";
         var message = error is null ? "" : $"<div class=\"error\">{WebUtility.HtmlEncode(error)}</div>";
+        // with a login link the form carries the code instead of asking for the token
+        var field = string.IsNullOrEmpty(code)
+            ? "<label for=\"token\" class=\"muted\">Access token</label><input id=\"token\" name=\"token\" type=\"password\" autocomplete=\"current-password\" autofocus required>"
+            : $"<p class=\"muted\">You opened a one-time login link.</p><input type=\"hidden\" name=\"code\" value=\"{WebUtility.HtmlEncode(code)}\">";
         await ctx.Response.WriteAsync($$"""
             <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <meta name="color-scheme" content="light dark"><title>ble-sniffer-studio login</title><style>{{UiAssets.Css}}</style></head>
+            <meta name="color-scheme" content="light dark"><script>{{UiAssets.ThemeBootstrap}}</script><style>{{UiAssets.EarlyCss}}</style><title>ble-sniffer-studio login</title><style>{{UiAssets.Css}}</style></head>
             <body><form class="login" method="post" action="/login"><h2>ble-sniffer-studio</h2>
-            <label for="token" class="muted">Access token</label>
-            <input id="token" name="token" type="password" autocomplete="current-password" autofocus required>
+            {{field}}
             {{message}}<button class="primary" type="submit">Log in</button></form></body></html>
             """);
     }

@@ -91,11 +91,52 @@ public sealed class StudioApp : IAsyncDisposable
         }
 
         _container = builder.Build();
-        _log = _container.Resolve<ILoggerFactory>().CreateLogger("studio");
-        _activity = _container.Resolve<ActivityLog>();
-        Engine = _container.Resolve<SnifferEngine>();
-        _container.ResolveOptional<MqttPublisher>(); // created (and subscribed) now, started in StartAsync
-        _dispatcher = _container.ResolveOptional<McpDispatcher>();
+        try
+        {
+            _log = _container.Resolve<ILoggerFactory>().CreateLogger("studio");
+            _activity = _container.Resolve<ActivityLog>();
+            Engine = _container.Resolve<SnifferEngine>();
+            _dispatcher = _container.ResolveOptional<McpDispatcher>();
+        }
+        catch
+        {
+            AbortConstruction(); // the caller gets no StudioApp to stop: do not leak what was created so far
+            throw;
+        }
+    }
+
+    // Disposes what a failed constructor created: the shutdown steps that can still be created (each one on its own: the
+    // component that failed may be the one a step needs), run on the thread pool like StopBlocking, then the container.
+    // Nothing here may hide the original exception, so failures are swallowed.
+    private void AbortConstruction()
+    {
+        var service = new Autofac.Core.TypedService(typeof(ShutdownStep));
+        var steps = new List<ShutdownStep>();
+        foreach (var registration in _container.ComponentRegistry.ServiceRegistrationsFor(service))
+        {
+            try
+            {
+                steps.Add((ShutdownStep)_container.ResolveComponent(new Autofac.ResolveRequest(service, registration, [])));
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // this step cannot be created (its component is the broken one): nothing to dispose for it
+            }
+        }
+
+        foreach (var step in steps.OrderBy(s => s.Order))
+        {
+            try
+            {
+                Task.Run(() => step.Run().AsTask()).GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // the next step still has to run
+            }
+        }
+
+        _container.Dispose();
     }
 
     /// <summary>
@@ -106,7 +147,7 @@ public sealed class StudioApp : IAsyncDisposable
     /// <summary>
     /// The bound MCP port (0 before <see cref="StartAsync"/> or with MCP disabled).
     /// </summary>
-    public int Port => _container.Resolve<ListenerState>().Port;
+    public int Port => _stopped ? 0 : _container.Resolve<ListenerState>().Port; // the container is gone after the stop
 
     /// <summary>
     /// What the UI works with (valid after <see cref="StartAsync"/>).
@@ -141,11 +182,32 @@ public sealed class StudioApp : IAsyncDisposable
         var scope = _container.BeginLifetimeScope(b =>
         {
             b.Populate(services);
-            b.Register(c => browserContext with { Info = browserContext.Info with { AuthRequired = false }, Files = _container.ResolveOptional<IFileActions>() })
+            b.Register(c => browserContext with
+            {
+                Info = browserContext.Info with { AuthRequired = false }, Files = _container.ResolveOptional<IFileActions>(),
+                Clipboard = _container.ResolveOptional<IClipboardService>(), Desktop = true,
+            })
                 .AsSelf().SingleInstance();
         });
         _desktopScopes.Add(scope);
         return new AutofacServiceProvider(scope);
+    }
+
+    /// <summary>
+    /// Login links for a browser: one new one-time code, one URL per address the listener can be reached by. Empty when
+    /// no login is needed (no token, web UI off). The caller shows them to the operator; they are secrets and must not be logged.
+    /// </summary>
+    /// <param name="ttl">How long the code stays valid.</param>
+    public IReadOnlyList<string> CreateLoginLinks(TimeSpan ttl)
+    {
+        var port = Port;
+        if (!_settings.Web.Enabled || _settings.McpToken is null || port == 0)
+        {
+            return [];
+        }
+
+        var code = _container.Resolve<TokenService>().CreateLoginCode(ttl);
+        return LoginLinks.Hosts(_settings.Mcp.Host, LoginLinks.LocalAddresses(), Environment.MachineName).Select(h => $"http://{h}:{port}/login?code={code}").ToList();
     }
 
     /// <summary>
@@ -166,7 +228,7 @@ public sealed class StudioApp : IAsyncDisposable
         Engine.Open();
         // desired state: applied when the dongle is (or becomes) available
         await Engine.ConfigureAsync(_settings.Sniffer.Initial, _settings.Sniffer.Autostart, ct);
-        _container.ResolveOptional<MqttPublisher>()?.Start();
+        await _container.Resolve<MqttHost>().StartAsync(); // builds, subscribes and starts the publisher when MQTT is on
         if (web is not null)
         {
             _log.LogInformation("MCP endpoint: http://{Host}:{Port}/mcp", _settings.Mcp.Host, Port);

@@ -40,6 +40,13 @@ records the Python package version and git commit.
 python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 ```
 
+## Versioning
+
+The application version is hand-maintained semver in `Directory.Build.props` (`<Version>`); `StudioInfo.Version` reads it from the
+assembly. Raise it in the same commit as the change: MAJOR for a breaking change, MINOR for a new function, tool, argument or
+field, PATCH for a fix. It is shown in the UI navigation, `--version`, the MCP `serverInfo` and `status`, and the MQTT status.
+There is no commit hash or build time in the application.
+
 ## Packages
 
 | Package | Version | Licence | Use |
@@ -53,6 +60,7 @@ python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 | System.Management | 10.0.16 | MIT | WMI port enumeration (Windows app) |
 | bunit (tests only) | 2.15.2 | MIT | Razor component tests |
 | Microsoft.Extensions.Validation (tests only) | 10.0.16 | MIT | pin of a bunit dependency with a known vulnerability in 10.0.13 |
+| System.Security.Cryptography.ProtectedData | 10.0.16 | MIT | DPAPI for the stored MQTT password (Windows) |
 | MQTTnet.Server (tests only) | 5.2.0.1603 | MIT | in-process broker for tests |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | logging interfaces in Core |
 | System.IO.Ports | 10.0.16 | MIT | serial port |
