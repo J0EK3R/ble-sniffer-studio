@@ -73,6 +73,8 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     private volatile int _connectFailures;
     private volatile string? _lastError;
     private string? _lastStatusKey;
+    private readonly Dictionary<string, string> _dongleKeys = []; // id -> last published state (several dongles; status task only)
+    private readonly HashSet<string> _announcedDongles = []; // dongles whose availability is retained on the broker
     private DateTime _lastStatusAt = DateTime.MinValue;
 
     /// <summary>
@@ -163,6 +165,11 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
                 await connection.PublishAsync($"{_base}/availability", "offline", QosEvents, true, timeout.Token);
+                foreach (var id in _announcedDongles)
+                {
+                    await connection.PublishAsync(MqttTopics.DongleAvailabilityTopic(_base, id), "offline", QosEvents, true, timeout.Token);
+                }
+
                 await connection.DisconnectAsync();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -292,6 +299,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         try
         {
             _lastStatusKey = null; // force a status publish
+            _dongleKeys.Clear();
             await connection.PublishAsync($"{_base}/availability", "online", QosEvents, true, _stop.Token);
             await PublishStatusAsync(connection, false);
             _connection = connection; // the pump publishes frames from now on
@@ -344,20 +352,67 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     // Retained status; with onlyIfChanged only when the interesting fields differ.
     private async Task PublishStatusAsync(IMqttConnection connection, bool onlyIfChanged)
     {
-        var status = MqttTopics.BuildStatus(_statusProvider());
+        var engineStatus = _statusProvider();
+        var status = MqttTopics.BuildStatus(engineStatus);
         var key = StatusKey(status);
+        var publish = true;
         lock (_statusLock)
         {
             if (onlyIfChanged && key == _lastStatusKey)
             {
-                return;
+                publish = false;
             }
-
-            (_lastStatusKey, _lastStatusAt) = (key, DateTime.UtcNow);
+            else
+            {
+                (_lastStatusKey, _lastStatusAt) = (key, DateTime.UtcNow);
+            }
         }
 
-        status["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        await connection.PublishAsync($"{_base}/status", Json.Dumps(status), QosEvents, true, _stop.Token);
+        // several dongles: every dongle has its own retained state and availability
+        if (engineStatus["dongles"] is JsonArray dongles)
+        {
+            await PublishDonglesAsync(connection, dongles, !publish);
+        }
+
+        if (publish)
+        {
+            status["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            await connection.PublishAsync($"{_base}/status", Json.Dumps(status), QosEvents, true, _stop.Token);
+        }
+    }
+
+    // The retained state and availability of every dongle; unchanged dongles are skipped when onlyIfChanged.
+    private async Task PublishDonglesAsync(IMqttConnection connection, JsonArray dongles, bool onlyIfChanged)
+    {
+        foreach (var node in dongles.OfType<JsonObject>())
+        {
+            var id = node["id"]!.GetValue<string>();
+            var state = MqttTopics.DongleStatus(node);
+            var key = DongleKey(state);
+            if (onlyIfChanged && _dongleKeys.TryGetValue(id, out var last) && last == key)
+            {
+                continue;
+            }
+
+            _dongleKeys[id] = key;
+            _announcedDongles.Add(id);
+            var online = state["link"]?.GetValue<string>() == "connected";
+            await connection.PublishAsync(MqttTopics.DongleAvailabilityTopic(_base, id), online ? "online" : "offline", QosEvents, true, _stop.Token);
+            state["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            await connection.PublishAsync(MqttTopics.DongleStatusTopic(_base, id), Json.Dumps(state), QosEvents, true, _stop.Token);
+        }
+    }
+
+    // The fields of a dongle state whose change triggers a new message (the counters change constantly).
+    private static string DongleKey(JsonObject state)
+    {
+        var copy = (JsonObject)state.DeepClone();
+        foreach (var counter in new[] { "rx_rate_per_s", "crc_bad", "duplicates", "reconnects" })
+        {
+            copy.Remove(counter);
+        }
+
+        return Json.Dumps(copy);
     }
 
     // The fields whose change triggers a new status message (counters and last_seq change constantly).
@@ -366,6 +421,14 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         var copy = (JsonObject)status.DeepClone();
         copy.Remove("counters");
         copy.Remove("buffer");
+        if (copy["dongles"] is JsonArray dongles)
+        {
+            foreach (var dongle in dongles.OfType<JsonObject>())
+            {
+                dongle.Remove("counters");
+            }
+        }
+
         return Json.Dumps(copy);
     }
 
