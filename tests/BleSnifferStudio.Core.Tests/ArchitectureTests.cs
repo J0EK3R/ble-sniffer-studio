@@ -66,6 +66,23 @@ public class ArchitectureTests
     }
 
     /// <summary>
+    /// The libraries use constructor injection only: no container package and no Autofac namespace outside the
+    /// composition projects (Host and the two start projects).
+    /// </summary>
+    [Fact]
+    public void LibrariesAreFreeOfTheContainer()
+    {
+        foreach (var project in new[] { "Core", "Dissectors", "Mcp", "Mqtt", "UI" })
+        {
+            var dir = Path.Combine(RepoRoot(), "src", "BleSnifferStudio." + project);
+            Assert.DoesNotContain("Autofac", File.ReadAllText(Path.Combine(dir, "BleSnifferStudio." + project + ".csproj")));
+            var sources = Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)
+                .Where(f => (f.EndsWith(".cs") || f.EndsWith(".razor")) && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar));
+            Assert.All(sources, f => Assert.DoesNotContain("Autofac", File.ReadAllText(f)));
+        }
+    }
+
+    /// <summary>
     /// The product identity is wired up.
     /// </summary>
     [Fact]
