@@ -73,7 +73,7 @@ public static class CliRunner
         Settings settings;
         try
         {
-            settings = SettingsLoader.Load(options.Config, env, options.Apply, options.NoAuth);
+            settings = SettingsLoader.Load(options.Config, env, options.Apply, options.NoAuth, tokenStore: new TokenStore(StudioPaths.DataDir(env)));
         }
         catch (Exception ex) when (ex is ConfigFileException or ConfigException)
         {
@@ -81,7 +81,7 @@ public static class CliRunner
             return ExitConfig;
         }
 
-        return await RunAppAsync(settings, options.Simulate, options.Config ?? SettingsLoader.DefaultConfigPath(env), stderr, stop, started);
+        return await RunAppAsync(settings, options.Simulate, options.Config ?? SettingsLoader.DefaultConfigPath(env) ?? StudioPaths.ConfigFile(env), stderr, stop, started);
     }
 
     // Starts the application and waits for the stop request.

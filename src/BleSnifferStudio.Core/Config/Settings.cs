@@ -219,6 +219,24 @@ public sealed class DissectSettings
 }
 
 /// <summary>
+/// Where the effective access token comes from.
+/// </summary>
+public enum TokenSource
+{
+    /// <summary>No token (authentication off, or MCP off).</summary>
+    None,
+
+    /// <summary>The environment variable <c>BLE_SNIFFER_MCP_TOKEN</c>.</summary>
+    Environment,
+
+    /// <summary>The file named by <c>[mcp] token_file</c>.</summary>
+    File,
+
+    /// <summary>The token the application stores itself (can be regenerated in the UI).</summary>
+    Stored,
+}
+
+/// <summary>
 /// Everything the application needs.
 /// </summary>
 public sealed class Settings
@@ -257,6 +275,26 @@ public sealed class Settings
     /// The resolved MCP bearer token (null = authentication disabled or MCP off).
     /// </summary>
     public string? McpToken { get; set; }
+
+    /// <summary>
+    /// Where <see cref="McpToken"/> comes from.
+    /// </summary>
+    public TokenSource TokenSource { get; set; }
+
+    /// <summary>
+    /// Human readable origin of the token: the variable name or the file path (never the token itself).
+    /// </summary>
+    public string TokenOrigin { get; set; } = "";
+
+    /// <summary>
+    /// The per-user data directory (null in tests that build settings by hand: nothing is persisted then).
+    /// </summary>
+    public string? DataDir { get; set; }
+
+    /// <summary>
+    /// The config file in use, null when the settings come from defaults and environment only.
+    /// </summary>
+    public string? ConfigFile { get; set; }
 
     /// <summary>
     /// <c>--no-auth</c>: serve MCP without a token (loopback only).

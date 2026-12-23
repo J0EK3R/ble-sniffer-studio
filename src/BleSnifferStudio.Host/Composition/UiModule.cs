@@ -41,7 +41,7 @@ public sealed class UiModule(Settings settings) : Module
     }
 
     // Config file the UI saves to.
-    private static string ConfigPath(IComponentContext c) => c.Resolve<StudioOptions>().ConfigPath ?? SettingsLoader.ConfigFileName;
+    private string ConfigPath(IComponentContext c) => c.Resolve<StudioOptions>().ConfigPath ?? settings.ConfigFile ?? Path.Combine(settings.DataDir ?? ".", StudioPaths.ConfigFileName);
 
     // The facts of the status page.
     private StudioInfoView Info(IComponentContext c)

@@ -10,7 +10,8 @@ namespace BleSnifferStudio.Host.Tests;
 
 public class CliTests
 {
-    private static readonly Dictionary<string, string> NoEnv = [];
+    // No token in the environment; the data directory is a throw-away one so a test never touches the real profile.
+    private static readonly Dictionary<string, string> NoEnv = new() { ["XDG_CONFIG_HOME"] = Directory.CreateTempSubdirectory("bss-cli-cfg-").FullName };
 
     private static async Task<(int Code, string Out, string Err)> Run(string[] args, Dictionary<string, string>? env = null, CancellationToken stop = default,
         Action<StudioApp>? started = null)
@@ -49,11 +50,20 @@ public class CliTests
     public async Task ListPortsExitsZero() => Assert.Equal(0, (await Run(["--list-ports"])).Code);
 
     [Fact]
-    public async Task MissingTokenIsConfigurationError()
+    public async Task StartWithoutTokenCreatesAndReusesTheStoredToken()
     {
-        var (code, _, err) = await Run(["--simulate", "--mcp-port=0"]);
-        Assert.Equal(2, code);
-        Assert.Contains("no MCP token", err);
+        var tokenFile = Path.Combine(NoEnv["XDG_CONFIG_HOME"], "ble-sniffer-studio", "mcp-token.txt");
+        var tokens = new List<string>();
+        for (var i = 0; i < 2; i++)
+        {
+            using var stop = new CancellationTokenSource();
+            var recordDir = Path.Combine(Path.GetTempPath(), "bss-cli-" + Guid.NewGuid().ToString("N"));
+            var run = Run(["--simulate", "--mcp-port=0", "--record-dir", recordDir], null, stop.Token, _ => stop.Cancel());
+            Assert.Equal(0, (await run).Code);
+            tokens.Add(File.ReadAllText(tokenFile).Trim());
+        }
+
+        Assert.Equal(tokens[0], tokens[1]); // created once, reused by the second start
     }
 
     [Fact]
