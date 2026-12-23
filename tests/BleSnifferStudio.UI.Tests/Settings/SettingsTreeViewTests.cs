@@ -37,7 +37,7 @@ public sealed class SettingsTreeViewTests : BunitContext
         var nav = Services.GetRequiredService<NavigationManager>();
         nav.NavigateTo("settings/nowhere");
         cut.Render(p => p.Add(x => x.Path, "nowhere"));
-        Assert.EndsWith("/settings", nav.Uri);
+        cut.WaitForAssertion(() => Assert.EndsWith("/settings", nav.Uri));
         Assert.Equal("true", cut.Find("[data-path='general']").GetAttribute("aria-selected"));
     }
 
@@ -153,10 +153,10 @@ public sealed class SettingsTreeViewTests : BunitContext
         var nav = Services.GetRequiredService<NavigationManager>();
         await Key(cut, "End");
         await Key(cut, "Enter");
-        Assert.EndsWith("/settings/mqtt", nav.Uri);
+        cut.WaitForAssertion(() => Assert.EndsWith("/settings/mqtt", nav.Uri));
         await Key(cut, "Home");
         await Key(cut, " ");
-        Assert.EndsWith("/settings/general", nav.Uri);
+        cut.WaitForAssertion(() => Assert.EndsWith("/settings/general", nav.Uri));
     }
 
     /// <summary>
