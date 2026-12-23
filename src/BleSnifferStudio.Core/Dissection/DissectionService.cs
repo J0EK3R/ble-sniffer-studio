@@ -79,6 +79,11 @@ public sealed class DissectionService : IDissectionSource
 {
     private readonly Func<long, Frame?> _lookup;
     private readonly LinkAnalyzer _analyzer;
+    private readonly List<LinkAnalyzer> _analyzers = [];
+    private readonly IReadOnlyList<IValueFramer> _framers;
+    private readonly ILogger _log;
+    private int _nextConnectionId;
+    private bool _primaryTaken;
     private readonly DissectionPipeline _pipeline;
 
     /// <summary>
@@ -92,7 +97,9 @@ public sealed class DissectionService : IDissectionSource
     public DissectionService(Func<long, Frame?> lookup, IClock clock, ILogger log, IEnumerable<IDissectorModule>? modules = null, bool strict = false)
     {
         _lookup = lookup;
-        _analyzer = new LinkAnalyzer(log);
+        _log = log;
+        _analyzer = new LinkAnalyzer(log, NextConnectionId);
+        _analyzers.Add(_analyzer);
         var registry = new DissectorRegistry();
         registry.Add(new BleDissectorModule());
         foreach (var module in modules ?? [])
@@ -100,7 +107,8 @@ public sealed class DissectionService : IDissectionSource
             registry.Add(module);
         }
 
-        _analyzer.SetFramers(registry.Framers);
+        _framers = registry.Framers;
+        _analyzer.SetFramers(_framers);
         _pipeline = new DissectionPipeline(registry, clock, log, null, strict);
         Catalog = new FieldCatalog();
         foreach (var module in modules ?? [])
@@ -120,9 +128,39 @@ public sealed class DissectionService : IDissectionSource
     public DisplayFilter CompileFilter(string text) => DisplayFilter.Compile(text, Catalog);
 
     /// <summary>
-    /// The ingest analysis (called by the engine for every frame, in order, on the reader thread).
+    /// The first ingest analysis (the only one with a single dongle).
     /// </summary>
     public LinkAnalyzer Analyzer => _analyzer;
+
+    // Connection ids are unique over all analyzers (several dongles can follow connections at the same time).
+    private int NextConnectionId() => Interlocked.Increment(ref _nextConnectionId);
+
+    /// <summary>
+    /// The analysis of one dongle's stream (called for every frame of that dongle, in order, on its reader thread). The first call
+    /// returns the analyzer created with the service, later calls create more: the "followed connection" is a per dongle notion.
+    /// </summary>
+    /// <param name="dongleId">Id written into the connection list; null with a single dongle.</param>
+    public LinkAnalyzer CreateAnalyzer(string? dongleId = null)
+    {
+        lock (_analyzers)
+        {
+            LinkAnalyzer analyzer;
+            if (!_primaryTaken)
+            {
+                _primaryTaken = true;
+                analyzer = _analyzer;
+            }
+            else
+            {
+                analyzer = new LinkAnalyzer(_log, NextConnectionId);
+                analyzer.SetFramers(_framers);
+                _analyzers.Add(analyzer);
+            }
+
+            analyzer.DongleId = dongleId;
+            return analyzer;
+        }
+    }
 
     /// <summary>
     /// The dissection pipeline (selection tables, error containment).
@@ -190,17 +228,34 @@ public sealed class DissectionService : IDissectionSource
     private static string XnSummary(DissectedFrame d) => d.Protocol == XnFrameDissector.Protocol ? "" : d.Summary;
 
     /// <inheritdoc />
-    public IReadOnlyList<ConnectionInfo> Connections() => _analyzer.Connections();
+    public IReadOnlyList<ConnectionInfo> Connections()
+    {
+        lock (_analyzers)
+        {
+            return _analyzers.Count == 1 ? _analyzer.Connections() : [.. _analyzers.SelectMany(a => a.Connections()).OrderByDescending(c => c.Id)];
+        }
+    }
 
     /// <inheritdoc />
-    public GattMapSnapshot? GattMap(string key, int limit = 300) => _analyzer.GattMap(key, limit);
+    public GattMapSnapshot? GattMap(string key, int limit = 300)
+    {
+        lock (_analyzers)
+        {
+            return _analyzers.Select(a => a.GattMap(key, limit)).FirstOrDefault(m => m is not null);
+        }
+    }
 
     /// <inheritdoc />
     public DissectionStats Stats()
     {
-        var a = _analyzer.Stats();
+        AnalyzerStats[] all;
+        lock (_analyzers)
+        {
+            all = [.. _analyzers.Select(a => a.Stats())];
+        }
+
         var p = _pipeline.Stats();
-        return new DissectionStats(a.Connections, a.Peers, p.Dissectors, p.Errors, a.Errors, p.Disabled);
+        return new DissectionStats(all.Sum(a => a.Connections), all.Sum(a => a.Peers), p.Dissectors, p.Errors, all.Sum(a => a.Errors), p.Disabled);
     }
 
     // Frames without a link layer packet (events, markers, XN297L): their fields as a flat tree.

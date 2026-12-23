@@ -163,6 +163,11 @@ public sealed class Frame
     public Dissection.LinkAnnotation? Link { get; internal set; }
 
     /// <summary>
+    /// Id of the dongle that captured the frame; null with a single dongle and for markers (host frames).
+    /// </summary>
+    public string? Dongle { get; set; }
+
+    /// <summary>
     /// Sequence number assigned by the ring buffer (starts at 1).
     /// </summary>
     public long Seq { get; internal set; }
@@ -190,6 +195,7 @@ public sealed class Frame
         if (Kind == FrameKinds.Conn)
         {
             var conn = new JsonObject { ["seq"] = Seq, ["k"] = FrameKinds.Conn, ["t"] = TMs };
+            AddDongle(conn);
             foreach (var (key, value) in Info ?? new FieldBag())
             {
                 conn[key] = Json.FromObject(value);
@@ -200,7 +206,9 @@ public sealed class Frame
 
         hexBytes = Math.Clamp(hexBytes, 0, HexBytesMax);
         var hex = Convert.ToHexString(Data.AsSpan(0, Math.Min(hexBytes, Data.Length)));
-        var json = new JsonObject { ["seq"] = Seq, ["t"] = TMs, ["d"] = DevUs };
+        var json = new JsonObject { ["seq"] = Seq, ["t"] = TMs };
+        AddDongle(json);
+        json["d"] = DevUs;
         if (detail == DetailHex)
         {
             json["hex"] = hex;
@@ -229,5 +237,14 @@ public sealed class Frame
         json["hex"] = hex;
         json["n"] = Data.Length;
         return json;
+    }
+
+    // The source dongle follows the time (only when there is one; single dongle setups keep the classic shape).
+    private void AddDongle(JsonObject json)
+    {
+        if (Dongle is not null)
+        {
+            json["dongle"] = Dongle;
+        }
     }
 }

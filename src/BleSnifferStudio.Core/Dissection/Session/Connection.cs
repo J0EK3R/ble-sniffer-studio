@@ -28,9 +28,10 @@ namespace BleSnifferStudio.Dissection;
 /// <param name="Peer">Key of the peer's GATT map (for get_gatt_map).</param>
 /// <param name="FirstSeq">Sequence number of the first frame of the connection (0 if unknown).</param>
 /// <param name="LastSeq">Sequence number of the newest frame of the connection.</param>
+/// <param name="Dongle">Id of the dongle that follows the connection (several dongles only).</param>
 public sealed record ConnectionInfo(int Id, string AccessAddress, string? Initiator, string? Advertiser, string State, string? Reason,
     double? IntervalMs, int? Latency, double? TimeoutMs, int? Hop, int? ChSel, string? ChannelMap, string Encryption, bool PairingSeen,
-    long Frames, long MissedEvents, long Retransmissions, int GattEntries, string Peer, long FirstSeq, long LastSeq);
+    long Frames, long MissedEvents, long Retransmissions, int GattEntries, string Peer, long FirstSeq, long LastSeq, string? Dongle = null);
 
 /// <summary>
 /// Mutable state of one connection (analyzer thread, under the analyzer lock).
