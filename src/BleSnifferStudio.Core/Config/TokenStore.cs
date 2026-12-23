@@ -75,14 +75,9 @@ public sealed class TokenStore(string directory)
     // Atomic write (temp file + move) with user-only permissions where the platform supports them.
     private string Write(string token)
     {
-        Directory.CreateDirectory(directory);
+        PrivateFiles.CreateDirectory(directory);
         var temp = Path + ".tmp";
-        File.WriteAllText(temp, token + "\n");
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite); // the token is a secret
-        }
-
+        PrivateFiles.WriteAllText(temp, token + "\n"); // the token is a secret: mode 0600 from the start
         File.Move(temp, Path, true);
         return token;
     }

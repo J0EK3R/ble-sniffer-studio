@@ -331,17 +331,34 @@ public static class SettingsLoader
             return [];
         }
 
+        string text;
         try
         {
-            return (JsonObject)ToJson(TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path)))!;
+            text = File.ReadAllText(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new ConfigFileException($"cannot read {path}: {ex.Message}");
         }
+
+        return ParseText(text, path);
+    }
+
+    /// <summary>
+    /// Parses TOML text into a JSON object.
+    /// </summary>
+    /// <param name="text">The TOML text.</param>
+    /// <param name="origin">Name used in the error message (the file path).</param>
+    /// <exception cref="ConfigFileException">The text is not valid TOML.</exception>
+    public static JsonObject ParseText(string text, string origin)
+    {
+        try
+        {
+            return (JsonObject)ToJson(TomlSerializer.Deserialize<TomlTable>(text))!;
+        }
         catch (TomlException ex)
         {
-            throw new ConfigFileException($"{path}: {ex.Message}");
+            throw new ConfigFileException($"{origin}: {ex.Message}");
         }
     }
 

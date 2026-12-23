@@ -37,22 +37,9 @@ public sealed class FileSecretStore(string directory) : ISecretStore
     /// <inheritdoc />
     public void Write(string name, string value)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Directory.CreateDirectory(directory);
-        }
-        else
-        {
-            Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        }
-
+        PrivateFiles.CreateDirectory(directory);
         var temp = PathOf(name) + ".tmp";
-        File.WriteAllText(temp, value);
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
-
+        PrivateFiles.WriteAllText(temp, value); // mode 0600 from the start
         File.Move(temp, PathOf(name), true);
     }
 

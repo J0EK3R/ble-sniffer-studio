@@ -31,6 +31,7 @@ a { color: var(--accent); }
 .content { overflow: auto; padding: 14px 18px; min-width: 0; }
 .statusbar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 14px; background: var(--panel); border-top: 1px solid var(--border); font-size: 12px; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); }
+p.warn { color: var(--warn); }
 .chip.ok { color: var(--ok); border-color: var(--ok); } .chip.warn { color: var(--warn); border-color: var(--warn); } .chip.bad { color: var(--bad); border-color: var(--bad); }
 .muted { color: var(--muted); }
 h2 { font-size: 18px; margin: 0 0 10px; } h3 { font-size: 14px; margin: 14px 0 6px; }

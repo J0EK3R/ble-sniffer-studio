@@ -14,6 +14,10 @@
         <p class="muted">The file is an alternative to this page: every setting here can also be written in the file. The
             startup configuration of the dongle (<code>[sniffer.initial]</code>) is saved on the <a href="configure">Configure</a> page.
             Saving keeps the previous file as <code>.bak</code>; comments in the file are not kept.</p>
+        @if (view.FirstSaveNotice is not null)
+        {
+            <p class="warn" id="first-save-notice">@view.FirstSaveNotice</p>
+        }
     }
     else
     {

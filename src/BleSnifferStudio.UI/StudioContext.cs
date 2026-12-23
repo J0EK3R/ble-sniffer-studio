@@ -118,8 +118,9 @@ public sealed record FieldView(SettingField Field, string Value, string Source, 
 /// <param name="RecordDir">Directory of the recordings (full path).</param>
 /// <param name="TokenFile">Path of the stored token file.</param>
 /// <param name="Fields">Every setting.</param>
+/// <param name="FirstSaveNotice">Warning shown before the first save of a hand-written file (its comments move to <c>.orig</c>), else null.</param>
 public sealed record SettingsView(string ConfigPath, bool ConfigExists, string ConfigReason, string DataDir, string RecordDir, string TokenFile,
-    IReadOnlyList<FieldView> Fields);
+    IReadOnlyList<FieldView> Fields, string? FirstSaveNotice = null);
 
 /// <summary>
 /// Result of saving settings.
@@ -134,7 +135,8 @@ public sealed record SaveOutcome(bool Ok, string Message, IReadOnlyList<string> 
 /// </summary>
 /// <param name="FromEnvironment">It comes from <c>BLE_SNIFFER_MQTT_PASSWORD</c> and cannot be changed here.</param>
 /// <param name="Stored">A password is stored by the application.</param>
-public sealed record MqttPasswordView(bool FromEnvironment, bool Stored);
+/// <param name="Unreadable">A stored password exists but cannot be read; the user has to enter it again.</param>
+public sealed record MqttPasswordView(bool FromEnvironment, bool Stored, bool Unreadable = false);
 
 /// <summary>
 /// Result of the MQTT connection test.

@@ -29,5 +29,8 @@ machine) or the web UI over the LAN:
 - The token is stored in `mcp-token.txt` in the data directory (see [config.md](config.md)); `ble-sniffer-studio --show-token`
   prints it for scripts. A token from `BLE_SNIFFER_MCP_TOKEN` or `[mcp] token_file` keeps working and wins; Settings can take it over
   into the store.
+- While the listener is bound to the loopback address it only answers requests whose Host is `localhost`, `127.0.0.1` or `[::1]`
+  (against DNS rebinding); responses carry `Referrer-Policy: no-referrer` and `X-Frame-Options: DENY`.
+- Known limits: the session cookie has no `Secure` flag (plain HTTP by design), a weak token from the environment can be guessed offline from a captured cookie, and wrong bearer tokens on `/mcp` are not rate limited. Use the stored 256-bit token.
 - CLI and Windows app share the data directory, so both use the same token and settings when run alternately. Do not run both at the same time
   (they use the same port).

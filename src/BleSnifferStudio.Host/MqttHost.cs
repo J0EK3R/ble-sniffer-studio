@@ -49,12 +49,32 @@ public sealed class MqttHost(Settings settings, SnifferEngine engine, MqttConnec
     /// <summary>
     /// The password to use: the environment wins, else the stored one.
     /// </summary>
-    public string? Password() => _environmentPassword ?? secrets?.Read(PasswordSecret);
+    public string? Password() => _environmentPassword ?? ReadStored().Value;
 
     /// <summary>
-    /// True when a password is stored (the value never leaves this class).
+    /// True when a password is stored and readable (the value never leaves this class).
     /// </summary>
-    public bool HasStoredPassword => secrets?.Read(PasswordSecret) is { Length: > 0 };
+    public bool HasStoredPassword => ReadStored().Value is { Length: > 0 };
+
+    /// <summary>
+    /// True when a stored password exists but cannot be read (damaged, or protected for another user or PC). The
+    /// application keeps running without it; entering a new password repairs the store.
+    /// </summary>
+    public bool StoredPasswordUnreadable => ReadStored().Unreadable;
+
+    // Reads the stored password; a damaged store is a warning, never an exception (the app must always start).
+    private (string? Value, bool Unreadable) ReadStored()
+    {
+        try
+        {
+            return (secrets?.Read(PasswordSecret), false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            log.LogWarning("the stored MQTT password cannot be read ({Reason}); enter it again on the Settings page", ex.GetType().Name); // never a value
+            return (null, true);
+        }
+    }
 
     /// <summary>
     /// Stores the password in the secret store, or removes it (null). The next <see cref="ApplyAsync"/> uses it.
@@ -96,6 +116,7 @@ public sealed class MqttHost(Settings settings, SnifferEngine engine, MqttConnec
                 return;
             }
 
+            mqtt.Password = Password(); // read first: whatever happens later, the old publisher is not dropped for nothing
             var old = _current;
             _current = null;
             if (old is not null)
@@ -104,7 +125,6 @@ public sealed class MqttHost(Settings settings, SnifferEngine engine, MqttConnec
                 await old.DisposeAsync(); // publishes offline while the old session is still there
             }
 
-            mqtt.Password = Password();
             settings.Mqtt = mqtt;
             if (!mqtt.Enabled)
             {

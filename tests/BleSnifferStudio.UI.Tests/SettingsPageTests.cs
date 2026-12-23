@@ -20,7 +20,7 @@ public sealed class SettingsPageTests : BunitContext
 
         public SettingsView View() => new("/home/u/.config/ble-sniffer-studio/config.toml", false, "no config file yet: it is created here when you save", "/home/u/.config/ble-sniffer-studio",
             "/home/u/recordings", "/home/u/.config/ble-sniffer-studio/mcp-token.txt",
-            [.. SettingsCatalog.Fields.Select(f => new FieldView(f, Text(f), f.Id == lockedId ? "command line or environment" : "default", f.Id == lockedId, false))]);
+            [.. SettingsCatalog.Fields.Select(f => new FieldView(f, Text(f), f.Id == lockedId ? "command line or environment" : "default", f.Id == lockedId, false))], Notice);
 
         public Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp)
         {
@@ -31,7 +31,11 @@ public sealed class SettingsPageTests : BunitContext
 
         public string? PasswordSet { get; private set; }
 
-        public MqttPasswordView MqttPassword() => new(false, PasswordSet is not null);
+        public bool Unreadable { get; set; }
+
+        public string? Notice { get; set; }
+
+        public MqttPasswordView MqttPassword() => new(false, PasswordSet is not null, Unreadable);
 
         public Task<SaveOutcome> SetMqttPasswordAsync(string? password, bool remove)
         {
@@ -55,10 +59,10 @@ public sealed class SettingsPageTests : BunitContext
         };
     }
 
-    private async Task<(IRenderedComponent<SettingsPage> Cut, FakeSettings Fake)> RenderAsync(string locked = "")
+    private async Task<(IRenderedComponent<SettingsPage> Cut, FakeSettings Fake)> RenderAsync(string locked = "", bool unreadable = false, string? notice = null)
     {
         var rig = await EngineRig.CreateAsync();
-        var fake = new FakeSettings(locked);
+        var fake = new FakeSettings(locked) { Unreadable = unreadable, Notice = notice };
         Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
             Configuration: fake));
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -156,5 +160,36 @@ public sealed class SettingsPageTests : BunitContext
         cut.FindAll("button").Single(b => b.TextContent == "Test connection").Click();
         Assert.Equal("Connected to the test broker.", cut.Find("#mqtt-test-result").TextContent);
         Assert.Contains("mqtt.host", fake.Tested!.Keys);
+    }
+
+    /// <summary>
+    /// An unreadable stored password is explained and can be replaced or removed.
+    /// </summary>
+    [Fact]
+    public async Task UnreadablePasswordAsksForANewOne()
+    {
+        var (cut, _) = await RenderAsync(unreadable: true);
+        Assert.Contains("cannot be read", cut.Find("#mqtt-password-state").TextContent);
+        Assert.Contains(cut.FindAll("button"), b => b.TextContent == "Remove password");
+    }
+
+    /// <summary>
+    /// Before the first save of a hand-written file the page says its comments move to the .orig copy.
+    /// </summary>
+    [Fact]
+    public async Task FirstSaveNoticeIsShown()
+    {
+        var (cut, _) = await RenderAsync(notice: "kept once as config.toml.orig");
+        Assert.Contains("config.toml.orig", cut.Find("#first-save-notice").TextContent);
+    }
+
+    /// <summary>
+    /// No notice, no warning block.
+    /// </summary>
+    [Fact]
+    public async Task NoNoticeWhenNotNeeded()
+    {
+        var (cut, _) = await RenderAsync();
+        Assert.Empty(cut.FindAll("#first-save-notice"));
     }
 }

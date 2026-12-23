@@ -23,7 +23,7 @@ what you see is what Claude sees.
   attributes known for the selected device with their quality (discovered, cached, inferred).
 - **Devices**: devices seen on the air with counters and RSSI, sort and kind filter, "Follow" for BLE devices.
 - **Configure**: the settings of the selected mode, Apply / Apply and start, "Save as startup configuration" writes
-  `[sniffer.initial]` into the config file (the old file is copied to `<file>.bak`, comments are not kept).
+  `[sniffer.initial]` into the config file (the old file is copied to `<file>.bak`; a hand-written file is also kept once as `<file>.orig`; comments are not kept).
 - **Recordings**: live recording, saving the buffer, list of files with download (in the desktop window: "Show in folder"
   opens Explorer; a recording that was ended by a write error is reported on the page and in the status bar).
 - **Status**: endpoint, counters, MQTT state, recent MCP calls, log.
@@ -56,7 +56,7 @@ field for Ctrl+C.
 under "Advanced". Each setting says whether a change **applies at once** (serial port, MQTT) or **needs a restart**;
 a value set by the command line or the environment is shown disabled with that note, because saving the file could not
 change it. Save validates with the same rules as the loader, merges the changed keys into the config file, keeps the previous
-file as `.bak` and never writes a secret. If no config file exists yet, it is created in the data directory
+file as `.bak` and never writes a secret. A file the application did not write is also copied once to `config.toml.orig` (never overwritten, so its comments survive there); the page says so before the first save. The new text is parsed again and compared with the intended settings before the file is replaced: if a value cannot be written, the file stays untouched and the page says why. A change that is saved but cannot be applied at once (for example the secret store is unreadable) is reported as "saved, but not applied". If no config file exists yet, it is created in the data directory
 (`%APPDATA%\ble-sniffer-studio\config.toml`) including the folder. The "Files" card always shows which file is in use
 and why (for example a `ble-sniffer-studio.toml` in the working directory takes precedence), the data directory, the token
 file and the recording directory with full paths. The startup configuration of the dongle (`[sniffer.initial]`) is saved
@@ -69,9 +69,9 @@ never flashes white while the page loads.
 ### MQTT card
 
 The MQTT card applies at once: saving connects, reconnects or stops the publisher without a restart. The password is
-write-only: it is stored in the secret store (see [config.md](config.md)), never sent back to the browser and never written
+write-only (a damaged or foreign-user secret store never stops the application: the page asks for the password again): it is stored in the secret store (see [config.md](config.md)), never sent back to the browser and never written
 to the config file, the logs or any MCP answer. **Test connection** connects with the values on the card (also unsaved ones)
-and the typed or stored password, reports the result and publishes nothing. Tests are limited to one per two seconds.
+and the typed password (the stored one only while host, port, TLS and user are the saved ones), reports the result and publishes nothing. Tests are limited to one per two seconds.
 
 ![Settings page, light](images/settings-light.png)
 ![Settings page, dark](images/settings-dark.png)

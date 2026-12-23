@@ -37,7 +37,10 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 ? live.ConfigFileReason
                 : File.Exists(configPath) ? "config file of this application" : "no config file yet: it is created here when you save";
             return new SettingsView(Path.GetFullPath(configPath), File.Exists(configPath), reason, live.DataDir ?? "", live.Sniffer.RecordDir, tokenFile,
-                [.. SettingsCatalog.Fields.Select(f => ViewOf(f, data, file))]);
+                [.. SettingsCatalog.Fields.Select(f => ViewOf(f, data, file))],
+                ConfigFileWriter.NeedsOriginalCopy(configPath)
+                    ? $"This file was not written by this application. Saving rewrites it without its comments; the original is kept once as {ConfigFileWriter.OriginalCopyPath(configPath)} and is never overwritten."
+                    : null);
         }
     }
 
@@ -50,12 +53,14 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
         string? backup;
         lock (_lock)
         {
-            var (data, file) = ReadCurrent();
+            JsonObject data;
+            Settings file;
             try
             {
+                (data, file) = ReadCurrent();
                 (patch, changed) = BuildPatch(values, data, file);
             }
-            catch (FormatException ex)
+            catch (Exception ex) when (ex is FormatException or ConfigFileException)
             {
                 return new SaveOutcome(false, ex.Message, []);
             }
@@ -74,29 +79,52 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             {
                 backup = ConfigFileWriter.SaveSections(configPath, patch);
             }
+            catch (ConfigFileException ex)
+            {
+                return new SaveOutcome(false, ex.Message, []); // the file was left untouched
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return new SaveOutcome(false, $"cannot write {Path.GetFullPath(configPath)}: {ex.Message}", []);
             }
-
         }
 
-        var reconnect = changed.Any(f => f.Id is "sniffer.port" or "sniffer.usb_ids");
-        if (reconnect)
-        {
-            await ApplyDongleAsync();
-        }
-
-        if (changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
-        {
-            await ApplyMqttAsync();
-        }
+        var notApplied = await ApplyChangesAsync(changed);
 
         log.LogInformation("settings saved: {Keys}", string.Join(", ", changed.Select(f => f.Id))); // keys only, never values
         var restart = changed.Where(f => f.Apply == ApplyMode.Restart).Select(f => f.Id).ToList();
+        if (notApplied is not null)
+        {
+            log.LogWarning("settings saved, but not applied: {Reason}", notApplied.GetType().Name);
+            return new SaveOutcome(true, $"Saved to {Path.GetFullPath(configPath)}, but not applied: {notApplied.Message}. Restart to apply.", restart);
+        }
+
         var message = $"Saved to {Path.GetFullPath(configPath)}" + (backup is null ? " (new file)." : $"; the previous file is kept as {backup}.")
             + (restart.Count > 0 ? " Restart to apply: " + string.Join(", ", restart) + "." : " Applied at once.");
         return new SaveOutcome(true, message, restart);
+    }
+
+    // Applies the live changes; returns the failure (the file is already written) instead of throwing.
+    private async Task<Exception?> ApplyChangesAsync(List<SettingField> changed)
+    {
+        try
+        {
+            if (changed.Any(f => f.Id is "sniffer.port" or "sniffer.usb_ids"))
+            {
+                await ApplyDongleAsync();
+            }
+
+            if (changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
+            {
+                await ApplyMqttAsync();
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return ex;
+        }
     }
 
     // The ids of the settings the running program holds differently from the file.
@@ -233,7 +261,7 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
     }
 
     /// <inheritdoc />
-    public MqttPasswordView MqttPassword() => new(live.MqttPasswordFromEnvironment, mqtt.HasStoredPassword);
+    public MqttPasswordView MqttPassword() => new(live.MqttPasswordFromEnvironment, mqtt.HasStoredPassword, mqtt.StoredPasswordUnreadable);
 
     /// <inheritdoc />
     public async Task<SaveOutcome> SetMqttPasswordAsync(string? password, bool remove)
@@ -266,6 +294,7 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
     public async Task<ConnectionTestResult> TestMqttAsync(IReadOnlyDictionary<string, string> values, string? typedPassword)
     {
         MqttSettings settings;
+        MqttSettings saved;
         lock (_lock)
         {
             if (DateTime.UtcNow - _lastTest < TestInterval)
@@ -280,6 +309,7 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 var (patch, _) = BuildPatch(values, data, file);
                 var result = SettingsLoader.Build(ConfigFileWriter.Merge(data, patch), File.Exists(configPath) ? configPath : null, live.DataDir ?? "");
                 settings = MqttWithLocked(result, data, file);
+                saved = file.Mqtt;
             }
             catch (Exception ex) when (ex is FormatException or ConfigFileException)
             {
@@ -287,10 +317,20 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             }
         }
 
+        if (string.IsNullOrEmpty(typedPassword) && !SameBroker(settings, saved))
+        {
+            // the stored password only ever goes to the broker it was saved for, never to a host typed into the form
+            return new ConnectionTestResult(false, "Enter the password to test another broker, port, TLS setting or user.");
+        }
+
         settings.Password = string.IsNullOrEmpty(typedPassword) ? mqtt.Password() : typedPassword;
         var outcome = await MqttConnectionTester.TestAsync(settings, connections.For(settings));
         return new ConnectionTestResult(outcome.Ok, outcome.Message);
     }
+
+    // Same broker and account: the stored password may be used for it.
+    private static bool SameBroker(MqttSettings a, MqttSettings b) =>
+        string.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase) && a.Port == b.Port && a.Tls == b.Tls && a.Username == b.Username;
 
     // The MQTT settings of the file with the values the command line or the environment forces.
     private MqttSettings MqttWithLocked(Settings file, JsonObject data, Settings fileSettings)

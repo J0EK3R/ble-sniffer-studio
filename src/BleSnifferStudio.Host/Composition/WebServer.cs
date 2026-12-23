@@ -8,6 +8,7 @@ using BleSnifferStudio.UI;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -55,6 +56,18 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
             k.Listen(ResolveHost(settings.Mcp.Host), settings.Mcp.Port);
         });
         var app = builder.Build();
+        var loopbackOnly = RequestHardening.IsLoopback(ResolveHost(settings.Mcp.Host));
+        app.Use(async (ctx, next) =>
+        {
+            RequestHardening.AddHeaders(ctx.Response);
+            if (!RequestHardening.HostAllowed(ctx.Request.Headers.Host.ToString(), loopbackOnly))
+            {
+                ctx.Response.StatusCode = StatusCodes.Status403Forbidden; // DNS rebinding: the page names another host
+                return;
+            }
+
+            await next(ctx);
+        });
         // /mcp and /healthz always belong to the MCP handler (bearer token); without the web UI it answers everything
         app.Use(async (ctx, next) =>
         {

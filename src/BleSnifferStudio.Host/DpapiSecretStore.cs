@@ -28,7 +28,7 @@ public sealed class DpapiSecretStore(string directory) : ISecretStore
     /// <inheritdoc />
     public void Write(string name, string value)
     {
-        Directory.CreateDirectory(directory);
+        PrivateFiles.CreateDirectory(directory);
         var temp = PathOf(name) + ".tmp";
         File.WriteAllBytes(temp, ProtectedData.Protect(Encoding.UTF8.GetBytes(value), Entropy, DataProtectionScope.CurrentUser));
         File.Move(temp, PathOf(name), true);
