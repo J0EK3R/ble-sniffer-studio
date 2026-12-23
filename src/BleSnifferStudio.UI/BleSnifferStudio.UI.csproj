@@ -22,6 +22,9 @@
     <!-- The stylesheet is embedded and inlined by <StudioStyles />, so no static web asset pipeline is needed. -->
     <EmbeddedResource Include="Styles\app.css" LogicalName="app.css" />
     <EmbeddedResource Include="Styles\studio.js" LogicalName="studio.js" />
+    <!-- App icon: favicon of the browser UI and logo of the navigation (drawings and generator: docs/development.md) -->
+    <EmbeddedResource Include="..\..\assets\icon\icon-small.svg" LogicalName="favicon.svg" />
+    <EmbeddedResource Include="..\..\assets\icon\icon.ico" LogicalName="favicon.ico" />
     <!-- The help topics (docs/help/<language>/<topic>/README.md) travel inside the assembly, so the help works offline in the
          browser UI and in the desktop window. The pattern skips docs/help/README.md (the authoring rules). The logical name
          is help/<language>/<topic>/README.md; HelpTopics also accepts backslashes, which MSBuild gives on Windows. -->

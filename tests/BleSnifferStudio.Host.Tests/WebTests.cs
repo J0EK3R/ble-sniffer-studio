@@ -72,6 +72,53 @@ public class WebTests
         Assert.DoesNotContain(HostRig.Token, html);
     }
 
+    [Theory]
+    [InlineData("/favicon.svg", "image/svg+xml")]
+    [InlineData("/favicon.ico", "image/x-icon")]
+    public async Task FaviconIsServedWithoutSessionAndLinkedOnTheLoginPage(string path, string type)
+    {
+        await using var rig = await HostRig.StartAsync(web: true);
+        using var http = Client(rig);
+        Assert.Contains($"href=\"{path}\"", await http.GetStringAsync("/login"));
+        using var response = await http.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(type, response.Content.Headers.ContentType!.MediaType);
+        Assert.NotEmpty(await response.Content.ReadAsByteArrayAsync());
+    }
+
+    [Theory]
+    [InlineData("/favicon.png")]
+    [InlineData("/favicon.svg/devices")]
+    [InlineData("/favicon.ico/")]
+    [InlineData("/FAVICON.SVG")]
+    public async Task OnlyTheExactFaviconPathsAreOpen(string path)
+    {
+        await using var rig = await HostRig.StartAsync(web: true);
+        using var http = Client(rig);
+        using var response = await http.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/login", response.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task FaviconIcoContainsAllSizes()
+    {
+        await using var rig = await HostRig.StartAsync(web: true);
+        using var http = Client(rig);
+        var ico = await http.GetByteArrayAsync("/favicon.ico");
+        // ICO: type 1 at offset 2, entry count at 4, then 16 bytes per entry (width, height, ..., length at 8, offset at 12)
+        Assert.Equal(1, BitConverter.ToUInt16(ico, 2));
+        var sizes = new List<int>();
+        for (var entry = 6; entry < 6 + (16 * BitConverter.ToUInt16(ico, 4)); entry += 16)
+        {
+            Assert.Equal(ico[entry], ico[entry + 1]);
+            sizes.Add(ico[entry] == 0 ? 256 : ico[entry]); // one byte: 256 is stored as 0
+            Assert.True(BitConverter.ToUInt32(ico, entry + 8) + BitConverter.ToUInt32(ico, entry + 12) <= ico.Length);
+        }
+
+        Assert.Equal([16, 20, 24, 32, 40, 48, 64, 128, 256], sizes);
+    }
+
     [Fact]
     public async Task WrongTokenIs401AndSetsNoCookie()
     {

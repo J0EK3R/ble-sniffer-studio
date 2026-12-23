@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- ble-sniffer-studio app icon, simplified drawing for 16 to 40 px and the browser tab: same motif as icon.svg on a
+       16 px grid, thicker lines, one pulse in the lens and no contacts in the USB plug. -->
+  <rect width="16" height="16" rx="3" fill="#2563eb"/>
+  <g transform="translate(6.5 6.5) rotate(45)">
+    <path d="M4.5-1.9h3.8v3.8h-3.8z" fill="#fff"/>
+    <path d="M8.3-1.3h2.7v2.6h-2.7z" fill="#bfd3fb"/>
+  </g>
+  <circle cx="6.5" cy="6.5" r="4.75" fill="#0f2560" stroke="#fff" stroke-width="1.5"/>
+  <path id="pulse" d="M3.5 8.5h2v-4h2v4h2" fill="none" stroke="#fbbf24"/>
+</svg>

@@ -55,7 +55,7 @@ HA stores a database row for every change, so the application is careful:
   the state differs from the last message. A message sent because of a discrete change repeats the older numbers.
 
 All entities read one retained JSON message on `<base>/ha/state`, for example
-`{"connected":true,"mode":"ble","capturing":true,"recording":false,"recording_name":"","fps":42,"crc_errors":17,"following":"none","version":"0.5.0"}`
+`{"connected":true,"mode":"ble","capturing":true,"recording":false,"recording_name":"","fps":42,"crc_errors":17,"following":"none","version":"0.5.1"}`
 (with several dongles a `dongles` object with the same values per dongle id, and no `mode` / `following` at the top).
 
 ## Control (off by default)

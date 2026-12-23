@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- ble-sniffer-studio app icon, full drawing (48 px and larger): a magnifier whose handle is a USB plug,
+       with a packet trace in the lens. The tile is the accent colour of the UI (app.css, #2563eb). -->
+  <rect width="256" height="256" rx="54" fill="#2563eb"/>
+  <!-- the USB dongle: drawn along the x axis from the lens centre, then turned by 45 degrees -->
+  <g transform="translate(104 104) rotate(45)">
+    <rect x="66" y="-27" width="62" height="54" rx="10" fill="#fff"/>
+    <path d="M128-20h36a5 5 0 0 1 5 5v30a5 5 0 0 1-5 5h-36z" fill="#bfd3fb"/>
+    <path d="M142-12h13v8h-13zM142 4h13v8h-13z" fill="#12307a"/>
+  </g>
+  <!-- the lens with the trace of a packet -->
+  <circle cx="104" cy="104" r="64" fill="#0f2560" stroke="#fff" stroke-width="20"/>
+  <path d="M61 124h14V84h27v40h17V84h15v40h13" fill="none" stroke="#fbbf24" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
