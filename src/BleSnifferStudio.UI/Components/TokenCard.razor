@@ -1,9 +1,10 @@
 @* Card "Access token": where it comes from, show, copy (also over plain HTTP), regenerate, login link, take over into the store. *@
+@using BleSnifferStudio.UI.Help
 @inject StudioContext Studio
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 <div class="card">
-    <h3>Access token</h3>
+    <h3>Access token <HelpLink Caption="@HelpContext.CardToken" /></h3>
     @if (Studio.Token is not { } access)
     {
         <p class="muted">No token service in this session.</p>

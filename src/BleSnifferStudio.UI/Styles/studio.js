@@ -2,6 +2,7 @@
 //
 // copy:     clipboard that also works over plain HTTP from another PC, where navigator.clipboard does not exist
 // setTheme: dark / light / system, remembered in localStorage (the head script of every page applies it before painting)
+// help:     language choice (getHelpLang / setHelpLang, localStorage "bss-help-lang"), browserLanguage, history back / forward, scroll to top
 // post:     submits a hidden form (the token regenerate needs a real HTTP response that can set the session cookie)
 window.studio = {
   copy: async function (text) {
@@ -39,6 +40,27 @@ window.studio = {
         document.documentElement.removeAttribute('data-theme');
       }
     } catch (e) { /* storage blocked: the choice only lasts for this page */ }
+  },
+  getHelpLang: function () {
+    try {
+      var v = localStorage.getItem('bss-help-lang');
+      return v === 'de' || v === 'en' ? v : 'auto';
+    } catch (e) { return 'auto'; }
+  },
+  setHelpLang: function (lang) {
+    try {
+      if (lang === 'de' || lang === 'en') { localStorage.setItem('bss-help-lang', lang); }
+      else { localStorage.removeItem('bss-help-lang'); }
+    } catch (e) { /* storage blocked: the choice only lasts for this page */ }
+  },
+  browserLanguage: function () {
+    return ((navigator.language || 'en') + '').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
+  },
+  historyBack: function () { history.back(); },
+  historyForward: function () { history.forward(); },
+  helpTop: function () {
+    var area = document.querySelector('.content');
+    if (area) { area.scrollTop = 0; }
   },
   post: function (url, fields) {
     var form = document.createElement('form');

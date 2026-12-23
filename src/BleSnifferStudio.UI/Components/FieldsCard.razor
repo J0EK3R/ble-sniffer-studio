@@ -1,9 +1,10 @@
 @* A card with the settings of one group: common ones at once, rare ones under "Advanced". Each field says when a change
    applies and where its value comes from; values set by the command line or the environment are locked. *@
+@using BleSnifferStudio.UI.Help
 @inject StudioContext Studio
 @inject IJSRuntime JS
 <div class="card settings-card" id="card-@Id">
-    <h3>@Group</h3>
+    <h3>@Group <HelpLink Caption="@Group" /></h3>
     @if (_fields.Count == 0)
     {
         <p class="muted">Settings are not available in this session.</p>

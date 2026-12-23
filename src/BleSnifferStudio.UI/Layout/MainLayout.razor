@@ -3,6 +3,7 @@
 @inject StudioContext Studio
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@using BleSnifferStudio.UI.Help
 <StudioStyles />
 <div class="app">
     <nav class="nav">
@@ -19,6 +20,7 @@
         <NavLink href="recordings">Recordings</NavLink>
         <NavLink href="status">Status</NavLink>
         <NavLink href="settings">Settings</NavLink>
+        <a class="help-icon" href="help/@HelpContext.TopicForPath(Nav.ToBaseRelativePath(Nav.Uri))" aria-label="Help for this page" title="Help for this page"><span aria-hidden="true">?</span> Help</a>
         @if (Studio.Info.AuthRequired)
         {
             <form method="post" action="/logout"><button type="submit">Log out</button></form>
@@ -32,7 +34,13 @@
     private readonly CancellationTokenSource _stop = new();
     private int _generation;
 
-    protected override void OnInitialized() => _generation = Studio.Token?.Generation ?? 0;
+    protected override void OnInitialized()
+    {
+        _generation = Studio.Token?.Generation ?? 0;
+        Nav.LocationChanged += OnLocationChanged; // the help icon follows the page
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -71,6 +79,7 @@
 
     public void Dispose()
     {
+        Nav.LocationChanged -= OnLocationChanged;
         _stop.Cancel();
         _stop.Dispose();
     }

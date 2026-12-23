@@ -1,7 +1,8 @@
 @* Card "Files": which config file is in use and why, and where the other files of the application live. *@
+@using BleSnifferStudio.UI.Help
 @inject StudioContext Studio
 <div class="card" id="card-files">
-    <h3>Files</h3>
+    <h3>Files <HelpLink Caption="@HelpContext.CardFiles" /></h3>
     @if (Studio.Configuration?.View() is { } view)
     {
         <dl class="kv">
