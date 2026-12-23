@@ -10,6 +10,19 @@ using Microsoft.Extensions.Logging;
 namespace BleSnifferStudio.Host;
 
 /// <summary>
+/// A value of the form that cannot be parsed; carries the id of the setting so the page can show it.
+/// </summary>
+/// <param name="Id">The setting (<c>section.key</c>).</param>
+/// <param name="message">What is wrong.</param>
+internal sealed class SettingsInputException(string Id, string message) : FormatException(message)
+{
+    /// <summary>
+    /// The setting the text belongs to.
+    /// </summary>
+    public string Id { get; } = Id;
+}
+
+/// <summary>
 /// Implements <see cref="ISettingsAccess"/>. The config file stays the source of truth: a save merges the changed keys into
 /// it (with a backup), a view shows what the file says unless the command line or the environment overrides a value.
 /// </summary>
@@ -45,67 +58,185 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
     }
 
     /// <inheritdoc />
-    public async Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp)
+    public Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp) =>
+        SaveAllAsync(new SettingsChange(values, acknowledgedPlainHttp, null, PasswordAction.None));
+
+    /// <inheritdoc />
+    public async Task<SaveOutcome> SaveAllAsync(SettingsChange change)
     {
-        // collect the change under the lock; the reconnect after it must not hold it
-        JsonObject patch;
+        // Everything is collected and validated under the lock and written once; the reconnects after it must not hold it.
         List<SettingField> changed;
-        string? backup;
+        DongleChange? dongles = null;
+        string? backup = null;
+        var wrote = false;
+        var password = change.Password;
         lock (_lock)
         {
+            JsonObject patch;
             JsonObject data;
-            Settings file;
             try
             {
+                Settings file;
                 (data, file) = ReadCurrent();
-                (patch, changed) = BuildPatch(values, data, file);
+                (patch, changed) = BuildPatch(change.Values, data, file);
+                if (change.Entries is not null)
+                {
+                    dongles = AddEntries(patch, change.Entries, data, file);
+                }
             }
-            catch (Exception ex) when (ex is FormatException or ConfigFileException)
+            catch (SettingsInputException ex)
             {
-                return new SaveOutcome(false, ex.Message, []);
+                return new SaveOutcome(false, ex.Message, [], ex.Id);
+            }
+            catch (Exception ex) when (ex is FormatException or ConfigFileException or ConfigException)
+            {
+                return new SaveOutcome(false, ex.Message, [], InvalidIdOf(ex.Message));
             }
 
-            if (changed.Count == 0)
+            if (password.Kind != PasswordActionKind.None && live.MqttPasswordFromEnvironment)
+            {
+                return new SaveOutcome(false, "The password comes from the environment variable " + SettingsLoader.EnvMqttPassword + "; change it there.", [], "mqtt.password");
+            }
+
+            if (changed.Count == 0 && dongles is null && password.Kind == PasswordActionKind.None)
             {
                 return new SaveOutcome(true, "Nothing changed.", []);
             }
 
-            if (Check(patch, data, acknowledgedPlainHttp) is { } problem)
+            if (Check(patch, data, change.AcknowledgedPlainHttp) is { } problem)
             {
-                return new SaveOutcome(false, problem, []);
+                return new SaveOutcome(false, problem.Message, [], problem.Id);
+            }
+
+            // Only now anything is written: first the password (it can be rolled back), then the one file write.
+            var rollback = StartPasswordChange(password);
+            if (rollback.Failure is not null)
+            {
+                return new SaveOutcome(false, rollback.Failure, [], "mqtt.password");
             }
 
             try
             {
-                backup = ConfigFileWriter.SaveSections(configPath, patch);
+                if (patch.Count > 0)
+                {
+                    backup = ConfigFileWriter.SaveSections(configPath, patch);
+                    wrote = true;
+                }
             }
-            catch (ConfigFileException ex)
+            catch (Exception ex) when (ex is ConfigFileException or IOException or UnauthorizedAccessException)
             {
-                return new SaveOutcome(false, ex.Message, []); // the file was left untouched
+                var restored = rollback.Undo();
+                var text = ex is ConfigFileException ? ex.Message : $"cannot write {Path.GetFullPath(configPath)}: {ex.Message}";
+                return new SaveOutcome(false, text + restored, []); // the file was left untouched
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+
+            dongles?.ApplyToRunning(live);
+        }
+
+        if (dongles is not null)
+        {
+            foreach (var id in dongles.Reconnect.Where(id => engine.DongleIds.Contains(id)))
             {
-                return new SaveOutcome(false, $"cannot write {Path.GetFullPath(configPath)}: {ex.Message}", []);
+                await engine.DisconnectAsync(id);
+                engine.Connect(id);
             }
         }
 
-        var notApplied = await ApplyChangesAsync(changed);
-
-        log.LogInformation("settings saved: {Keys}", string.Join(", ", changed.Select(f => f.Id))); // keys only, never values
+        var notApplied = await ApplyChangesAsync(changed, password.Kind != PasswordActionKind.None);
+        log.LogInformation("settings saved: {Keys}{Dongles}{Password}", string.Join(", ", changed.Select(f => f.Id)), // keys only, never values
+            dongles is null ? "" : $" dongle entries: {dongles.Count}", password.Kind == PasswordActionKind.None ? "" : " mqtt password: " + password.Kind.ToString().ToLowerInvariant());
         var restart = changed.Where(f => f.Apply == ApplyMode.Restart).Select(f => f.Id).ToList();
+        if (dongles is { NeedsRestart: true })
+        {
+            restart.Add("sniffer.dongle");
+        }
+
+        return new SaveOutcome(true, SavedMessage(wrote, backup, restart, password, notApplied), restart);
+    }
+
+    // The text after a successful save: where it went, what needs a restart, what was not applied.
+    private string SavedMessage(bool wrote, string? backup, List<string> restart, PasswordAction password, Exception? notApplied)
+    {
+        var parts = new List<string>();
+        if (wrote)
+        {
+            parts.Add($"Saved to {Path.GetFullPath(configPath)}" + (backup is null ? " (new file)." : $"; the previous file is kept as {backup}."));
+        }
+
+        if (password.Kind != PasswordActionKind.None)
+        {
+            parts.Add(password.Kind == PasswordActionKind.Remove ? "The stored password was removed." : "The password is stored (protected for this user).");
+        }
+
         if (notApplied is not null)
         {
             log.LogWarning("settings saved, but not applied: {Reason}", notApplied.GetType().Name);
-            return new SaveOutcome(true, $"Saved to {Path.GetFullPath(configPath)}, but not applied: {notApplied.Message}. Restart to apply.", restart);
+            parts.Add($"It was saved, but not applied: {notApplied.Message}. Restart to apply.");
+        }
+        else if (restart.Count > 0)
+        {
+            parts.Add("Restart to apply: " + string.Join(", ", restart.Select(r => r == "sniffer.dongle" ? "dongle entries" : r)) + ".");
+        }
+        else
+        {
+            parts.Add("Applied at once.");
         }
 
-        var message = $"Saved to {Path.GetFullPath(configPath)}" + (backup is null ? " (new file)." : $"; the previous file is kept as {backup}.")
-            + (restart.Count > 0 ? " Restart to apply: " + string.Join(", ", restart) + "." : " Applied at once.");
-        return new SaveOutcome(true, message, restart);
+        return string.Join(" ", parts);
+    }
+
+    // The outcome of changing the stored password: a failure text, or a way to undo it when the file write fails afterwards.
+    private (string? Failure, Func<string> Undo) StartPasswordChange(PasswordAction password)
+    {
+        if (password.Kind == PasswordActionKind.None)
+        {
+            return (null, () => "");
+        }
+
+        var old = mqtt.Password();
+        var unreadable = mqtt.StoredPasswordUnreadable;
+        try
+        {
+            mqtt.SetPassword(password.Kind == PasswordActionKind.Remove ? null : password.Text);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+        {
+            return ("The password could not be stored: " + ex.Message, () => ""); // the message never contains the value
+        }
+
+        return (null, () =>
+        {
+            try
+            {
+                mqtt.SetPassword(old);
+                return unreadable ? " The unreadable stored password was removed." : " The previous password was kept.";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+            {
+                return " The previous password could not be restored: " + ex.Message;
+            }
+        });
+    }
+
+    // Maps the text of a loader error to the setting it is about: "[mqtt] port ..." -> mqtt.port, "[[sniffer.dongle]] 'd1' ..." -> dongle:d1.
+    internal static string? InvalidIdOf(string message)
+    {
+        if (System.Text.RegularExpressions.Regex.Match(message, @"^\[\[sniffer\.dongle\]\] (?:id )?'([^']*)'") is { Success: true } dongle)
+        {
+            return "dongle:" + dongle.Groups[1].Value;
+        }
+
+        if (System.Text.RegularExpressions.Regex.Match(message, @"^\[(\w+)\] (\w+)") is { Success: true } field
+            && SettingsCatalog.Fields.Any(f => f.Id == $"{field.Groups[1].Value}.{field.Groups[2].Value}"))
+        {
+            return $"{field.Groups[1].Value}.{field.Groups[2].Value}";
+        }
+
+        return null;
     }
 
     // Applies the live changes; returns the failure (the file is already written) instead of throwing.
-    private async Task<Exception?> ApplyChangesAsync(List<SettingField> changed)
+    private async Task<Exception?> ApplyChangesAsync(List<SettingField> changed, bool passwordChanged)
     {
         try
         {
@@ -119,7 +250,7 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 ApplyFirmware();
             }
 
-            if (changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
+            if (passwordChanged || changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
             {
                 await ApplyMqttAsync();
             }
@@ -209,37 +340,37 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
     private static JsonNode? Parse(SettingField field, string text)
     {
         text = text.Trim();
-        string Fail(string expected) => $"[{field.Section}] {field.Key}: expected {expected}";
+        Exception Fail(string expected) => new SettingsInputException(field.Id, $"[{field.Section}] {field.Key}: expected {expected}");
         switch (field.Kind)
         {
             case FieldKind.Bool:
                 return text.Equals("true", StringComparison.OrdinalIgnoreCase) ? JsonValue.Create(true)
-                    : text.Equals("false", StringComparison.OrdinalIgnoreCase) ? JsonValue.Create(false) : throw new FormatException(Fail("yes or no"));
+                    : text.Equals("false", StringComparison.OrdinalIgnoreCase) ? JsonValue.Create(false) : throw Fail("yes or no");
             case FieldKind.Int:
-                return long.TryParse(text, out var n) ? JsonValue.Create(n) : throw new FormatException(Fail("a whole number"));
+                return long.TryParse(text, out var n) ? JsonValue.Create(n) : throw Fail("a whole number");
             case FieldKind.Float:
-                return double.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out var d) ? JsonValue.Create(d) : throw new FormatException(Fail("a number"));
+                return double.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out var d) ? JsonValue.Create(d) : throw Fail("a number");
             case FieldKind.List:
                 return text.Length == 0 ? null : new JsonArray(text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(i => (JsonNode)JsonValue.Create(i)!).ToArray());
             case FieldKind.Json:
                 try
                 {
-                    return text.Length == 0 ? new JsonObject() : JsonNode.Parse(text) is JsonObject o ? o : throw new FormatException(Fail("a JSON object"));
+                    return text.Length == 0 ? new JsonObject() : JsonNode.Parse(text) is JsonObject o ? o : throw Fail("a JSON object");
                 }
                 catch (System.Text.Json.JsonException)
                 {
-                    throw new FormatException(Fail("a JSON object"));
+                    throw Fail("a JSON object");
                 }
 
             case FieldKind.Choice:
-                return field.Choices!.Contains(text, StringComparer.OrdinalIgnoreCase) ? JsonValue.Create(text.ToUpperInvariant()) : throw new FormatException(Fail(string.Join(", ", field.Choices!)));
+                return field.Choices!.Contains(text, StringComparer.OrdinalIgnoreCase) ? JsonValue.Create(text.ToUpperInvariant()) : throw Fail(string.Join(", ", field.Choices!));
             default:
                 return text.Length == 0 ? null : JsonValue.Create(text);
         }
     }
 
-    // The same checks the loader runs, plus the rules about LAN access; null = fine.
-    private string? Check(JsonObject patch, JsonObject data, bool acknowledgedPlainHttp)
+    // The same checks the loader runs, plus the rules about LAN access; null = fine. The id names the setting at fault, when known.
+    private (string Message, string? Id)? Check(JsonObject patch, JsonObject data, bool acknowledgedPlainHttp)
     {
         try
         {
@@ -249,17 +380,17 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             var willLan = !Loopback.Contains(result.Mcp.Host);
             if (willLan && result.Mcp.Enabled && live.McpToken is null)
             {
-                return "A listener that is reachable from the LAN needs an access token: start without --no-auth.";
+                return ("A listener that is reachable from the LAN needs an access token: start without --no-auth.", "mcp.host");
             }
 
             if (willLan && !wasLan && !acknowledgedPlainHttp)
             {
-                return "LAN access uses plain HTTP: tick the confirmation to switch it on.";
+                return ("LAN access uses plain HTTP: tick the confirmation to switch it on.", "mcp.host");
             }
         }
-        catch (ConfigFileException ex)
+        catch (Exception ex) when (ex is ConfigFileException or ConfigException)
         {
-            return ex.Message;
+            return (ex.Message, InvalidIdOf(ex.Message));
         }
 
         return null;
@@ -416,41 +547,22 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
     }
 
     /// <inheritdoc />
-    public async Task<SaveOutcome> SaveDonglesAsync(IReadOnlyList<DongleEntry> entries)
+    public Task<SaveOutcome> SaveDonglesAsync(IReadOnlyList<DongleEntry> entries) =>
+        SaveAllAsync(new SettingsChange(new Dictionary<string, string>(), false, entries, PasswordAction.None));
+
+    /// <summary>
+    /// What a save of the dongle entries means for the running program.
+    /// </summary>
+    /// <param name="Count">Number of entries written.</param>
+    /// <param name="NeedsRestart">Added, removed or enabled/disabled entries only take effect after a restart.</param>
+    /// <param name="Reconnect">Entries whose port or serial changed: their dongle is opened again.</param>
+    /// <param name="Kept">The new values of the entries that existed before (label, port and serial apply at once).</param>
+    private sealed record DongleChange(int Count, bool NeedsRestart, IReadOnlyList<string> Reconnect, IReadOnlyList<DongleEntry> Kept)
     {
-        List<string> reconnect;
-        string? backup;
-        bool restart;
-        lock (_lock)
+        // Label, port and serial of known entries are taken into the running settings (the dongle is reopened afterwards).
+        public void ApplyToRunning(Settings live)
         {
-            var (data, file) = ReadCurrent();
-            var before = file.Sniffer.Dongles;
-            var array = new JsonArray();
-            foreach (var entry in entries)
-            {
-                array.Add(EntryJson(entry, data));
-            }
-
-            var patch = new JsonObject { ["sniffer"] = new JsonObject { ["dongle"] = entries.Count == 0 ? null : array } };
-            try
-            {
-                SettingsLoader.Build(ConfigFileWriter.Merge(data, patch), File.Exists(configPath) ? configPath : null, live.DataDir ?? ""); // the loader's checks
-                backup = ConfigFileWriter.SaveSections(configPath, patch);
-            }
-            catch (Exception ex) when (ex is ConfigFileException or ConfigException)
-            {
-                return new SaveOutcome(false, ex.Message, []); // nothing was written
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                return new SaveOutcome(false, $"cannot write {Path.GetFullPath(configPath)}: {ex.Message}", []);
-            }
-
-            // adding, removing and enabling need a restart; port, serial and label of a known entry apply at once
-            var kept = entries.Where(e => before.Any(b => b.Id == e.Id)).ToList();
-            restart = entries.Count != before.Count || entries.Any(e => before.FirstOrDefault(b => b.Id == e.Id) is not { } b || b.Enabled != e.Enabled);
-            reconnect = [.. kept.Where(e => before.First(b => b.Id == e.Id) is var b && (b.Port, b.Serial) != (e.Port, e.Serial)).Select(e => e.Id)];
-            foreach (var entry in kept)
+            foreach (var entry in Kept)
             {
                 if (live.Sniffer.Dongles.FirstOrDefault(d => d.Id == entry.Id) is { } running)
                 {
@@ -458,17 +570,29 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 }
             }
         }
+    }
 
-        foreach (var id in reconnect.Where(id => engine.DongleIds.Contains(id)))
+    // Puts the dongle array into the patch and works out what the change means for the running program.
+    private static DongleChange AddEntries(JsonObject patch, IReadOnlyList<DongleEntry> entries, JsonObject data, Settings file)
+    {
+        var before = file.Sniffer.Dongles;
+        var array = new JsonArray();
+        foreach (var entry in entries)
         {
-            await engine.DisconnectAsync(id);
-            engine.Connect(id);
+            array.Add(EntryJson(entry, data));
         }
 
-        log.LogInformation("dongle entries saved: {Count}", entries.Count);
-        var message = $"Saved to {Path.GetFullPath(configPath)}" + (backup is null ? " (new file)." : $"; the previous file is kept as {backup}.")
-            + (restart ? " Restart to apply the added, removed or enabled dongles." : " Applied at once.");
-        return new SaveOutcome(true, message, restart ? ["sniffer.dongle"] : []);
+        if (patch["sniffer"] is not JsonObject table)
+        {
+            patch["sniffer"] = table = [];
+        }
+
+        table["dongle"] = entries.Count == 0 ? null : array;
+        // adding, removing and enabling need a restart; port, serial and label of a known entry apply at once
+        var kept = entries.Where(e => before.Any(b => b.Id == e.Id)).ToList();
+        var restart = entries.Count != before.Count || entries.Any(e => before.FirstOrDefault(b => b.Id == e.Id) is not { } b || b.Enabled != e.Enabled);
+        var reconnect = kept.Where(e => before.First(b => b.Id == e.Id) is var b && (b.Port, b.Serial) != (e.Port, e.Serial)).Select(e => e.Id).ToList();
+        return new DongleChange(entries.Count, restart, reconnect, kept);
     }
 
     // One entry as written: the form fields over the keys the page does not edit (autostart, initial) of the entry with that id.
