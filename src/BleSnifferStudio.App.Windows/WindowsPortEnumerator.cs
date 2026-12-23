@@ -3,14 +3,19 @@
 using System.Management;
 using System.Text.RegularExpressions;
 using BleSnifferStudio.Link;
+using Microsoft.Extensions.Logging;
 
 namespace BleSnifferStudio.App.Windows;
 
 /// <summary>
 /// Lists COM ports with VID, PID and product name from the Windows device registry.
 /// </summary>
-public sealed partial class WindowsPortEnumerator : IPortEnumerator
+/// <param name="loggers">Where problems are logged (debug / warning); none when null.</param>
+public sealed partial class WindowsPortEnumerator(ILoggerFactory? loggers = null) : IPortEnumerator
 {
+    // Logger of this enumerator; a null logger never writes.
+    private readonly ILogger _log = loggers?.CreateLogger("ports") ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+
     // "USB Serial Device (COM7)" -> COM7
     [GeneratedRegex(@"\((COM\d+)\)")]
     private static partial Regex ComName();
@@ -25,9 +30,12 @@ public sealed partial class WindowsPortEnumerator : IPortEnumerator
         var ports = new List<PortInfo>();
         try
         {
-            using var search = new ManagementObjectSearcher("SELECT Name, PNPDeviceID, Manufacturer FROM Win32_PnPEntity WHERE Name LIKE '%(COM%)'");
+            // DeviceID is the key property of Win32_PnPEntity: without it the objects have no path and InvokeMethod
+            // (used for the serial number of composite devices) fails with InvalidOperationException.
+            using var search = new ManagementObjectSearcher("SELECT DeviceID, Name, PNPDeviceID, Manufacturer FROM Win32_PnPEntity WHERE Name LIKE '%(COM%)'");
             foreach (var entity in search.Get().Cast<ManagementObject>())
             {
+                using var _ = entity; // WMI objects are COM backed: release each one
                 var name = entity["Name"]?.ToString() ?? "";
                 var com = ComName().Match(name);
                 if (!com.Success)
@@ -43,9 +51,11 @@ public sealed partial class WindowsPortEnumerator : IPortEnumerator
                     name[..name.LastIndexOf('(')].Trim(), entity["Manufacturer"]?.ToString() ?? "", SerialOf(entity, instanceId)));
             }
         }
-        catch (ManagementException)
+        catch (Exception ex) when (ex is ManagementException or InvalidOperationException or InvalidCastException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {
-            // WMI unavailable: fall back to plain port names without USB ids
+            // WMI unavailable or misbehaving: fall back to plain port names without USB ids. Listing must never keep the dongle from connecting.
+            _log.LogWarning(ex, "WMI port listing failed, using plain port names");
+            ports.Clear(); // a half read list would hide ports
         }
 
         return ports.Count > 0 ? ports.OrderBy(p => p.Device, StringComparer.Ordinal).ToList() : new SystemPortEnumerator().List();
@@ -53,7 +63,7 @@ public sealed partial class WindowsPortEnumerator : IPortEnumerator
 
     // The USB serial number of a port: the last part of its own instance id, or - for a function of a composite device - of its
     // parent's. Any failure only means "no serial number" (the dongle is then identified by its port name).
-    private static string SerialOf(ManagementObject entity, string instanceId)
+    private string SerialOf(ManagementObject entity, string instanceId)
     {
         try
         {
@@ -63,13 +73,29 @@ public sealed partial class WindowsPortEnumerator : IPortEnumerator
             }
 
             var args = new object?[] { new[] { ParentKey }, null };
+            // args are positional in the order of the WMI method signature: [0] = keys (in), [1] = properties (out)
             entity.InvokeMethod("GetDeviceProperties", args);
-            return args[1] is ManagementBaseObject[] properties
-                ? UsbSerial.FromInstanceId(properties.FirstOrDefault(p => p["KeyName"]?.ToString() == ParentKey)?["Data"]?.ToString())
-                : "";
+            if (args[1] is not ManagementBaseObject[] properties)
+            {
+                return ""; // no properties returned: no serial
+            }
+
+            try
+            {
+                return UsbSerial.FromInstanceId(properties.FirstOrDefault(p => p["KeyName"]?.ToString() == ParentKey)?["Data"]?.ToString());
+            }
+            finally
+            {
+                foreach (var property in properties)
+                {
+                    property.Dispose(); // the returned objects are COM backed as well
+                }
+            }
         }
-        catch (Exception ex) when (ex is ManagementException or InvalidCastException or System.Runtime.InteropServices.COMException)
+        catch (Exception ex) when (ex is ManagementException or InvalidOperationException or InvalidCastException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
         {
+            // only "no serial number": the port stays usable by name
+            _log.LogDebug(ex, "serial number of {Instance} not readable", instanceId);
             return "";
         }
     }
