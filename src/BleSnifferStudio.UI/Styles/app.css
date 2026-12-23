@@ -210,3 +210,12 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
   .savebar { padding: 8px; }
   .sb-actions { width: 100%; } .sb-actions button { flex: 1; min-height: 40px; }
 }
+
+/* Paths in the Files block: the text takes the free width and wraps anywhere, the buttons stay at its right edge. */
+.settings-main dl.kv { gap: 8px 16px; }
+.settings-main dl.kv dd { display: flex; align-items: flex-start; gap: 8px; }
+.settings-main dl.kv dd > .mono { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; word-break: normal; }
+.settings-main dl.kv .pathbtns { flex: none; display: inline-flex; gap: 6px; align-items: center; }
+
+/* The search box has its own clear button; hide the browser's second one. */
+.search input::-webkit-search-cancel-button { display: none; }
