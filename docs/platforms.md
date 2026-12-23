@@ -4,7 +4,7 @@
 |---|---|---|
 | Windows desktop | `BleSnifferStudio.App.Windows` (WPF + BlazorWebView, WMI port detection) | built and started in CI (window smoke test); the [checklist](windows-checklist.md) is for a real dongle |
 | Linux desktop (x64, arm64) | `BleSnifferStudio.App.Linux` (Photino.Blazor, WebKitGTK) | built, and started in CI on a virtual X display (UI rendered, screenshot); **never run on a real desktop or a Pi** |
-| macOS desktop (arm64) | `BleSnifferStudio.App.MacOS` (Photino.Blazor, WKWebView) | built in CI; start test on the hosted runner is best effort (see below); **never run on a real Mac** |
+| macOS desktop (arm64) | `BleSnifferStudio.App.MacOS` (Photino.Blazor, WKWebView) | built and ad-hoc signed in CI; the app bundle also started on the hosted macOS runner (UI rendered, screenshot). That start test stays non-blocking (`continue-on-error`, failure shown as a warning) until it has proven stable over more runs; **never run on a real Mac by a person** |
 | macOS desktop (x64) | same project | published, **never started** |
 | Windows / Linux / macOS headless | `BleSnifferStudio.Cli` (`ble-sniffer-studio`) | tested on Linux (x64, arm64) and Windows in CI; Raspberry Pi: [guide](raspberry-pi.md), untested on hardware |
 | any browser | web UI served by the running program | tested with headless Chromium |
@@ -18,7 +18,7 @@ engine in-process: no login, no listener needed (`--no-mcp` still gives a workin
 | | Linux (CI) | macOS (CI) | real hardware |
 |---|---|---|---|
 | port detection | unit tests against a fake sysfs tree (ttyACM and ttyUSB layout), phantom `ttyS*` hidden | unit tests against a hand written ioreg plist (not captured) | **none** |
-| window starts, UI renders | yes, Xvfb, `ui-rendered` + screenshot | best effort start test (non-blocking) | **none** |
+| window starts, UI renders | yes, Xvfb, `ui-rendered` + screenshot | yes on the hosted runner, `ui-rendered` + screenshot (non-blocking step, passed in the runs so far) | **none** |
 | file manager, clipboard, dialogs | command lines unit-tested; no tool is started | command lines unit-tested | **none** |
 | systemd unit, udev rule, install script | `systemd-analyze verify`, shellcheck, dry run into a temp root | n/a | **none** (no Raspberry Pi) |
 | serial access with a dongle | not possible in CI | not possible in CI | **none** |
