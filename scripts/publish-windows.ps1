@@ -22,6 +22,10 @@ function Publish([string]$project, [string]$name, [bool]$selfContained) {
     Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
     dotnet publish (Join-Path $root $project) -c Release -r win-x64 --self-contained:$selfContained -o $dir
     if ($LASTEXITCODE -ne 0) { throw "publish of $project failed" }
+    # The web UI served to browsers needs blazor.web.js next to the WPF exe.
+    if ($project -like "*App.Windows" -and -not (Test-Path (Join-Path $dir "wwwroot/_framework/blazor.web.js"))) {
+        throw "$name is missing wwwroot/_framework/blazor.web.js"
+    }
     $zip = Join-Path $OutDir "$name.zip"
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
     Compress-Archive -Path (Join-Path $dir "*") -DestinationPath $zip
