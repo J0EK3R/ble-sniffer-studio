@@ -43,7 +43,7 @@ prints a message that names this section (and the startup log gets a `watchdog:`
 an unprivileged *user namespace*; Ubuntu 24.04 restricts that by default (`kernel.apparmor_restrict_unprivileged_userns=1`). Check with
 `sysctl kernel.apparmor_restrict_unprivileged_userns` and `journalctl -k | grep -i apparmor | grep -i userns`.
 
-**Remedies, best first. All of them are untested on a real Ubuntu desktop** (CI covers the sysctl route only):
+**Remedies, best first. All of them are untested on a real Ubuntu desktop:**
 
 1. *AppArmor profile for the app* (keeps the restriction for everything else). Save as `/etc/apparmor.d/ble-sniffer-studio` and adjust the path, then
    `sudo apparmor_parser -r /etc/apparmor.d/ble-sniffer-studio`:
@@ -60,7 +60,8 @@ an unprivileged *user namespace*; Ubuntu 24.04 restricts that by default (`kerne
 
 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` switches the sandbox off; the app never sets it and it is not recommended.
 
-**Finding in CI:** SEE_FINDING
+**Finding in CI (2026-12-23):** on the GitHub runners (Ubuntu 24.04, x64 and arm64, `kernel.apparmor_restrict_unprivileged_userns = 1`, WebKitGTK 4.1 from the distribution) the window rendered the UI **without** any relaxation or profile, so the restriction alone does not
+break the web view there. The blank window therefore depends on more than that setting (WebKitGTK / bubblewrap version, a desktop session with its own AppArmor profiles); the cause on a given machine is not established. The watchdog and the remedies are there for the case it happens; the first real report decides which remedy is right.
 
 ## Troubleshooting
 

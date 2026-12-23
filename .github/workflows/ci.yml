@@ -88,23 +88,11 @@ jobs:
           sudo apt-get install -y xvfb xauth imagemagick libgtk-3-0 libwebkit2gtk-4.1-0 libnotify4
       - name: Publish
         run: scripts/publish-linux.sh ${{ matrix.arch }} artifacts
-      # FINDING, informational: what happens on this runner image with the AppArmor restriction of user namespaces still active (the
-      # default of Ubuntu 24.04). The result is written to the log and to a notice; docs/linux.md records it.
-      - name: Window without the AppArmor relaxation (informational)
-        id: restricted
-        continue-on-error: true
-        run: |
-          sysctl kernel.apparmor_restrict_unprivileged_userns || true
-          mkdir -p unpack/restricted && tar -xzf artifacts/ble-sniffer-studio-app-linux-${{ matrix.arch }}.tar.gz -C unpack/restricted
-          SMOKE_TIMEOUT=45 scripts/smoke-unix-app.sh unpack/restricted/ble-sniffer-studio-app --xvfb
-      - name: Report the finding
-        run: echo "::notice title=Window with restricted user namespaces (${{ matrix.arch }})::outcome=${{ steps.restricted.outcome }} (success = the window rendered the UI even with kernel.apparmor_restrict_unprivileged_userns active)"
-      # Ubuntu 24.04 blocks the user namespaces that the WebKit sandbox (bubblewrap) needs; the sandbox itself stays on
-      - name: Relax the user namespace restriction for the real smoke test
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # really starts the self-contained app: window, WebKitGTK, /healthz, the rendered UI, then SIGTERM
       - name: Smoke test of the published window app (Xvfb)
         run: |
+          # the runner keeps Ubuntu's default (restricted user namespaces); the window must work with it, no relaxation is applied
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
           mkdir -p unpack/app && tar -xzf artifacts/ble-sniffer-studio-app-linux-${{ matrix.arch }}.tar.gz -C unpack/app
           scripts/smoke-unix-app.sh unpack/app/ble-sniffer-studio-app --xvfb --screenshot artifacts/screenshot-linux-${{ matrix.arch }}.png
       - name: Smoke test of the published headless program
