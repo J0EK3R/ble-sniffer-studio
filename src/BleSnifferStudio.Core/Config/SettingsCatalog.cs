@@ -88,6 +88,9 @@ public static class SettingsCatalog
     /// <summary>Card: logging.</summary>
     public const string GroupLog = "Logging";
 
+    /// <summary>Card: the two firmware options (the update itself has its own card, <c>Firmware</c>).</summary>
+    public const string GroupFirmware = "Firmware updates";
+
     /// <summary>Card: dissection.</summary>
     public const string GroupDissect = "Protocol dissection";
 
@@ -149,6 +152,9 @@ public static class SettingsCatalog
 
         new("dissect", "enabled", "Protocol dissection", "Connection tracking, field trees and the dissection tools. Off = exactly the 16 original tools.", FieldKind.Bool, ApplyMode.Restart, GroupDissect, s => s.Dissect.Enabled),
         new("dissect", "mqtt_decoded", "Publish decoded summaries to MQTT", "Also publish <base>/decoded/... (needs MQTT and dissection).", FieldKind.Bool, ApplyMode.Immediate, GroupDissect, s => s.Dissect.MqttDecoded),
+
+        new("firmware", "prereleases", "Offer pre-releases", "Also offer pre-releases of the dongle firmware (test versions). Off: only stable releases.", FieldKind.Bool, ApplyMode.Immediate, GroupFirmware, s => s.Firmware.Prereleases),
+        new("firmware", "check_on_start", "Check for a new firmware at start", "Ask GitHub once when the program starts. Never flashes by itself. Off: the network is used only when you press Check for updates.", FieldKind.Bool, ApplyMode.Immediate, GroupFirmware, s => s.Firmware.CheckOnStart),
 
         new("log", "level", "Log level", "How much the program writes to the console, the activity feed and the file.", FieldKind.Choice, ApplyMode.Restart, GroupLog, s => s.Log.Level.ToUpperInvariant(), false, ["DEBUG", "INFO", "WARNING", "ERROR"]),
         new("log", "file", "Log file", "Rotating log file (5 x 1 MB); empty: no file.", FieldKind.Text, ApplyMode.Restart, GroupLog, s => s.Log.File, true),

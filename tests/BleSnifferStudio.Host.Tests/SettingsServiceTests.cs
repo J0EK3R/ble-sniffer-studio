@@ -48,6 +48,21 @@ public class SettingsServiceTests
     }
 
     /// <summary>
+    /// The firmware options apply at once: the running settings follow the saved file, no restart is asked for.
+    /// </summary>
+    [Fact]
+    public async Task FirmwareOptionsApplyAtOnce()
+    {
+        await using var rig = await RigAsync(TempDir());
+        var live = rig.App.Container.Resolve<Settings>();
+        var outcome = await Service(rig).SaveAsync(Values(("firmware.prereleases", "true")), false);
+        Assert.True(outcome.Ok, outcome.Message);
+        Assert.Empty(outcome.Restart);
+        Assert.True(live.Firmware.Prereleases);
+        Assert.False(live.Firmware.CheckOnStart);
+    }
+
+    /// <summary>
     /// Saving creates the file (and folder) when none exists, writes only changed values, validates like the loader, and
     /// marks restart settings as pending; a second save keeps the backup.
     /// </summary>

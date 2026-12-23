@@ -31,6 +31,7 @@ public sealed class SettingsCatalogTests : IDisposable
         {
             ["sniffer"] = typeof(SnifferSettings), ["mcp"] = typeof(McpSettings), ["mqtt"] = typeof(MqttSettings),
             ["log"] = typeof(LogSettings), ["web"] = typeof(WebSettings), ["dissect"] = typeof(DissectSettings),
+            ["firmware"] = typeof(FirmwareSettings),
         };
         var ids = SettingsCatalog.Fields.Select(f => f.Id).ToHashSet();
         foreach (var (section, type) in sections)

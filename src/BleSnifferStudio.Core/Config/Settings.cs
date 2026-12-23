@@ -302,6 +302,23 @@ public sealed class DissectSettings
 }
 
 /// <summary>
+/// <c>[firmware]</c> section (new in Studio): the dongle firmware update. Nothing here makes the studio use the network by
+/// itself except <see cref="CheckOnStart"/>, and that only checks.
+/// </summary>
+public sealed class FirmwareSettings
+{
+    /// <summary>
+    /// Offer pre-releases of the dongle firmware as well.
+    /// </summary>
+    public bool Prereleases { get; set; }
+
+    /// <summary>
+    /// Ask GitHub once at start whether a newer firmware exists (never flashes).
+    /// </summary>
+    public bool CheckOnStart { get; set; }
+}
+
+/// <summary>
 /// Where the effective access token comes from.
 /// </summary>
 public enum TokenSource
@@ -353,6 +370,11 @@ public sealed class Settings
     /// <c>[dissect]</c>.
     /// </summary>
     public DissectSettings Dissect { get; set; } = new();
+
+    /// <summary>
+    /// <c>[firmware]</c>.
+    /// </summary>
+    public FirmwareSettings Firmware { get; set; } = new();
 
     /// <summary>
     /// The resolved MCP bearer token (null = authentication disabled or MCP off).
