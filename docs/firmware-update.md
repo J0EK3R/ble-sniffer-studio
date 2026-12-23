@@ -20,6 +20,15 @@ and verifies it, and flashes it onto one dongle. It works in the browser UI and 
 
 ![Done](images/firmware-done.png)
 
+## The result of a flash
+
+Directly above the list of steps a banner states the outcome: success ("Update successful: dongle d2 now runs firmware 2.2.1 (was 2.2.0)",
+`role=status`) or failure (message and hint, `role=alert`). It is scrolled into view, stays until **Dismiss** or the next flash, and for a
+local file shows the version the dongle reports. About 10 s after the drive has vanished without a serial port the steps say that replugging
+is safe now (never while the drive is still there). If the run ended with "did not come back" and the dongle of that run connects later, the
+service notices it when the view is built (no extra thread) and the banner becomes a success (expected version) or a clear mismatch message.
+Every activity log line of a failure names the step at which the flash ended.
+
 ## What is checked, and when
 
 | Before anything is written | How |
@@ -55,7 +64,7 @@ dongle continues as before. If a flash fails, the port of the dongle is taken ag
 | The drive is not the nRF52840 MDK USB Dongle / more than one drive appeared | Unplug the other devices and flash again. |
 | Copying to the drive failed | The dongle is still in the bootloader and cannot be damaged. Retry, or copy the saved file by hand. |
 | The drive disappeared during the copy | Replug the dongle, press the button and flash again. The bootloader is never overwritten. |
-| The dongle did not come back within 30 s | Unplug and replug. If a UF2BOOT drive shows up, copy the file again. |
+| The dongle did not come back within 30 s | Unplug and replug. If a UF2BOOT drive shows up, copy the file again. In a virtual machine the likely cause is a USB pass-through by vendor/product id (the bootloader uses another id than the firmware): pass the dongle through by USB port. |
 | The dongle reports X instead of Y after flashing | Flash again; if it persists, copy the file by hand and report it. |
 
 A copy error that arrives when the drive vanishes after the whole file was written counts as success (the bootloader restarts by itself once

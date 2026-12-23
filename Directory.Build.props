@@ -9,7 +9,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>BleSnifferStudio</RootNamespace>
-    <Version>0.6.1</Version>
+    <Version>0.6.2</Version>
     <Authors>J0EK3R</Authors>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>

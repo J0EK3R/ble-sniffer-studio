@@ -103,7 +103,7 @@ public static class Hints
         FirmwareError.WrongBoard or FirmwareError.AmbiguousDrive => "Unplug the other devices and retry.",
         FirmwareError.CopyFailed => "The dongle is still in the bootloader and cannot be damaged. Retry the copy, or copy the saved file by hand.",
         FirmwareError.CopyInterrupted => "Replug the dongle, press the button and retry. The bootloader itself is never overwritten.",
-        FirmwareError.NoReturn => "Unplug and replug it. If a UF2BOOT drive shows up, copy the file again.",
+        FirmwareError.NoReturn => "Unplug and replug it. If a UF2BOOT drive shows up, copy the file again. In a virtual machine the likely cause is a USB pass-through by vendor/product id: the bootloader uses another id than the firmware, so pass the dongle through by USB port.",
         FirmwareError.WrongVersion => "Flash again; if it persists, copy the file by hand and report it.",
         FirmwareError.Busy => "Wait until it has finished.",
         FirmwareError.Cancelled => "Nothing was changed on the dongle.",

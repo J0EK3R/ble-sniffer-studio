@@ -42,8 +42,11 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
     private CancellationTokenSource? _flashCts;
 
     // The state of the running or last flash (guarded by _lock).
-    private sealed class RunState(string dongleId, string packageId)
+    private sealed class RunState(string dongleId, string packageId, string? oldVersion, string? expectedVersion)
     {
+        public string? OldVersion { get; } = oldVersion;
+        public string? ExpectedVersion { get; } = expectedVersion;
+        public FirmwareLateView? Late { get; set; }
         public string DongleId { get; } = dongleId;
         public string PackageId { get; } = packageId;
         public bool Running { get; set; } = true;
@@ -76,11 +79,30 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
             {
                 Releases = [.. _check.Releases.Select(r => r with { Downloaded = _packages.ContainsKey(r.Version) })],
             };
+            NoteLateReturn();
             var run = _run is null ? null : new FirmwareRunView(_run.DongleId, _run.PackageId, _run.Running, [.. _run.Steps],
-                _run.Running ? _run.Steps.LastOrDefault()?.Step : null, _run.Failure, _run.Result);
+                _run.Running ? _run.Steps.LastOrDefault()?.Step : null, _run.Failure, _run.Result, _run.OldVersion, _run.ExpectedVersion, _run.Late);
             return new FirmwareView(dongles, StudioInfo.Version, settings.Firmware.Prereleases, check, [.. _packages.Values.Select(ToView).OrderByDescending(p => p.Version)], run,
                 _busy.CurrentCount == 0, store.Root);
         }
+    }
+
+    // A flash that ended with "the dongle did not come back" is revisited whenever the view is built (the card asks a few times
+    // per second, so no thread of our own is needed): once the dongle of that run is connected with a version, the late outcome
+    // is recorded. Called with the lock held.
+    private void NoteLateReturn()
+    {
+        if (_run is not { Running: false, Late: null, Failure.Code: FirmwareError.NoReturn } run
+            || engine.Units.FirstOrDefault(u => u.Id == run.DongleId) is not { } unit
+            || unit.Link.State != LinkStates.Connected || unit.Link.FwVersion is not { } version)
+        {
+            return;
+        }
+
+        var matches = run.ExpectedVersion is null ? version != run.OldVersion : version == run.ExpectedVersion;
+        run.Late = new FirmwareLateView(version, matches);
+        activity.AddLine($"firmware: dongle {run.DongleId} came back late and runs {version} (was {run.OldVersion ?? "unknown"}, expected {run.ExpectedVersion ?? "a local file"})"
+            + (matches ? "" : ": the update did not take effect"));
     }
 
     /// <inheritdoc />
@@ -237,7 +259,7 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
             return new FirmwareOutcome(false, "The dongle or the firmware file is not known (any more).", "Reload the page and choose again.");
         }
 
-        var state = new RunState(dongleId, packageId);
+        var state = new RunState(dongleId, packageId, unit.Link.FwVersion, package.ExpectedVersion);
         var cts = new CancellationTokenSource();
         lock (_lock)
         {
@@ -271,7 +293,7 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
                 state.Result = result;
             }
 
-            activity.AddLine($"firmware: dongle {unit.Id} now runs {result.NewVersion}");
+            activity.AddLine($"firmware: dongle {unit.Id} now runs {result.NewVersion} (was {result.OldVersion ?? "unknown"}), flash finished successfully");
         }
         catch (FirmwareException ex)
         {
@@ -283,7 +305,7 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
                 state.Failure = new FirmwareFailureView(ex.Code, ex.Message, hint);
             }
 
-            activity.AddLine($"firmware: flashing dongle {unit.Id} failed: {ex.Message}");
+            activity.AddLine($"firmware: flashing dongle {unit.Id} failed at step {StepOf(state)}: {ex.Message}");
             log.LogWarning("firmware flash failed: {Code} {Message}", ex.Code, ex.Message);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -293,6 +315,7 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
                 state.Failure = new FirmwareFailureView(FirmwareError.CopyFailed, "The update stopped unexpectedly: " + ex.Message, "Check the dongle; replug it if it does not come back.");
             }
 
+            activity.AddLine($"firmware: flashing dongle {unit.Id} stopped unexpectedly at step {StepOf(state)}: {ex.Message}");
             log.LogError(ex, "firmware flash crashed");
         }
         finally
@@ -305,6 +328,15 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
 
             cts.Dispose();
             _busy.Release();
+        }
+    }
+
+    // The step a run had reached (the last one reported), for the activity log.
+    private string StepOf(RunState state)
+    {
+        lock (_lock)
+        {
+            return state.Steps.LastOrDefault()?.Step.ToString() ?? "start";
         }
     }
 

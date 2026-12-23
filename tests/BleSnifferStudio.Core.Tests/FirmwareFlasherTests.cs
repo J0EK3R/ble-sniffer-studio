@@ -275,6 +275,39 @@ public sealed class FirmwareFlasherTests : IAsyncDisposable
         Assert.True(result.VersionVerified);
     }
 
+    // A flasher that tells the user after 500 ms without a port (the real time is 10 s).
+    private static FirmwareFlasher WithHint(EngineRig rig, ExtraDrives locator) => new(locator, rig.Engine, new FlashTimings
+    {
+        CommandDrive = TimeSpan.FromSeconds(2), GuidedDrive = TimeSpan.FromSeconds(3), Vanish = TimeSpan.FromMilliseconds(300),
+        Return = TimeSpan.FromSeconds(2), ReplugHint = TimeSpan.FromMilliseconds(500), Poll = TimeSpan.FromMilliseconds(10),
+    });
+
+    [Fact]
+    public async Task AfterTheDriveVanishedWithoutAPortTheUserIsToldThatReplugIsSafe()
+    {
+        var (rig, locator, _) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.NeverReturns = true;
+        var progress = new Progress();
+
+        Assert.Equal(FirmwareError.NoReturn, await FailureOf(WithHint(rig, locator).RunAsync(rig.Engine.Primary, SimulatedFirmware.Package("2.3.0"), progress.Report, CancellationToken.None)));
+
+        var waiting = progress.Steps.Where(s => s.Step == FlashStep.WaitingForDongle).ToList();
+        Assert.Equal(2, waiting.Count);
+        Assert.Contains("safe now to unplug", waiting[1].Text);
+    }
+
+    [Fact]
+    public async Task WhileTheDriveIsStillThereNoReplugHintIsGiven()
+    {
+        var (rig, locator, _) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.StayInBootloader = true; // the drive does not vanish after the copy
+        var progress = new Progress();
+
+        Assert.Equal(FirmwareError.NoReturn, await FailureOf(WithHint(rig, locator).RunAsync(rig.Engine.Primary, SimulatedFirmware.Package("2.3.0"), progress.Report, CancellationToken.None)));
+
+        Assert.DoesNotContain(progress.Steps, s => s.Text.Contains("safe now"));
+    }
+
     [Fact]
     public async Task AWrongVersionAfterFlashingIsReported()
     {
