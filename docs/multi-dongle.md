@@ -38,6 +38,14 @@ removing and enabling needs a restart. "Save as startup configuration" on the Co
 
 `--simulate-dongles N` starts N simulated dongles (implies `--simulate`) without a config file.
 
+## Screenshots
+
+Three simulated dongles (`--simulate-dongles 3`; the simulated dongles all hear the same traffic, so most frames count as duplicates):
+
+![Live list with the dongle column](images/live-dongles.png)
+
+![Dongles page](images/dongles.png)
+
 ## Recipes
 
 1. **Three advertising channels, no gaps.** Three dongles, `adv_channels` 37, 38 and 39, `dwell_ms = 0`. The Dongles page
