@@ -93,6 +93,8 @@ Safety: raw HTML in a topic is shown as text, links keep their target only when 
 `http(s)` address, images are replaced by their text, and the topic of an address is only a key into the embedded set (no file access).
 Rules for authors and the list of tests: [help/README.md](help/README.md).
 
+![Help topic of the Live page, dark](images/help-dark.png)
+
 ## Web access and login
 
 Without a token the web UI is only offered on loopback (`--no-auth`). With a token the browser first shows a login
