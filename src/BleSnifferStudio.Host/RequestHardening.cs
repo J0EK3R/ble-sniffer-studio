@@ -11,12 +11,18 @@ namespace BleSnifferStudio.Host;
 public static class RequestHardening
 {
     /// <summary>
-    /// Adds <c>Referrer-Policy: no-referrer</c> (a login link in the address bar is never sent on) and
-    /// <c>X-Frame-Options: DENY</c> (no framing of the UI). The desktop window does not use HTTP and is not affected.
+    /// Adds <c>Referrer-Policy: same-origin</c> (nothing is sent to other sites, so a login link in the address bar
+    /// never leaves) and <c>X-Frame-Options: DENY</c> (no framing of the UI). The desktop window does not use HTTP and
+    /// is not affected.
     /// </summary>
+    /// <remarks>
+    /// <c>no-referrer</c> must not be used: it makes the browser send <c>Origin: null</c> with form posts, which the
+    /// origin check (correctly) refuses, so login, logout and "new token" would fail. With <c>same-origin</c> the own
+    /// forms carry their real Origin while cross-site requests carry no referrer at all.
+    /// </remarks>
     public static void AddHeaders(HttpResponse response)
     {
-        response.Headers["Referrer-Policy"] = "no-referrer";
+        response.Headers["Referrer-Policy"] = "same-origin";
         response.Headers["X-Frame-Options"] = "DENY";
     }
 

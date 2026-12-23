@@ -125,11 +125,11 @@ public sealed class HardeningTests
         await using var rig = await HostRig.StartAsync(web: true);
         using var health = await rig.Http.GetAsync("/healthz");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
-        Assert.Equal("no-referrer", health.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Equal("same-origin", health.Headers.GetValues("Referrer-Policy").Single());
         Assert.Equal("DENY", health.Headers.GetValues("X-Frame-Options").Single());
 
         using var login = await rig.Http.GetAsync("/login");
-        Assert.Equal("no-referrer", login.Headers.GetValues("Referrer-Policy").Single());
+        Assert.Equal("same-origin", login.Headers.GetValues("Referrer-Policy").Single());
 
         foreach (var host in new[] { "evil.example", "evil.example:80", "127.0.0.2" })
         {
