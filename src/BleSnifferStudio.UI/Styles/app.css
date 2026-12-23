@@ -60,6 +60,8 @@ table.grid tbody tr { cursor: pointer; }
 pre.hex { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; background: var(--row-alt); padding: 8px; border-radius: 6px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
 .card { border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; background: var(--panel); }
+.card.wide { grid-column: 1 / -1; } /* tables inside: the card takes the whole row of the card grid */
+.card ol, .card ul { margin: 4px 0 8px 0; padding-left: 22px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
 .login { max-width: 360px; margin: 12vh auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }
 .login input { width: 100%; margin: 8px 0; }

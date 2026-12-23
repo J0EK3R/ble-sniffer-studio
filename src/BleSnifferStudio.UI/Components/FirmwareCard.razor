@@ -4,8 +4,8 @@
    summary and pressed "Flash now". The work itself is done by IFirmwareAccess; this card only shows its state and asks. *@
 @using BleSnifferStudio.Firmware
 @using BleSnifferStudio.UI.Help
-@using Microsoft.AspNetCore.Components.Forms
-<div class="card settings-card" id="card-firmware">
+@inject IJSRuntime JS
+<div class="card settings-card wide" id="card-firmware">
     <h3>@HelpContext.CardFirmware <HelpLink Caption="@HelpContext.CardFirmware" /></h3>
     @if (Studio.Firmware is null || _view is null)
     {
@@ -52,7 +52,7 @@
         }
         <div class="toolbar">
             <button type="button" class="primary" @onclick="Check" disabled="@_view.Busy">Check for updates</button>
-            <label class="btn">Use a local .uf2 file <InputFile OnChange="Upload" accept=".uf2" disabled="@_view.Busy" aria-label="local firmware file" /></label>
+            <label class="btn">Use a local .uf2 file <input type="file" id="firmware-file" accept=".uf2" @onchange="Upload" disabled="@_view.Busy" aria-label="local firmware file" /></label>
         </div>
         @if (_view.Check is { } check)
         {
@@ -177,18 +177,39 @@
         Say(await Studio.Firmware!.DownloadAsync(version));
     }
 
-    // The browser sends the file; the service reads at most 1 MiB of it and refuses anything that is not a valid image.
-    private async Task Upload(InputFileChangeEventArgs e)
+    /// <summary>The file the user chose in the page: name and size (the content is read by <see cref="Upload"/> in chunks).</summary>
+    public sealed record FilePick(string Name, long Size);
+
+    // Largest piece one JavaScript call carries: the SignalR message limit of the circuit is 32 KB, a piece is base64 coded.
+    private const int ChunkBytes = 16 * 1024;
+
+    // The file is read in the browser in small pieces (the framework's own file stream is not used: it needs a stream channel
+    // that this host's service scope does not provide). The service reads at most 1 MiB and refuses anything that is no valid image.
+    private async Task Upload()
     {
-        try
+        var pick = await JS.InvokeAsync<FilePick?>("studio.pickFile", "firmware-file");
+        if (pick is null)
         {
-            await using var stream = e.File.OpenReadStream(FirmwareLimits.MaxImageBytes + 512);
-            Say(await Studio.Firmware!.ImportAsync(e.File.Name, stream));
+            return;
         }
-        catch (IOException)
+
+        if (pick.Size > FirmwareLimits.MaxImageBytes)
         {
             Say(new FirmwareOutcome(false, "The file is larger than 1 MiB.", "Nothing was written. Use a .uf2 file made for this dongle."));
+            await JS.InvokeVoidAsync("studio.clearFile", "firmware-file");
+            return;
         }
+
+        using var content = new MemoryStream();
+        for (long offset = 0; offset < pick.Size; offset += ChunkBytes)
+        {
+            var piece = await JS.InvokeAsync<string>("studio.readChunk", "firmware-file", offset, ChunkBytes);
+            content.Write(Convert.FromBase64String(piece));
+        }
+
+        content.Position = 0;
+        await JS.InvokeVoidAsync("studio.clearFile", "firmware-file"); // the same file can be chosen again
+        Say(await Studio.Firmware!.ImportAsync(pick.Name, content));
     }
 
     private void AskFlash(string dongleId)
@@ -202,6 +223,10 @@
         var outcome = Studio.Firmware!.StartFlash(_askDongle!, _packageId!);
         _askDongle = null;
         Say(outcome);
+        if (outcome.Ok)
+        {
+            _message = null; // the progress block below tells the rest
+        }
     }
 
     private bool PastPointOfNoReturn(FirmwareRunView run) => run.Steps.Any(s => s.Step >= FlashStep.Copying);

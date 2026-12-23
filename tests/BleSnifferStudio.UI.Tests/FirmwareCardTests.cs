@@ -5,7 +5,6 @@ using BleSnifferStudio.Firmware;
 using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.UI.Components;
 using Bunit;
-using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -189,7 +188,7 @@ public sealed class FirmwareCardTests : BunitContext
         Assert.True(cut.Find("button.primary").HasAttribute("disabled")); // check
         Assert.True(cut.Find("tr[data-dongle=d1] button").HasAttribute("disabled"));
         Assert.Contains("Another firmware operation", cut.Find("tr[data-dongle=d1] button").GetAttribute("title"));
-        Assert.True(cut.Find("input[type=file]").HasAttribute("disabled"));
+        Assert.True(cut.Find("#firmware-file").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -203,15 +202,35 @@ public sealed class FirmwareCardTests : BunitContext
     }
 
     [Fact]
-    public async Task ALocalFileIsHandedToTheService()
+    public async Task ALocalFileIsReadInPiecesAndHandedToTheService()
     {
         var (cut, fake) = await RenderAsync();
+        var content = new byte[40_000]; // three pieces of 16 KiB
+        JSInterop.Setup<FirmwareCard.FilePick?>("studio.pickFile", "firmware-file").SetResult(new FirmwareCard.FilePick("my.uf2", content.Length));
+        var offsets = new List<long>();
+        JSInterop.Setup<string>("studio.readChunk", i => { offsets.Add((long)i.Arguments[1]!); return true; })
+            .SetResult(Convert.ToBase64String(new byte[16 * 1024]));
+        JSInterop.SetupVoid("studio.clearFile", "firmware-file").SetVoidResult();
 
-        cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(new byte[512], "my.uf2"));
+        cut.Find("#firmware-file").Change("C:\\fakepath\\my.uf2");
 
         cut.WaitForAssertion(() => Assert.Equal(["my.uf2"], fake.Imports));
+        Assert.Equal([0L, 16384L, 32768L], offsets);
         Assert.Contains("The file is valid", cut.Find("#firmware-message").TextContent);
         Assert.Contains("local file", cut.Markup);
+    }
+
+    [Fact]
+    public async Task ALocalFileOverOneMebibyteIsRefusedWithoutReadingIt()
+    {
+        var (cut, fake) = await RenderAsync();
+        JSInterop.Setup<FirmwareCard.FilePick?>("studio.pickFile", "firmware-file").SetResult(new FirmwareCard.FilePick("big.uf2", 2_000_000));
+        JSInterop.SetupVoid("studio.clearFile", "firmware-file").SetVoidResult();
+
+        cut.Find("#firmware-file").Change("x");
+
+        cut.WaitForAssertion(() => Assert.Contains("larger than 1 MiB", cut.Find("#firmware-message").TextContent));
+        Assert.Empty(fake.Imports);
     }
 
     private static FirmwareRunView Run(bool running, FlashStep[] steps, FirmwareFailureView? failure = null, FlashResult? result = null) =>

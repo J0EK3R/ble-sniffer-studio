@@ -36,11 +36,24 @@ public sealed class SimulatedSetup : IAsyncDisposable
         if (count < 2)
         {
             var single = new SimulatedDongle();
-            return new SimulatedSetup(new SimulationModule(single), [new SimulatedTraffic(single)]);
+            return new SimulatedSetup(DemoUpdate(new SimulationModule(single), [single]), [new SimulatedTraffic(single)]);
         }
 
         var set = new SimulatedDongleSet(count);
-        return new SimulatedSetup(new SimulationModule(set), [.. set.Dongles.Select(d => new SimulatedTraffic(d, requireFollow: true))]);
+        return new SimulatedSetup(DemoUpdate(new SimulationModule(set), set.Dongles), [.. set.Dongles.Select(d => new SimulatedTraffic(d, requireFollow: true))]);
+    }
+
+    // Makes the firmware update watchable in --simulate: the "user" presses the button 1.5 s after being asked, and a flashed
+    // dongle needs 1.5 s to come back. The dongles themselves keep the defaults (version 2.1.0, no bootloader command).
+    private static SimulationModule DemoUpdate(SimulationModule module, IReadOnlyList<SimulatedDongle> dongles)
+    {
+        module.Drives.AutoButton = TimeSpan.FromMilliseconds(1500);
+        foreach (var dongle in dongles)
+        {
+            dongle.ReturnDelayMs = 1500;
+        }
+
+        return module;
     }
 
     /// <summary>
