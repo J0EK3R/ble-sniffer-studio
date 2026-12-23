@@ -70,6 +70,13 @@ public static class CliRunner
             return await InitTokenAsync(options.InitToken, stdout, stderr);
         }
 
+        if (options.ShowToken || options.RegenerateToken)
+        {
+            var store = new TokenStore(StudioPaths.DataDir(env));
+            await stdout.WriteLineAsync(options.RegenerateToken ? store.Regenerate() : store.GetOrCreate());
+            return 0;
+        }
+
         Settings settings;
         try
         {
@@ -95,6 +102,7 @@ public static class CliRunner
         {
             await app.StartAsync(stop);
             traffic?.Start();
+            await PrintLoginLinksAsync(app, stderr);
             started?.Invoke(app);
             await Task.Delay(Timeout.Infinite, stop);
         }
@@ -117,6 +125,16 @@ public static class CliRunner
 
         await app.StopAsync();
         return 0;
+    }
+
+    // Tells the operator how to get into the web UI. The links are one-time secrets: they go straight to the error
+    // stream and never through the logger (log file, activity feed).
+    private static async Task PrintLoginLinksAsync(StudioApp app, TextWriter stderr)
+    {
+        foreach (var link in app.CreateLoginLinks(TimeSpan.FromMinutes(60)))
+        {
+            await stderr.WriteLineAsync($"Open this link once to log in (valid 60 minutes): {link}");
+        }
     }
 
     // Platform modules of the CLI: log lines also go to stderr; --simulate swaps the real dongle for the simulated one.

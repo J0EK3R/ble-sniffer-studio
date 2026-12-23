@@ -28,6 +28,11 @@ internal static class LoggingFactory
         {
             b.SetMinimumLevel(level);
             b.AddFilter("Microsoft", LogLevel.Warning); // Kestrel chatter only on problems
+            // an open browser tab of a previous run posts a form the new run cannot validate; the framework recovers by
+            // itself, so its stack trace is only noise
+            // the key ring is a user-only directory (documented); the warning about an unencrypted key ring only alarms
+            b.AddFilter("Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager", LogLevel.Error);
+            b.AddFilter("Microsoft.AspNetCore.Antiforgery.DefaultAntiforgery", LogLevel.None);
             b.AddProvider(new ActivityLogProvider(activity));
             if (console)
             {

@@ -29,6 +29,75 @@ public interface IFileActions
 }
 
 /// <summary>
+/// Puts text on the clipboard of the machine the UI runs on (the desktop shell; a browser uses its own clipboard).
+/// </summary>
+public interface IClipboardService
+{
+    /// <summary>
+    /// Copies <paramref name="text"/>; false when the clipboard could not be opened.
+    /// </summary>
+    Task<bool> CopyAsync(string text);
+}
+
+/// <summary>
+/// What the settings page shows about the access token (never the token itself).
+/// </summary>
+/// <param name="AuthEnabled">False when no token protects MCP and the UI (<c>--no-auth</c> on loopback, or MCP off).</param>
+/// <param name="Source">Short name of the source: environment, file, stored.</param>
+/// <param name="Origin">Where it comes from: the variable, the file path (never the value).</param>
+/// <param name="Masked">First characters of the token and dots.</param>
+/// <param name="CanRegenerate">True for the stored token only.</param>
+/// <param name="BlockedReason">Why regenerate is not possible, when it is not.</param>
+public sealed record TokenView(bool AuthEnabled, string Source, string Origin, string Masked, bool CanRegenerate, string? BlockedReason);
+
+/// <summary>
+/// Token operations for the settings page. Only the UI layer has it: no MCP tool can reach it.
+/// </summary>
+public interface ITokenAccess
+{
+    /// <summary>
+    /// Counts token changes; a page that started under an older number returns to the login.
+    /// </summary>
+    int Generation { get; }
+
+    /// <summary>
+    /// The facts about the token.
+    /// </summary>
+    TokenView View();
+
+    /// <summary>
+    /// The token itself (for Show and Copy).
+    /// </summary>
+    string Reveal();
+
+    /// <summary>
+    /// A one-time login code for another browser, valid for <paramref name="ttl"/>.
+    /// </summary>
+    string CreateLoginCode(TimeSpan ttl);
+
+    /// <summary>
+    /// A one-time ticket that authorises exactly one regenerate form post (the CSRF token of the form).
+    /// </summary>
+    string CreateRegenerateTicket();
+
+    /// <summary>
+    /// True when the token comes from the environment or a token file and can be copied into the store.
+    /// </summary>
+    bool CanAdopt { get; }
+
+    /// <summary>
+    /// Writes the token in use into the store (it stays the same token). Afterwards the environment variable or the
+    /// token file can be removed and every client keeps working.
+    /// </summary>
+    void Adopt();
+
+    /// <summary>
+    /// Replaces the stored token at once (the desktop window has no session cookie to refresh).
+    /// </summary>
+    void RegenerateNow();
+}
+
+/// <summary>
 /// Facts about the running application shown on the status page.
 /// </summary>
 /// <param name="McpUrl">URL of the MCP endpoint, null when MCP is off.</param>
@@ -49,5 +118,9 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// <param name="Files">Local file actions; set by the desktop shell, null in a browser session.</param>
 /// <param name="RefreshMs">Refresh period of every live page in milliseconds; null keeps the page's own period. Tests set a
 /// huge value so that no refresh tick can re-render a page between a lookup and an event.</param>
+/// <param name="Token">Token operations (null without a token service, e.g. in tests).</param>
+/// <param name="Clipboard">Native clipboard of the desktop shell; null in a browser session (the page copies in the browser).</param>
+/// <param name="Desktop">True in the desktop window: no login, no session cookie.</param>
 public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject>? MqttStatus,
-    IStartupConfigSaver? Saver, IFileActions? Files = null, int? RefreshMs = null);
+    IStartupConfigSaver? Saver, IFileActions? Files = null, int? RefreshMs = null, ITokenAccess? Token = null,
+    IClipboardService? Clipboard = null, bool Desktop = false);

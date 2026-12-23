@@ -17,6 +17,7 @@
   <ItemGroup>
     <!-- The stylesheet is embedded and inlined by <StudioStyles />, so no static web asset pipeline is needed. -->
     <EmbeddedResource Include="Styles\app.css" LogicalName="app.css" />
+    <EmbeddedResource Include="Styles\studio.js" LogicalName="studio.js" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BleSnifferStudio.UI.Tests" />

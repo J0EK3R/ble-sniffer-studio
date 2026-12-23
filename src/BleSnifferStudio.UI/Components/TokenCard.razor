@@ -1,0 +1,129 @@
+@* Card "Access token": where it comes from, show, copy (also over plain HTTP), regenerate, login link, take over into the store. *@
+@inject StudioContext Studio
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+<div class="card">
+    <h3>Access token</h3>
+    @if (Studio.Token is not { } access)
+    {
+        <p class="muted">No token service in this session.</p>
+    }
+    else if (!_view!.AuthEnabled)
+    {
+        <p>Authentication is <b>off</b> (@_view.Origin). MCP and the web UI are reachable on this PC only.</p>
+    }
+    else
+    {
+        <p>Source: <b>@_view.Source</b></p>
+        <p class="muted mono">@_view.Origin</p>
+        <p class="mono token">@(_shown ?? _view.Masked)</p>
+        <div class="toolbar">
+            <button type="button" @onclick="ToggleShow">@(_shown is null ? "Show" : "Hide")</button>
+            <button type="button" @onclick="CopyToken">Copy token</button>
+            <button type="button" @onclick="CopyCommand">Copy claude command</button>
+            <button type="button" @onclick="LoginLink">Login link for another browser</button>
+        </div>
+        @if (_view.CanRegenerate)
+        {
+            @if (!_confirm)
+            {
+                <button type="button" @onclick="() => _confirm = true">Regenerate token...</button>
+            }
+            else
+            {
+                <p class="error">This replaces the token. Every MCP client and every browser must use the new token afterwards.</p>
+                <button type="button" class="primary" @onclick="Regenerate">Replace the token</button>
+                <button type="button" @onclick="() => _confirm = false">Cancel</button>
+            }
+        }
+        else
+        {
+            <p class="muted">Cannot be regenerated here: @_view.BlockedReason</p>
+        }
+        @if (access.CanAdopt)
+        {
+            <p class="muted">Take this token over into the stored token file, then remove it from the environment or token_file:
+                clients keep working and the app no longer depends on the start environment.</p>
+            <button type="button" @onclick="Adopt">Take over into the store</button>
+        }
+        @if (_regenerated)
+        {
+            <p class="info">The token was regenerated. Update your MCP clients: use "Copy claude command".</p>
+        }
+        @if (_message is not null)
+        {
+            <p class="@(_failed ? "error" : "info")" role="status">@_message</p>
+        }
+        @if (_fallback is not null)
+        {
+            <input class="mono w-lg" readonly value="@_fallback" aria-label="text to copy by hand" @onfocus="SelectAll" id="copy-fallback" />
+        }
+    }
+</div>
+
+@code {
+    private TokenView? _view;
+    private string? _shown;
+    private string? _message;
+    private string? _fallback;
+    private bool _failed;
+    private bool _confirm;
+    private bool _regenerated;
+
+    protected override void OnInitialized()
+    {
+        _view = Studio.Token?.View();
+        _regenerated = Nav.ToAbsoluteUri(Nav.Uri).Query.Contains("regenerated=1", StringComparison.Ordinal);
+    }
+
+    private void ToggleShow() => _shown = _shown is null ? Studio.Token!.Reveal() : null;
+
+    private Task CopyToken() => CopyAsync(Studio.Token!.Reveal(), "token");
+
+    // The command registers this endpoint in Claude Code; the address is the one this browser reached the app by.
+    private Task CopyCommand() => CopyAsync($"claude mcp add --transport http ble-sniffer {Endpoint()} --header \"Authorization: Bearer {Studio.Token!.Reveal()}\"", "claude command");
+
+    private async Task LoginLink()
+    {
+        var code = Studio.Token!.CreateLoginCode(TimeSpan.FromMinutes(10));
+        await CopyAsync($"{Origin()}/login?code={code}", "login link (valid 10 minutes, works once)");
+    }
+
+    private async Task Regenerate()
+    {
+        _confirm = false;
+        if (Studio.Desktop)
+        {
+            Studio.Token!.RegenerateNow(); // no session cookie in the window: a direct call
+            _view = Studio.Token.View();
+            _shown = null;
+            _regenerated = true;
+            return;
+        }
+
+        // a real form post: only an HTTP response can replace this browser's session cookie
+        await JS.InvokeVoidAsync("studio.post", "/settings/token/regenerate", new Dictionary<string, string> { ["ticket"] = Studio.Token!.CreateRegenerateTicket() });
+    }
+
+    private void Adopt()
+    {
+        Studio.Token!.Adopt();
+        _failed = false;
+        _message = "The token is stored. Remove it from the environment / token_file whenever you like.";
+    }
+
+    // Native clipboard in the desktop window; in a browser the script (clipboard API, or the copy command over plain HTTP).
+    private async Task CopyAsync(string text, string what)
+    {
+        var ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
+        (_failed, _fallback) = ok ? (false, null) : (true, text);
+        _message = ok ? $"Copied the {what} to the clipboard." : $"The browser refused to copy. Select the text below and press Ctrl+C ({what}).";
+    }
+
+    private Task SelectAll() => JS.InvokeVoidAsync("eval", "document.getElementById('copy-fallback').select()").AsTask();
+
+    // Scheme, host and port the browser (or, in the window, the listener) is reached by.
+    private string Origin() => Studio.Desktop && Studio.Info.McpUrl is { } mcp ? new Uri(mcp).GetLeftPart(UriPartial.Authority) : Nav.BaseUri.TrimEnd('/');
+
+    private string Endpoint() => Origin() + "/mcp";
+}

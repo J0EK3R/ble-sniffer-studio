@@ -1,11 +1,19 @@
-/* ble-sniffer-studio UI. Colours follow the OS (prefers-color-scheme); layout is a nav column + content + status bar. */
+/* ble-sniffer-studio UI. Colours follow the OS (prefers-color-scheme) unless the user chose dark or light; layout is a nav column + content + status bar. */
 :root {
   --bg: #f6f7f9; --panel: #ffffff; --text: #1d2330; --muted: #667085; --border: #d8dce3; --accent: #2563eb;
   --accent-text: #ffffff; --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --row-alt: #f1f3f7; --mark: #fff4c2; --conn: #e0ecff;
   --font: system-ui, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
+/* dark palette: chosen explicitly (data-theme="dark" on <html>, set before painting by the head script) or, without a
+   choice, by the system */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #11151c; --panel: #1a202b; --text: #e6e9ef; --muted: #98a2b3; --border: #2e3645; --accent: #5b8def;
+  --accent-text: #0b1020; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --row-alt: #1f2633; --mark: #4a4015; --conn: #1c2b4a;
+}
+:root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #11151c; --panel: #1a202b; --text: #e6e9ef; --muted: #98a2b3; --border: #2e3645; --accent: #5b8def;
     --accent-text: #0b1020; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --row-alt: #1f2633; --mark: #4a4015; --conn: #1c2b4a;
   }

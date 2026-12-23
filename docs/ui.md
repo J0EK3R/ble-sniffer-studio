@@ -38,11 +38,31 @@ Vendor advertising decoded (display filter `mouldking || powerbox`, simulated da
 
 ![Connections (simulated data)](images/connections.png)
 
+## Settings page
+
+**Access token.** Shows where the token comes from (stored, environment, token file) with its full path, the first
+characters masked, and buttons Show, Copy token, Copy claude command (the `claude mcp add` line for the address the
+browser used), Login link for another browser, Regenerate (stored token only, with confirmation) and, for a token from
+the environment or a file, Take over into the store. Regenerating invalidates the old token for MCP and every
+browser session at once; the browser that regenerated stays logged in, other open tabs return to the login. The
+desktop window uses the Windows clipboard directly.
+
+**Copying over plain HTTP.** Browsers only offer the clipboard API on `localhost` and HTTPS. On a LAN address the page uses
+the browser's copy command instead (a selected hidden text field); if even that is refused the text is shown in a
+field for Ctrl+C.
+
+**Appearance.** Like the system (default), Light or Dark. It applies at once and is remembered per browser (and by the
+desktop window). A small script in the head of every page applies the choice before the first paint, so a dark choice
+never flashes white while the page loads.
+
 ## Web access and login
 
 Without a token the web UI is only offered on loopback (`--no-auth`). With a token the browser first shows a login
-page; the token is exchanged for a signed session cookie (HttpOnly, SameSite strict, 7 days). Failed logins are
-limited to 5 per minute and client. Pages, the `/_blazor` connection, framework files and downloads need the
+page; the token is exchanged for a signed session cookie (HttpOnly, SameSite strict, 7 days). The CLI prints a
+**login link** at startup (`http://<host>:<port>/login?code=...`) directly to the error stream, never to a log file: the
+code is valid 60 minutes and works once. Opening the link only shows a "Log in" button (so link previews cannot use
+it up); the Settings page creates further links (10 minutes). Failed logins and wrong codes are limited to 5 per minute
+and client. Pages, the `/_blazor` connection, framework files and downloads need the
 cookie; `/mcp` keeps the bearer token and `/healthz` stays open. A browser supplied `Origin` must match the `Host`.
 There is no TLS: use loopback, a trusted LAN or a reverse proxy.
 

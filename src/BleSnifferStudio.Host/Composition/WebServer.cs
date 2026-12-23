@@ -43,7 +43,7 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
         var web = settings.Web.Enabled;
         if (web)
         {
-            builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider(); // no key files on disk
+            AddDataProtection(builder.Services);
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.WebHost.UseStaticWebAssets(); // framework scripts (_framework/blazor.web.js) from the build manifest
         }
@@ -88,6 +88,34 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
 
         _app = app;
         listener.Port = new Uri(app.Urls.First().Replace("[::]", "localhost").Replace("0.0.0.0", "localhost")).Port;
+    }
+
+    // Keys of the antiforgery tokens: kept in the data directory so that a page opened before a restart still works
+    // afterwards; without a data directory (tests) they only live in memory.
+    private void AddDataProtection(IServiceCollection services)
+    {
+        var protection = services.AddDataProtection().SetApplicationName("ble-sniffer-studio");
+        if (settings.DataDir is null)
+        {
+            protection.UseEphemeralDataProtectionProvider();
+            return;
+        }
+
+        var keys = Path.Combine(settings.DataDir, "keys");
+        if (OperatingSystem.IsWindows())
+        {
+            Directory.CreateDirectory(keys);
+        }
+        else
+        {
+            Directory.CreateDirectory(keys, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); // private to the user
+        }
+
+        protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
+        if (OperatingSystem.IsWindows())
+        {
+            protection.ProtectKeysWithDpapi(); // only this Windows user can read the keys
+        }
     }
 
     /// <summary>

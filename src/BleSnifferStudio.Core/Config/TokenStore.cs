@@ -58,6 +58,17 @@ public sealed class TokenStore(string directory)
         }
     }
 
+    /// <summary>
+    /// Stores <paramref name="token"/> as it is (taking over a token that came from the environment or a token file).
+    /// </summary>
+    public void Set(string token)
+    {
+        lock (_lock)
+        {
+            Write(token.Trim());
+        }
+    }
+
     // 256 bit random, hex.
     private static string NewToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
 

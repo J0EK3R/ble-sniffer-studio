@@ -14,8 +14,10 @@ namespace BleSnifferStudio.Host;
 /// <summary>
 /// Request handler of the MCP endpoint.
 /// </summary>
-public sealed class McpHttp(McpDispatcher dispatcher, string? token)
+public sealed class McpHttp(McpDispatcher dispatcher, string? initialToken)
 {
+    private volatile string? _token = initialToken;
+
     /// <summary>
     /// Largest accepted request body.
     /// </summary>
@@ -26,6 +28,11 @@ public sealed class McpHttp(McpDispatcher dispatcher, string? token)
 
     private static readonly byte[] NotFound = Encoding.ASCII.GetBytes("{\"error\":\"not found\"}");
     private static readonly byte[] PostOnly = Encoding.ASCII.GetBytes("{\"error\":\"POST only\"}");
+
+    /// <summary>
+    /// Replaces the bearer token (regenerate in the UI): clients with the old one get 401 from now on.
+    /// </summary>
+    public void SetToken(string? token) => _token = token;
 
     /// <summary>
     /// Handles one request.
@@ -123,7 +130,7 @@ public sealed class McpHttp(McpDispatcher dispatcher, string? token)
     // Bearer token check in constant time (hashing equalises the lengths); no token configured = auth off.
     private bool Authorised(HttpRequest request)
     {
-        if (token is null)
+        if (_token is not { } token)
         {
             return true;
         }

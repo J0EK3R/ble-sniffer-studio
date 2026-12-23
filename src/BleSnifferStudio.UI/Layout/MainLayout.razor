@@ -1,5 +1,8 @@
 @inherits LayoutComponentBase
+@implements IDisposable
 @inject StudioContext Studio
+@inject IJSRuntime JS
+@inject NavigationManager Nav
 <StudioStyles />
 <div class="app">
     <nav class="nav">
@@ -10,6 +13,7 @@
         <NavLink href="configure">Configure</NavLink>
         <NavLink href="recordings">Recordings</NavLink>
         <NavLink href="status">Status</NavLink>
+        <NavLink href="settings">Settings</NavLink>
         @if (Studio.Info.AuthRequired)
         {
             <form method="post" action="/logout"><button type="submit">Log out</button></form>
@@ -18,3 +22,51 @@
     <main class="content">@Body</main>
     <StatusBar />
 </div>
+
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private int _generation;
+
+    protected override void OnInitialized() => _generation = Studio.Token?.Generation ?? 0;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        await JS.InvokeVoidAsync("eval", UiAssets.Js); // clipboard, theme and form helpers (the same in browser and window)
+        if (Studio is { Desktop: false, Info.AuthRequired: true, Token: not null })
+        {
+            _ = WatchTokenAsync(_stop.Token);
+        }
+    }
+
+    // A token regenerated in another tab or window ends this session: go back to the login.
+    private async Task WatchTokenAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                if (Studio.Token!.Generation != _generation)
+                {
+                    await InvokeAsync(() => Nav.NavigateTo("/login", forceLoad: true));
+                    return;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // the layout is gone
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _stop.Dispose();
+    }
+}

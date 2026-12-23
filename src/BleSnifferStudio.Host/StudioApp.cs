@@ -183,11 +183,32 @@ public sealed class StudioApp : IAsyncDisposable
         var scope = _container.BeginLifetimeScope(b =>
         {
             b.Populate(services);
-            b.Register(c => browserContext with { Info = browserContext.Info with { AuthRequired = false }, Files = _container.ResolveOptional<IFileActions>() })
+            b.Register(c => browserContext with
+            {
+                Info = browserContext.Info with { AuthRequired = false }, Files = _container.ResolveOptional<IFileActions>(),
+                Clipboard = _container.ResolveOptional<IClipboardService>(), Desktop = true,
+            })
                 .AsSelf().SingleInstance();
         });
         _desktopScopes.Add(scope);
         return new AutofacServiceProvider(scope);
+    }
+
+    /// <summary>
+    /// Login links for a browser: one new one-time code, one URL per address the listener can be reached by. Empty when
+    /// no login is needed (no token, web UI off). The caller shows them to the operator; they are secrets and must not be logged.
+    /// </summary>
+    /// <param name="ttl">How long the code stays valid.</param>
+    public IReadOnlyList<string> CreateLoginLinks(TimeSpan ttl)
+    {
+        var port = Port;
+        if (!_settings.Web.Enabled || _settings.McpToken is null || port == 0)
+        {
+            return [];
+        }
+
+        var code = _container.Resolve<TokenService>().CreateLoginCode(ttl);
+        return LoginLinks.Hosts(_settings.Mcp.Host, LoginLinks.LocalAddresses(), Environment.MachineName).Select(h => $"http://{h}:{port}/login?code={code}").ToList();
     }
 
     /// <summary>
