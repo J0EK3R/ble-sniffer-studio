@@ -54,6 +54,11 @@ insecure = false
 prefix = "ble-sniffer"
 keepalive = 30
 status_interval_s = 30
+ha_discovery = true              # appear in Home Assistant (device + a few slow sensors); needs enabled = true
+ha_control = false               # let Home Assistant start/stop the capture and recording (anyone who can write to the broker could!)
+ha_discovery_prefix = "homeassistant"  # the discovery prefix of the Home Assistant MQTT integration
+ha_state_interval_s = 10         # frames per second / CRC errors are sent at most this often (5..3600)
+# ha_device_name = "Lab sniffer" # name in Home Assistant, default: "BLE Sniffer <id>"
 
 [mqtt.limits]
 filter = {}                      # same filter object as get_frames; e.g. { crc_ok = true }

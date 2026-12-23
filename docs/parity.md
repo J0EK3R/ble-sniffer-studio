@@ -40,6 +40,7 @@ generated from the Python code.
 | D32 | MCP | additive and only with several dongles: optional `dongle` argument on nine tools, the `list_dongles` tool (last), `dongle` in frames, connections and devices; the single dongle `tools/list` is unchanged |
 | D33 | MQTT | additive and only with several dongles: `dongle` in payloads, retained `dongles/<id>/status` and `availability` topics, a `dongles` list in the status; topics of the frames are unchanged |
 | D34 | recording | with several dongles a pcapng file has one interface per dongle and link type; classic pcap needs one named dongle; single dongle files are byte-identical |
+| D35 | config / MQTT | additive: `[mqtt]` keys `ha_discovery`, `ha_control`, `ha_discovery_prefix`, `ha_state_interval_s`, `ha_device_name` (the Python bridge rejects them) and the topics below `<base>/ha/` plus the Home Assistant discovery document; the existing topics and payloads are unchanged. The Python bridge has no Home Assistant support |
 
 ## Known limits (not fixed, reviewed)
 
