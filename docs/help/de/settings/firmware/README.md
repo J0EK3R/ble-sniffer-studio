@@ -44,6 +44,6 @@ Die Karte Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei
 
 ## Siehe auch
 
-- [Dongle und Aufnahme](../dongle/README.md)
+- [Dongle und Aufnahme](../capture/README.md)
 - [Karte Dongles (mehrere Dongles)](../dongles/README.md)
 - [Dongle wird nicht gefunden / Portname](../../troubleshooting/dongle-not-found/README.md)

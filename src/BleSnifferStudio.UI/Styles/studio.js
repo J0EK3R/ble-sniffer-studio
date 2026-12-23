@@ -82,6 +82,11 @@ window.studio = {
     var input = document.getElementById(id);
     if (input) { input.value = ''; }
   },
+  // Moves the focus to an element by id and scrolls it into view (the settings page takes the operator to a faulty setting).
+  focus: function (id) {
+    var el = document.getElementById(id);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+  },
   historyBack: function () { history.back(); },
   historyForward: function () { history.forward(); },
   helpTop: function () {

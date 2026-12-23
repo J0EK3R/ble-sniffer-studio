@@ -1,8 +1,6 @@
-@* Card "Appearance": dark, light or like the system; applies at once and is remembered by the browser / the window. *@
-@using BleSnifferStudio.UI.Help
+@* Block "Appearance": dark, light or like the system; applies at once and is remembered by the browser / the window. *@
 @inject IJSRuntime JS
-<div class="card">
-    <h3>Appearance <HelpLink Caption="@HelpContext.CardAppearance" /></h3>
+<div>
     <div class="toolbar" role="radiogroup" aria-label="Theme">
         @foreach (var (value, label) in Choices)
         {

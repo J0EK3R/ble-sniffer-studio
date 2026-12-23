@@ -1,10 +1,10 @@
-@* Small "?" link in the header of a card: opens the help topic of that card. *@
-@using BleSnifferStudio.UI.Help
+@* Small "?" link in a heading: opens the help topic of that heading. *@
 <a class="help-link" href="help/@Topic" aria-label="Help: @Caption" title="Help: @Caption">?</a>
 
 @code {
-    /// <summary>The caption of the card; selects the topic.</summary>
-    [Parameter, EditorRequired] public string Caption { get; set; } = "";
+    /// <summary>The help topic to open (for example <c>settings/mqtt</c>).</summary>
+    [Parameter, EditorRequired] public string Topic { get; set; } = "";
 
-    private string Topic => HelpContext.TopicForCard(Caption);
+    /// <summary>Name of the heading, for the tooltip and the screen reader.</summary>
+    [Parameter, EditorRequired] public string Caption { get; set; } = "";
 }

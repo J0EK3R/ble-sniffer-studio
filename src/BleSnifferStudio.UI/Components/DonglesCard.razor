@@ -1,10 +1,10 @@
-@* Card "Dongles": the [[sniffer.dongle]] entries of the config file. Detect finds the connected dongles, Save writes the entries.
-   Port, serial and label changes of an existing entry apply at once; adding, removing and enabling needs a restart. *@
-@using System.Text.RegularExpressions
-@using BleSnifferStudio.UI.Help
+@* Block "Dongle list": the [[sniffer.dongle]] entries of the config file, edited in the shared draft (the save bar writes them).
+   Detect finds the connected dongles. Port, serial and label changes of an existing entry apply at once; adding, removing and
+   enabling needs a restart. *@
+@using BleSnifferStudio.UI.SettingsPanel
 @inject StudioContext Studio
-<div class="card settings-card wide" id="card-dongles">
-    <h3>Dongles <HelpLink Caption="@HelpContext.CardDongles" /></h3>
+@inherits DraftComponent
+<div id="block-dongles">
     @if (Studio.Configuration is null)
     {
         <p class="muted">Settings are not available in this session.</p>
@@ -12,29 +12,29 @@
     else
     {
         <p class="muted">One entry per dongle. Two or more entries switch the application to several dongles (needs a restart). Name a dongle by its
-            serial number (it survives a replug on another port) or by its port.@(_portLocked ? " While entries exist, the port setting of the Dongle card is ignored." : "")</p>
-        @if (_entries.Count > 0)
+            serial number (it survives a replug on another port) or by its port.@(Draft.Entries.Count > 0 ? " While entries exist, the serial port setting under Connection is ignored." : "")</p>
+        @if (Draft.Entries.Count > 0)
         {
             @* One block per entry: labelled fields wrap inside the card instead of forming a table wider than the card. *@
             <div class="dongle-entries" role="list" aria-label="dongle entries">
-            @foreach (var e in _entries)
+            @foreach (var e in Draft.Entries)
             {
-                <div class="dongle-entry" role="listitem" @key="e">
+                <div class="dongle-entry" id="entry-@e.Id" role="listitem" @key="e">
                     <div class="entry-head">
-                        <button type="button" class="icon-btn danger" @onclick="() => Remove(e)" aria-label="Remove @e.Id" title="Remove @e.Id">
+                        <button type="button" class="icon-btn danger" @onclick="() => Draft.RemoveEntry(e)" aria-label="Remove @e.Id" title="Remove @e.Id">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7" />
                             </svg>
                         </button>
                         <strong class="mono">@e.Id</strong>
-                        <label class="check"><input type="checkbox" @bind="e.Enabled" aria-label="enabled @e.Id" /> enabled</label>
+                        <label class="check"><input type="checkbox" checked="@e.Enabled" @onchange="v => e.Enabled = v.Value is true" aria-label="enabled @e.Id" /> enabled</label>
                     </div>
                     <div class="entry-fields">
-                        <label class="field"><span>label</span><input @bind="e.Label" aria-label="label of @e.Id" /></label>
-                        <label class="field"><span>serial</span><input class="mono" @bind="e.Serial" aria-label="serial of @e.Id" /></label>
-                        <label class="field"><span>port</span><input class="mono" @bind="e.Port" aria-label="port of @e.Id" /></label>
+                        <label class="field"><span>label</span><input value="@e.Label" @onchange='v => e.Label = v.Value?.ToString() ?? ""' aria-label="label of @e.Id" /></label>
+                        <label class="field"><span>serial</span><input class="mono" value="@e.Serial" @onchange="v => e.Serial = v.Value?.ToString()" aria-label="serial of @e.Id" /></label>
+                        <label class="field"><span>port</span><input class="mono" value="@e.Port" @onchange="v => e.Port = v.Value?.ToString()" aria-label="port of @e.Id" /></label>
                     </div>
-                    @if (_entries.Count > 1 && IsBlank(e))
+                    @if (Draft.Entries.Count > 1 && IsBlank(e))
                     {
                         <p class="warn-text" role="note">This entry names neither a serial nor a port, so it finds nothing useful next to the other entries. Fill in a serial or a port, or remove it.</p>
                     }
@@ -50,7 +50,6 @@
             <button type="button" @onclick="Detect">Detect dongles</button>
             <button type="button" @onclick="AddEmpty">Add</button>
             <button type="button" @onclick="AddAllDetected" disabled="@(Free.Count == 0)">Add all detected</button>
-            <button type="button" class="primary" @onclick="Save">Save</button>
         </div>
         @if (_detected is not null)
         {
@@ -77,70 +76,45 @@
                 </ul>
             }
         }
-        @if (_removed.Count > 0)
+        @if (Draft.RemovedEntryIds.Count > 0)
         {
-            <p class="warn-text" role="note">Not saved yet: @string.Join(", ", _removed) will be removed when you press Save.</p>
+            <p class="warn-text" role="note">Not saved yet: @string.Join(", ", Draft.RemovedEntryIds) will be removed when you press Save.</p>
         }
-        @if (_warning is not null)
+        @if (Draft.EntriesChangedElsewhere)
         {
-            <p class="warn-text" role="alert">@_warning</p>
-        }
-        @if (_message is not null)
-        {
-            <p class="@(_ok ? "info" : "error")" role="status">@_message</p>
+            <p class="warn-text" role="note">The dongle list was changed in the file in the meantime. Your edits are kept; Save overwrites the file's list.</p>
         }
     }
 </div>
 
 @code {
-    /// <summary>An entry while it is being edited.</summary>
-    private sealed class Edit
-    {
-        public string Id { get; init; } = "";
-        public string Label { get; set; } = "";
-        public string? Serial { get; set; }
-        public string? Port { get; set; }
-        public bool Enabled { get; set; } = true;
-    }
-
-    private readonly List<Edit> _entries = [];
     private List<JsonObject>? _detected;
-    private bool _portLocked;
-    private string? _message;
-    private bool _ok;
-    private string? _warning;
-    private readonly List<string> _removed = [];
-
-    // Detected dongles no entry names yet.
-    private List<JsonObject> Free => [.. (_detected ?? []).Where(c => Owner(c) is null)];
 
     protected override void OnInitialized()
     {
-        if (Studio.Configuration is not { } config)
-        {
-            return;
-        }
-
-        var view = config.DongleEntries();
-        _portLocked = view.PortLocked;
-        _entries.AddRange(view.Entries.Select(e => new Edit { Id = e.Id, Label = e.Label, Serial = e.Serial, Port = e.Port, Enabled = e.Enabled }));
+        Draft.EnsureLoaded();
+        base.OnInitialized();
     }
+
+    // Detected dongles no entry names yet.
+    private List<JsonObject> Free => [.. (_detected ?? []).Where(c => Owner(c) is null)];
 
     // Who uses a detected port: a running dongle, or an entry of this form that names its port or serial.
     private string? Owner(JsonObject candidate)
     {
         var port = candidate["port"]?.ToString();
         var serial = candidate["serial"]?.ToString();
-        return _entries.FirstOrDefault(e => (e.Port is { Length: > 0 } && e.Port == port) || (e.Serial is { Length: > 0 } && e.Serial == serial))?.Id
+        return Draft.Entries.FirstOrDefault(e => (e.Port is { Length: > 0 } && e.Port == port) || (e.Serial is { Length: > 0 } && e.Serial == serial))?.Id
             ?? candidate["claimed_by"]?.ToString();
     }
 
     private void Detect() => _detected = [.. Studio.Engine.ListDongles()["candidates"]?.AsArray().Select(n => n!.AsObject()) ?? []];
 
+    // The first free id d1, d2, ...: an id that was removed in this edit is free again.
     private string NextId()
     {
         var n = 1;
-        while (_entries.Any(e => e.Id == $"d{n}"))
+        while (Draft.Entries.Any(e => e.Id == $"d{n}"))
         {
             n++;
         }
@@ -148,15 +122,15 @@
         return $"d{n}";
     }
 
-    private void AddEmpty() => _entries.Add(new Edit { Id = NextId() });
+    private void AddEmpty() => Draft.AddEntry(new DongleEntry(NextId(), "", null, null, true));
 
     // A detected dongle is named by its serial number when it has one (it survives a replug), else by its port.
     private void AddDetected(JsonObject c)
     {
         var serial = c["serial"]?.ToString();
-        _entries.Add(serial is { Length: > 0 }
-            ? new Edit { Id = NextId(), Serial = serial }
-            : new Edit { Id = NextId(), Port = c["port"]?.ToString() });
+        Draft.AddEntry(serial is { Length: > 0 }
+            ? new DongleEntry(NextId(), "", serial, null, true)
+            : new DongleEntry(NextId(), "", null, c["port"]?.ToString(), true));
     }
 
     private void AddAllDetected()
@@ -168,42 +142,5 @@
     }
 
     // An entry that names neither a serial nor a port.
-    private static bool IsBlank(Edit e) => string.IsNullOrWhiteSpace(e.Serial) && string.IsNullOrWhiteSpace(e.Port);
-
-    // Removing only changes this form; the file changes with Save, so the card says what is pending.
-    private void Remove(Edit e)
-    {
-        _entries.Remove(e);
-        _removed.Add(e.Id);
-    }
-
-    /// <summary>
-    /// Tells whether a text looks like a serial port name (<c>COM8</c>, <c>/dev/ttyACM0</c>, <c>\\.\COM8</c>) and so does not belong into the serial field.
-    /// </summary>
-    internal static bool LooksLikePort(string? text) =>
-        text is { Length: > 0 } && Regex.IsMatch(text.Trim(), @"^(COM\d+|/dev/\S+|\\\\\.\\\S+)$", RegexOptions.IgnoreCase);
-
-    private async Task Save()
-    {
-        _warning = null;
-        if (_entries.FirstOrDefault(e => LooksLikePort(e.Serial)) is { } wrong)
-        {
-            (_ok, _message) = (false, $"Entry {wrong.Id}: \"{wrong.Serial!.Trim()}\" is a port name, not a serial number. Put it into the port field and leave the serial empty.");
-            return; // nothing is saved
-        }
-
-        var entries = _entries.Select(e => new DongleEntry(e.Id, e.Label, e.Serial, e.Port, e.Enabled)).ToList();
-        var outcome = await Studio.Configuration!.SaveDonglesAsync(entries);
-        (_ok, _message) = (outcome.Ok, outcome.Message);
-        if (!outcome.Ok)
-        {
-            return;
-        }
-
-        _removed.Clear(); // the removals are in the file now
-        if (entries.Count > 1 && _entries.Where(IsBlank).Select(e => e.Id).ToList() is { Count: > 0 } blank)
-        {
-            _warning = $"Warning: {string.Join(", ", blank)} names neither a serial nor a port and finds nothing useful next to the other entries. Fill it in or remove it.";
-        }
-    }
+    private static bool IsBlank(EntryEdit e) => string.IsNullOrWhiteSpace(e.Serial) && string.IsNullOrWhiteSpace(e.Port);
 }

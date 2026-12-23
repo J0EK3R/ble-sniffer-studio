@@ -11,7 +11,7 @@ Eine Aufnahme speichert Frames in einer Datei, die Wireshark öffnen kann. Du ka
 
 ## Speichern, was schon da ist
 
-Gib unter **Save the buffer** einen Namen ein, wähle die kind (`ble` oder `xn`) und klicke **Save**. Der Puffer enthält nur die neuesten Frames (standardmäßig 20000, siehe [Dongle und Aufnahme](../../settings/dongle/README.md)).
+Gib unter **Save the buffer** einen Namen ein, wähle die kind (`ble` oder `xn`) und klicke **Save**. Der Puffer enthält nur die neuesten Frames (standardmäßig 20000, siehe [Dongle und Aufnahme](../../settings/capture/README.md)).
 
 ## In Wireshark öffnen
 

@@ -14,7 +14,7 @@ The Recordings page writes frames to files you can open in Wireshark and lists t
 - pcapng keeps your markers as packet comments. Classic pcap does not.
 - With several dongles a pcapng file has one interface per dongle; classic pcap needs one named dongle.
 - If a recording is ended by a write error (for example a full disk), the page and the status bar say so.
-- Files go to the recording directory shown above the list. You can change it in [Dongle and capture](../../settings/dongle/README.md).
+- Files go to the recording directory shown above the list. You can change it in [Dongle and capture](../../settings/capture/README.md).
 
 ## Related
 

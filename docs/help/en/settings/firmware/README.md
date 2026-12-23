@@ -44,6 +44,6 @@ The Firmware card shows which firmware each dongle runs, looks for a newer relea
 
 ## Related
 
-- [Dongle and capture](../dongle/README.md)
+- [Dongle and capture](../capture/README.md)
 - [Dongles card (several dongles)](../dongles/README.md)
 - [Dongle does not show up / port name](../../troubleshooting/dongle-not-found/README.md)

@@ -23,10 +23,11 @@ Die Bedienoberfläche selbst ist englisch. Deshalb stehen die Namen von Seiten, 
 
 ## Karten der Einstellungen
 
+- [Allgemein: Dateien und Speichern](../settings/general/README.md)
 - [Darstellung (hell / dunkel / System)](../settings/appearance/README.md)
 - [MCP und Zugriffstoken](../settings/token/README.md)
 - [MCP- und Web-Listener, LAN-Zugriff](../settings/listener/README.md)
-- [Dongle und Aufnahme](../settings/dongle/README.md)
+- [Dongle und Aufnahme](../settings/capture/README.md)
 - [Karte Dongles (mehrere Dongles)](../settings/dongles/README.md)
 - [MQTT](../settings/mqtt/README.md)
 - [Home Assistant (Erkennung und Steuerung)](../settings/home-assistant/README.md)

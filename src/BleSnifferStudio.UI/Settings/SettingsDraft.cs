@@ -143,6 +143,21 @@ public sealed class SettingsDraft(StudioContext studio)
     }
 
     /// <summary>
+    /// Tells whether a text looks like a serial port name (<c>COM8</c>, <c>/dev/ttyACM0</c>, <c>\\.\COM8</c>) and so does not belong into the serial field.
+    /// </summary>
+    internal static bool LooksLikePort(string? text) =>
+        text is { Length: > 0 } && System.Text.RegularExpressions.Regex.IsMatch(text.Trim(), @"^(COM\d+|/dev/\S+|\\\\\.\\\S+)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Checks what the service cannot know: a port name in the serial field of an entry. Null = fine; otherwise the message and the
+    /// id (<c>dongle:&lt;id&gt;</c>) of the entry at fault.
+    /// </summary>
+    public (string Message, string Id)? ClientCheck() =>
+        Entries.FirstOrDefault(e => LooksLikePort(e.Serial)) is { } wrong
+            ? ($"Entry {wrong.Id}: \"{wrong.Serial!.Trim()}\" is a port name, not a serial number. Put it into the port field and leave the serial empty.", "dongle:" + wrong.Id)
+            : null;
+
+    /// <summary>
     /// Takes the state from the service; edits are dropped. Called once when the scope starts, after a save and by <see cref="Discard"/>.
     /// </summary>
     public void Load()

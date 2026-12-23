@@ -1,20 +1,106 @@
+@* Settings: every setting of the application in one shared draft and one save bar. *@
 @page "/settings"
-@inject StudioContext Studio
-@using BleSnifferStudio.UI.Help
+@inherits StudioComponent
+@using BleSnifferStudio.UI.SettingsPanel
+@inject SettingsDraft Draft
+@inject SettingsViewState View
+@inject IJSRuntime JS
 <h2>Settings</h2>
-<div class="cards">
-    <TokenCard />
-    <ThemeCard />
-    <ConfigInfoCard />
-    <FieldsCard Group="@HelpContext.GroupListener" Topics="@(new[] { "access/mcp", "access/web", "access/token" })" />
-    <FieldsCard Group="@HelpContext.GroupDongle" Topics="@(new[] { "dongles/connection", "capture/recording", "capture/buffer" })" />
-    <DonglesCard />
-    <FieldsCard Group="@HelpContext.GroupMqtt" Topics="@(new[] { "mqtt/broker", "mqtt/topics" })">
-        <Extra Context="values"><MqttExtras Values="values" /></Extra>
-    </FieldsCard>
-    <FieldsCard Group="@HelpContext.GroupHomeAssistant" Topics="@(new[] { "mqtt/home-assistant" })" />
-    <FieldsCard Group="@HelpContext.GroupDissect" Topics="@(new[] { "capture/dissection" })" />
-    <FieldsCard Group="@HelpContext.GroupFirmware" Topics="@(new[] { "dongles/firmware" })" />
-    <FirmwareCard />
-    <FieldsCard Group="@HelpContext.GroupLog" Topics="@(new[] { "general/logging" })" />
+<div class="settings-main">
+    @foreach (var leaf in SettingsTree.Leaves)
+    {
+        <SettingsLeaf Node="@leaf" @key="leaf.Path" />
+    }
 </div>
+<SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="0" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
+
+@code {
+    private string? _focusId;
+
+    protected override int RefreshMs => 2000;
+
+    protected override void OnInitialized()
+    {
+        Draft.EnsureLoaded();
+        Draft.Changed += OnDraftChanged;
+    }
+
+    // The draft changed (an edit, a save): render again, from whatever thread the change came.
+    private void OnDraftChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Takes over what changed in the file outside this page.
+    protected override bool Refresh() => Draft.Reconcile();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusId is { } id)
+        {
+            _focusId = null;
+            await JS.InvokeVoidAsync("studio.focus", id);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Draft.ClientCheck() is { } bad)
+        {
+            Fail(bad.Message, bad.Id);
+            return;
+        }
+
+        var outcome = await Draft.SaveAsync();
+        if (outcome.Ok)
+        {
+            (View.Message, View.MessageOk) = (outcome.Message, true);
+        }
+        else
+        {
+            Fail(outcome.Message, outcome.InvalidId);
+        }
+    }
+
+    // A refused save: say why, and take the operator to the setting at fault.
+    private void Fail(string message, string? id)
+    {
+        (View.Message, View.MessageOk) = (message, false);
+        if (id is not null && Target(id) is { } target)
+        {
+            if (target.Advanced)
+            {
+                View.AdvancedOpen.Add(target.Leaf.Path);
+            }
+
+            _focusId = target.ElementId;
+        }
+    }
+
+    // The leaf and the element of the setting an id names.
+    private static (SettingsNode Leaf, string ElementId, bool Advanced)? Target(string id)
+    {
+        if (id == "mqtt.password")
+        {
+            return (SettingsTree.NodeOfSpecial(SpecialCard.MqttPassword), "mqtt-password", false);
+        }
+
+        if (id.StartsWith("dongle:", StringComparison.Ordinal))
+        {
+            return (SettingsTree.NodeOfSpecial(SpecialCard.DongleList), "entry-" + id["dongle:".Length..], false);
+        }
+
+        return SettingsTree.NodeOfField(id) is { } leaf ? (leaf, "f-" + id, SettingsCatalog.Fields.First(f => f.Id == id).Advanced) : null;
+    }
+
+    private void DiscardAsync()
+    {
+        Draft.Discard();
+        View.Message = null;
+    }
+
+    private void Dismiss() => View.Message = null;
+
+    public override void Dispose()
+    {
+        Draft.Changed -= OnDraftChanged;
+        base.Dispose();
+    }
+}

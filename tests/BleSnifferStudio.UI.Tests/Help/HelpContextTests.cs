@@ -29,20 +29,6 @@ public sealed class HelpContextTests
     [InlineData(null, "pages/live")]
     public void PageLeadsToItsTopic(string? path, string expected) => Assert.Equal(expected, HelpContext.TopicForPath(path));
 
-    [Theory]
-    [InlineData("Access token", "settings/token")]
-    [InlineData("Appearance", "settings/appearance")]
-    [InlineData("Files", "pages/settings")]
-    [InlineData("Dongles", "settings/dongles")]
-    [InlineData("MCP and web listener", "settings/listener")]
-    [InlineData("Dongle and capture", "settings/dongle")]
-    [InlineData("MQTT", "settings/mqtt")]
-    [InlineData("Home Assistant", "settings/home-assistant")]
-    [InlineData("Protocol dissection", "settings/dissection")]
-    [InlineData("Logging", "settings/logging")]
-    [InlineData("A group of the future", "pages/settings")]
-    public void CardLeadsToItsTopic(string caption, string expected) => Assert.Equal(expected, HelpContext.TopicForCard(caption));
-
     /// <summary>
     /// Every page of the UI assembly (found by its route) has a topic of its own; a new page without an entry fails here.
     /// </summary>
@@ -62,17 +48,5 @@ public sealed class HelpContextTests
         }
 
         Assert.Equal(routes.Order(), HelpContext.PagePaths.Order()); // the table has no entry without a page either
-    }
-
-    /// <summary>
-    /// Every group of the settings catalog has its own topic, not the fallback of the overview.
-    /// </summary>
-    [Fact]
-    public void EverySettingsGroupHasItsOwnTopic()
-    {
-        foreach (var topic in SettingsCatalog.Fields.Select(f => f.Topic).Distinct())
-        {
-            Assert.NotNull(BleSnifferStudio.UI.SettingsPanel.SettingsTree.Find(topic));
-        }
     }
 }

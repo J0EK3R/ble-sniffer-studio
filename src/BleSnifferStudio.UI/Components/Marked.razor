@@ -1,0 +1,11 @@
+@* A text with the search hits in <mark>. The parts are rendered as plain text, so nothing typed into the search can become markup. *@
+@using BleSnifferStudio.UI.SettingsPanel
+@foreach (var part in Highlight.Split(Text, Terms)) {if (part.IsMatch) {<mark>@part.Text</mark>} else {@part.Text}}
+
+@code {
+    /// <summary>The text to show.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    /// <summary>The search terms; empty = no highlight.</summary>
+    [Parameter] public IReadOnlyList<string>? Terms { get; set; }
+}

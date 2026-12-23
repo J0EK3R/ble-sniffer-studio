@@ -7,6 +7,8 @@ using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.UI.Components;
 using BleSnifferStudio.UI.Layout;
 using BleSnifferStudio.UI.Pages;
+using BleSnifferStudio.UI.SettingsPanel;
+using BleSnifferStudio.UI.Tests.SettingsPanel;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -58,7 +60,7 @@ public sealed class MultiDongleUiTests : BunitContext
         var context = new StudioContext(engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", dir, null), null, config,
             RefreshMs: NoRefreshMs, Configuration: config);
         Services.AddSingleton(context);
-        JSInterop.Mode = JSRuntimeMode.Loose;
+        this.AddSettingsState();
         return context;
     }
 
@@ -202,12 +204,13 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<DonglesCard>();
+        var cut = Render<SettingsPage>();
         Assert.Single(cut.FindAll("[aria-label='dongle entries'] .dongle-entry"));
         Assert.Contains("ignored", cut.Markup); // the port setting is shadowed while entries exist
         cut.FindAll("button").First(b => b.TextContent == "Add").Click();
         cut.Find("input[aria-label='port of d2']").Change("COM9");
-        cut.FindAll("button").First(b => b.TextContent == "Save").Click();
+        await cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.NotNull(config.SavedEntries));
         Assert.Equal(["d1", "d2"], config.SavedEntries!.Select(e => e.Id));
         Assert.Equal("COM9", config.SavedEntries![1].Port);
         Assert.Equal("AAA", config.SavedEntries![0].Serial);
@@ -220,13 +223,29 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<DonglesCard>();
+        var cut = Render<SettingsPage>();
         cut.Find("button[aria-label='Remove d1']").Click();
         Assert.Contains("Not saved yet", cut.Markup); // the removal is only pending until Save
         Assert.Null(config.SavedEntries);
-        cut.FindAll("button").First(b => b.TextContent == "Save").Click();
-        Assert.Empty(config.SavedEntries!);
-        Assert.DoesNotContain("Not saved yet", cut.Markup);
+        await cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Empty(config.SavedEntries!));
+        cut.WaitForAssertion(() => Assert.DoesNotContain("Not saved yet", cut.Markup));
+    }
+
+    /// <summary>
+    /// After removing d1 and adding a new entry (which is d1 again) the text no longer says that d1 will be removed.
+    /// </summary>
+    [Fact]
+    public async Task ReAddedEntryIsNoLongerAnnouncedAsRemoved()
+    {
+        await using var rig = await MultiRig.CreateAsync(2);
+        Register(rig.Engine, rig.Dir, new FakeConfig());
+        var cut = Render<SettingsPage>();
+        cut.Find("button[aria-label='Remove d1']").Click();
+        Assert.Contains("d1 will be removed", cut.Markup);
+        cut.FindAll("button").First(b => b.TextContent == "Add").Click();
+        Assert.Contains("id=\"entry-d1\"", cut.Markup);
+        Assert.DoesNotContain("will be removed", cut.Markup);
     }
 
     [Fact]
@@ -248,13 +267,12 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<DonglesCard>();
+        var cut = Render<SettingsPage>();
         Assert.DoesNotContain("neither a serial nor a port", cut.Markup); // a lone entry is fine
         cut.FindAll("button").First(b => b.TextContent == "Add").Click();
-        Assert.Contains("neither a serial nor a port", cut.Find("[role=note]").TextContent); // in the card, at the entry
-        await cut.FindAll("button").First(b => b.TextContent == "Save").ClickAsync();
-        cut.WaitForAssertion(() => Assert.Contains("Warning: d2", cut.Find("[role=alert]").TextContent));
-        Assert.NotNull(config.SavedEntries); // a warning, not an error: it is saved
+        Assert.Contains("neither a serial nor a port", cut.Find(".dongle-entry [role=note]").TextContent); // at the entry
+        await cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.NotNull(config.SavedEntries)); // a warning, not an error: it is saved
     }
 
     [Theory]
@@ -267,10 +285,10 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<DonglesCard>();
+        var cut = Render<SettingsPage>();
         cut.Find("input[aria-label='serial of d1']").Change(typed);
-        await cut.FindAll("button").First(b => b.TextContent == "Save").ClickAsync();
-        cut.WaitForAssertion(() => Assert.Contains("port field", cut.Find("p.error").TextContent));
+        await cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Contains("port field", cut.Find("#savebar-error").TextContent));
         Assert.Null(config.SavedEntries);
     }
 
@@ -279,7 +297,7 @@ public sealed class MultiDongleUiTests : BunitContext
     [InlineData("E0F1A2B3C4D5")]
     [InlineData("COMPLEX1")]
     [InlineData("C0M8")]
-    public void SerialCheckKeepsRealSerialNumbers(string serial) => Assert.False(DonglesCard.LooksLikePort(serial));
+    public void SerialCheckKeepsRealSerialNumbers(string serial) => Assert.False(SettingsDraft.LooksLikePort(serial));
 
     [Fact]
     public void FilterModelPutsTheDongleIntoTheFilter()

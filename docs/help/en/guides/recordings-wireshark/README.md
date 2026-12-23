@@ -11,7 +11,7 @@ A recording saves frames to a file that Wireshark can open. You can record while
 
 ## Save what you already have
 
-Under **Save the buffer** enter a name, choose the kind (`ble` or `xn`) and press **Save**. The buffer holds the newest frames only (20000 by default, see [Dongle and capture](../../settings/dongle/README.md)).
+Under **Save the buffer** enter a name, choose the kind (`ble` or `xn`) and press **Save**. The buffer holds the newest frames only (20000 by default, see [Dongle and capture](../../settings/capture/README.md)).
 
 ## Open it in Wireshark
 

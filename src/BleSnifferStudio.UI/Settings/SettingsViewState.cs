@@ -14,6 +14,11 @@ public sealed class SettingsViewState
     public HashSet<string> Expanded { get; } = [];
 
     /// <summary>
+    /// Leaves whose "Advanced" area is shown open (the operator was taken to a setting inside it).
+    /// </summary>
+    public HashSet<string> AdvancedOpen { get; } = [];
+
+    /// <summary>
     /// The text in the search field.
     /// </summary>
     public string Query { get; set; } = "";

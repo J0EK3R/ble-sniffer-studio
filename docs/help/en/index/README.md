@@ -21,10 +21,11 @@ ble-sniffer-studio shows what your sniffer dongle (nRF52840 for Bluetooth LE, or
 
 ## Settings cards
 
+- [General: files and saving](../settings/general/README.md)
 - [Appearance (light / dark / system)](../settings/appearance/README.md)
 - [MCP and access token](../settings/token/README.md)
 - [MCP and web listener, LAN access](../settings/listener/README.md)
-- [Dongle and capture](../settings/dongle/README.md)
+- [Dongle and capture](../settings/capture/README.md)
 - [Dongles card (several dongles)](../settings/dongles/README.md)
 - [MQTT](../settings/mqtt/README.md)
 - [Home Assistant (discovery and control)](../settings/home-assistant/README.md)
