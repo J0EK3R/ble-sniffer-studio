@@ -62,10 +62,11 @@ public sealed class FirmwareServiceTests
     {
         await using var rig = await RigAsync(checkOnStart: true);
 
-        Assert.True(await Polling.UntilAsync(() => Releases(rig).ListCalls == 1));
+        // the result is stored a moment after the release list was asked for: wait for it, then count the calls
+        Assert.True(await Polling.UntilAsync(() => Service(rig).View().Check is not null));
+        Assert.Equal(1, Releases(rig).ListCalls);
         Assert.Equal(0, Releases(rig).DownloadCalls);
         Assert.Equal(0, rig.Dongle.Flashes);
-        Assert.NotNull(Service(rig).View().Check);
     }
 
     [Fact]

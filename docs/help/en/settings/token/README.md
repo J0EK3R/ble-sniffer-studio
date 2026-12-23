@@ -2,9 +2,9 @@
 
 The access token protects the MCP endpoint and the web UI. Claude (or any MCP client) sends it with every call, and your browser trades it for a login session.
 
-## What the card shows
+## What the page shows
 
-Where the token comes from (stored, environment variable or token file), the full path, and the first characters (the rest is hidden). If authentication is off (`--no-auth`, only possible on this PC), the card says so.
+Where the token comes from (stored, environment variable or token file), the full path, and the first characters (the rest is hidden). If authentication is off (`--no-auth`, only possible on this PC), the page says so.
 
 ## What you can do
 

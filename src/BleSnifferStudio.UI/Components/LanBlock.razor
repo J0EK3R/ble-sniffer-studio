@@ -1,0 +1,47 @@
+@* LAN access: the buttons set the bind address in the draft; for a non-local address the plain-HTTP confirmation, the firewall hint
+   and the command to copy are shown. Nothing is saved here: the save bar does it. *@
+@inherits DraftComponent
+@inject StudioContext Studio
+@inject IJSRuntime JS
+@{
+    var host = Draft.Get("mcp.host");
+    var lan = host is not ("127.0.0.1" or "localhost" or "::1" or "");
+    var port = Draft.Get("mcp.port") is { Length: > 0 } p ? p : "8780";
+}
+<div class="lan">
+    <h4>LAN access</h4>
+    <div class="toolbar">
+        @if (!lan)
+        {
+            <button type="button" disabled="@Draft.IsLocked("mcp.host")" @onclick='() => Draft.Set("mcp.host", "0.0.0.0")'>Allow other PCs (0.0.0.0)</button>
+        }
+        else
+        {
+            <button type="button" disabled="@Draft.IsLocked("mcp.host")" @onclick='() => Draft.Set("mcp.host", "127.0.0.1")'>This PC only (127.0.0.1)</button>
+        }
+    </div>
+    @if (lan)
+    {
+        <label><input type="checkbox" id="ack-http" checked="@Draft.AcknowledgedPlainHttp" @onchange="e => Draft.AcknowledgedPlainHttp = e.Value is true" /> I understand that other PCs connect over plain HTTP.</label>
+        <p class="muted">Windows blocks incoming connections by default. Run this once in an administrator PowerShell, then Save and restart:</p>
+        <span class="cmd" id="firewall-command">New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort @port -Action Allow -Profile Private</span>
+        <button type="button" @onclick="() => CopyFirewall(port)">Copy command</button>
+        @if (_message is not null)
+        {
+            <p class="@(_ok ? "info" : "error")" role="status">@_message</p>
+        }
+        <p class="muted">See docs/lan-access.md: open the login link on the other PC, then "Copy claude command" under Settings, Access, Token.</p>
+    }
+</div>
+
+@code {
+    private string? _message;
+    private bool _ok;
+
+    private async Task CopyFirewall(string port)
+    {
+        var text = $"New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Private";
+        _ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
+        _message = _ok ? "Copied the firewall command." : "The browser refused to copy: select the command above and press Ctrl+C.";
+    }
+}

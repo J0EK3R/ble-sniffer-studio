@@ -4,7 +4,7 @@
 
 ## How it works
 
-When two dongles hear the same advertisement (same channel and bytes, good CRC) within a short time, only the first is stored. The other is counted as a duplicate. The window is **Duplicate window (ms)** in the card [Dongle and capture](../../settings/dongle/README.md) (Advanced). Default 5 ms, `0` switches it off, the largest value is 50. It needs a restart.
+When two dongles hear the same advertisement (same channel and bytes, good CRC) within a short time, only the first is stored. The other is counted as a duplicate. The window is **Duplicate window (ms)** in [Settings > Capture > Buffer and duplicates](../../settings/capture/README.md) (Advanced). Default 5 ms, `0` switches it off, the largest value is 50. It needs a restart.
 
 ## Steps
 

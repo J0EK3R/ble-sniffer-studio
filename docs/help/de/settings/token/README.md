@@ -2,9 +2,9 @@
 
 Das Zugriffstoken schützt den MCP-Endpunkt und die Web-Oberfläche. Claude (oder ein anderer MCP-Client) schickt es bei jedem Aufruf mit, und dein Browser tauscht es gegen eine Anmeldung ein.
 
-## Was die Karte zeigt
+## Was die Seite zeigt
 
-Woher das Token kommt (gespeichert, Umgebungsvariable oder Token-Datei), den vollen Pfad und die ersten Zeichen (der Rest ist verdeckt). Ist die Anmeldung aus (`--no-auth`, nur auf diesem PC möglich), sagt die Karte das.
+Woher das Token kommt (gespeichert, Umgebungsvariable oder Token-Datei), den vollen Pfad und die ersten Zeichen (der Rest ist verdeckt). Ist die Anmeldung aus (`--no-auth`, nur auf diesem PC möglich), sagt die Seite das.
 
 ## Was du tun kannst
 

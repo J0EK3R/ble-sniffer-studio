@@ -21,5 +21,5 @@ Ist die Firmware des Dongles älter, als das Programm erwartet, warnt die Seite,
 ## Siehe auch
 
 - [Live](../live/README.md)
-- [Dongle und Aufnahme](../../settings/dongle/README.md)
+- [Aufnahme](../../settings/capture/README.md)
 - [Dongles (mehrere Dongles)](../dongles/README.md)

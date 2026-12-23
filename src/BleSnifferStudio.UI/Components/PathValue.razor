@@ -1,0 +1,94 @@
+@* Buttons for a path shown on the Settings page. In the Windows app: a folder button opens the Explorer there, and an editable path
+   also has "Choose..." with the native dialog. In a browser: a copy button only; no button can make the server open a window. *@
+@inject StudioContext Studio
+@inject IJSRuntime JS
+<span class="pathbtns" data-path-for="@Label">
+    @if (Studio.Files is { } files)
+    {
+        <button type="button" class="icon-btn" aria-label="Show @Label in Explorer" title="Show in Explorer" disabled="@(_busy || string.IsNullOrWhiteSpace(Path))" @onclick="() => ShowAsync(files)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+        </button>
+        @if (Editable)
+        {
+            <button type="button" aria-label="Choose @Label" disabled="@_busy" @onclick="() => Choose(files)">Choose...</button>
+        }
+    }
+    else
+    {
+        <button type="button" class="icon-btn" aria-label="Copy @Label" title="Copy the path" disabled="@string.IsNullOrWhiteSpace(Path)" @onclick="Copy">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" />
+            </svg>
+        </button>
+    }
+    @if (_note is not null)
+    {
+        <span class="@(_ok ? "info" : "error") path-note" role="status">@_note</span>
+    }
+</span>
+
+@code {
+    private string? _note;
+    private bool _ok;
+    private bool _busy;
+
+    /// <summary>The path as shown (relative paths are taken relative to the config file's folder).</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    /// <summary>Name of the path, for the tooltips and screen readers ("config file").</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>What the Choose dialog asks for.</summary>
+    [Parameter] public PathChoice Kind { get; set; } = PathChoice.File;
+
+    /// <summary>The path can be edited, so Choose is offered (Windows app only).</summary>
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>The operator chose a path in the dialog.</summary>
+    [Parameter] public EventCallback<string> OnChosen { get; set; }
+
+    // The folder of the config file: relative paths of the settings are relative to it, as the application resolves them.
+    private string ConfigDir => System.IO.Path.GetDirectoryName(Studio.Configuration?.View().ConfigPath ?? "") ?? "";
+
+    private string Absolute => string.IsNullOrWhiteSpace(Path) ? "" : SettingsPaths.Resolve(Path.Trim(), ConfigDir);
+
+    // The file system may be slow (a dead share): the buttons are disabled while one action runs, so there is never a second start.
+    private async Task ShowAsync(IFileActions files)
+    {
+        _busy = true;
+        try
+        {
+            var result = await files.OpenLocationAsync(Absolute);
+            (_ok, _note) = (result.Ok, result.Ok ? null : result.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Choose(IFileActions files)
+    {
+        _busy = true;
+        try
+        {
+            var chosen = await files.ChooseAsync(Kind, string.IsNullOrWhiteSpace(Path) ? ConfigDir : Absolute);
+            if (chosen is not null)
+            {
+                await OnChosen.InvokeAsync(chosen); // a cancelled dialog changes nothing
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Copy()
+    {
+        _ok = await JS.InvokeAsync<bool>("studio.copy", Absolute);
+        _note = _ok ? "Copied." : "The browser refused to copy.";
+    }
+}

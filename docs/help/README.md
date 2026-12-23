@@ -13,18 +13,18 @@ The topic path is also the address in the app (`/help/pages/live`).
 
 - **Both languages.** Every topic exists in `en` and `de` with the same path. German addresses the reader with "du", with real umlauts.
   The UI itself is English, so names of pages, buttons and settings stay as they appear on the screen.
-- **Template.** `# Title`, two to four sentences on what the page or card is for, then steps ("What you can do"), "Good to know"
+- **Template.** `# Title`, two to four sentences on what the page or topic is for, then steps ("What you can do"), "Good to know"
   and "Related". Short and concrete. Write only what the program does; check labels and keys against the code.
 - **Links between topics** are relative links to the `README.md` of the other topic, as GitHub resolves them: from `settings/token`
   to MQTT is `../mqtt/README.md`. Anchors (`#...`), queries and absolute paths are not allowed.
 - **External links** only `http` / `https` and only the addresses on the list in `HelpResourceTests` (they open in a new tab).
 - **No images, no raw HTML** (HTML is shown as text), no vendor material, no private host names or addresses, no tokens.
-- A page needs a topic named in `HelpContext` (`pages/...`), a Settings card or group needs one under `settings/...`.
+- A page needs a topic named in `HelpContext` (`pages/...`), a Settings topic needs one under `settings/...`.
 
 ## Adding a topic
 
 1. Add the file in both languages.
 2. Link it from the right overview topic (`index`, `pages/settings` or `troubleshooting/index`) and from related topics.
-3. If it belongs to a page or card, add it to `HelpContext`.
+3. If it belongs to a page or topic, add it to `HelpContext`.
 4. Add the path to the list in `HelpResourceTests`. `dotnet test` then checks that both languages have the same topics, that every
    link resolves, that everything is reachable from `index` and that the text has nothing forbidden in it.

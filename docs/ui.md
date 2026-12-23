@@ -28,7 +28,7 @@ what you see is what Claude sees.
   opens Explorer; a recording that was ended by a write error is reported on the page and in the status bar).
 - **Dongles** (only with several dongles, see [multi-dongle.md](multi-dongle.md)): table of the dongles with link, mode, rates, errors and follow
   state; Start, Stop, Release, Connect per dongle; the preset "Split advertising channels". The status bar then shows one chip per dongle, the
-  Live table a `dongle` column and filter; Configure and Recordings have a dongle select. The Settings page has a **Dongles** card for the entries.
+  Live table a `dongle` column and filter; Configure and Recordings have a dongle select. The Settings page has the topic **Dongles > Dongle list** for the entries.
 - **Status**: endpoint, counters, MQTT state, recent MCP calls, log.
 
 ![Devices](images/devices-light.png)
@@ -54,39 +54,41 @@ desktop window uses the Windows clipboard directly.
 the browser's copy command instead (a selected hidden text field); if even that is refused the text is shown in a
 field for Ctrl+C.
 
-**Firmware card** (Settings, below the card "Firmware updates"): installed firmware per dongle, check for newer releases of the dongle firmware, download, a local
+**Firmware** (Settings > Dongles > Firmware): installed firmware per dongle, check for newer releases of the dongle firmware, download, a local
 `.uf2` file, and "Flash..." with a confirmation. The network is used only by the buttons. See [firmware-update.md](firmware-update.md).
 
-**Settings cards.** Every key of the config file is on the page (the file stays an equal alternative): listener
+**Settings.** The page is built like the options of Visual Studio: a tree of topics on the left (General, Dongles, Capture, Access, MQTT) and, on the right, all settings of the selected topic and of the topics below it, under sub headings. A search field with a filter above the tree finds settings by name, key or help text (the tree shows the hits with counts and the right side lists all of them, grouped by topic; clicking a topic narrows the list to it; "Only changed" lists what you have edited), coloured dots at the nodes show problems, and ONE save bar at the bottom saves the changes of all topics together. Every topic has its own address (`/settings/<topic>`, for example `/settings/mqtt/broker`); `/settings` opens the first one. Every key of the config file is on the page (the file stays an equal alternative): listener
 (MCP, web UI, bind address, port), dongle and capture, MQTT, protocol dissection, logging. Common settings are visible, rare ones are
 under "Advanced". Each setting says whether a change **applies at once** (serial port, MQTT) or **needs a restart**;
 a value set by the command line or the environment is shown disabled with that note, because saving the file could not
 change it. Save validates with the same rules as the loader, merges the changed keys into the config file, keeps the previous
 file as `.bak` and never writes a secret. A file the application did not write is also copied once to `config.toml.orig` (never overwritten, so its comments survive there); the page says so before the first save. The new text is parsed again and compared with the intended settings before the file is replaced: if a value cannot be written, the file stays untouched and the page says why. A change that is saved but cannot be applied at once (for example the secret store is unreadable) is reported as "saved, but not applied". If no config file exists yet, it is created in the data directory
-(`%APPDATA%\ble-sniffer-studio\config.toml`) including the folder. The "Files" card always shows which file is in use
+(`%APPDATA%\ble-sniffer-studio\config.toml`) including the folder. Settings > General > Files always shows which file is in use
 and why (for example a `ble-sniffer-studio.toml` in the working directory takes precedence), the data directory, the token
 file and the recording directory with full paths. The startup configuration of the dongle (`[sniffer.initial]`) is saved
-on the Configure page. LAN access is one button in the listener card (it asks for the plain-HTTP confirmation and shows the Windows firewall command to copy).
+on the Configure page. LAN access is one button in Settings > Access > Web UI and LAN (it asks for the plain-HTTP confirmation and shows the Windows firewall command to copy).
 
 **Appearance.** Like the system (default), Light or Dark. It applies at once and is remembered per browser (and by the
 desktop window). A small script in the head of every page applies the choice before the first paint, so a dark choice
 never flashes white while the page loads.
 
-### MQTT card
+Known limit: the leave guard of the Settings page covers navigation inside the UI, a reload and closing the browser tab. Closing the window of the Windows app is not guarded, unsaved changes are lost.
 
-The MQTT card applies at once: saving connects, reconnects or stops the publisher without a restart. The password is
+### MQTT
+
+Settings > MQTT applies at once: saving connects, reconnects or stops the publisher without a restart. The password is
 write-only (a damaged or foreign-user secret store never stops the application: the page asks for the password again): it is stored in the secret store (see [config.md](config.md)), never sent back to the browser and never written
-to the config file, the logs or any MCP answer. **Test connection** connects with the values on the card (also unsaved ones)
+to the config file, the logs or any MCP answer. **Test connection** connects with the values in the fields (also unsaved ones)
 and the typed password (the stored one only while host, port, TLS and user are the saved ones), reports the result and publishes nothing. Tests are limited to one per two seconds.
 
 ![Settings page, light](images/settings-light.png)
 ![Settings page, dark](images/settings-dark.png)
-![MQTT card](images/settings-mqtt.png)
+![Settings > MQTT](images/settings-mqtt.png)
 
 ## Help
 
-Every page has a **? Help** link in the navigation that opens the help topic of that page; on the Settings page each card has a small
-**?** next to its title for the topic of that card. The help is a normal page of the UI (`/help`, `/help/<topic>`), so it follows the
+Every page has a **? Help** link in the navigation that opens the help topic of that page; on the Settings page each topic has a small
+**?** next to its title for the help of that topic. The help is a normal page of the UI (`/help`, `/help/<topic>`), so it follows the
 light / dark / system choice and works offline: the texts are Markdown files (`docs/help/<language>/<topic>/README.md`, readable on
 GitHub) embedded in `BleSnifferStudio.UI.dll`. **Back** and **Forward** use the history of the browser or the window; links between
 topics open inside the help, `http` / `https` links open in a new tab. The language is Automatic (German when the browser or Windows

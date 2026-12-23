@@ -285,7 +285,7 @@ public static class SettingsLoader
         if (mqtt is { Tls: true, Insecure: false } && !string.IsNullOrEmpty(mqtt.Cafile))
         {
             // relative to the config file like token_file; a missing file is reported at startup, not at the first connect
-            mqtt.Cafile = Path.IsPathRooted(mqtt.Cafile) ? mqtt.Cafile : Path.Combine(settings.ConfigDir, mqtt.Cafile);
+            mqtt.Cafile = SettingsPaths.Resolve(mqtt.Cafile, settings.ConfigDir);
             if (!File.Exists(mqtt.Cafile))
             {
                 throw new ConfigFileException($"[mqtt] cafile {mqtt.Cafile} does not exist");
@@ -438,7 +438,7 @@ public static class SettingsLoader
         var origin = source == TokenSource.Environment ? "environment variable " + EnvMcpToken : "";
         if (string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(settings.Mcp.TokenFile))
         {
-            var path = Path.IsPathRooted(settings.Mcp.TokenFile) ? settings.Mcp.TokenFile : Path.Combine(settings.ConfigDir, settings.Mcp.TokenFile);
+            var path = SettingsPaths.Resolve(settings.Mcp.TokenFile, settings.ConfigDir);
             try
             {
                 token = File.ReadAllText(path).Trim();
@@ -560,14 +560,14 @@ public static class SettingsLoader
         // paths of the file are relative to the file; without a file they are relative to the data directory, never to
         // the working directory (which depends on how the program was started)
         settings.ConfigDir = path is null ? settings.DataDir! : Path.GetDirectoryName(Path.GetFullPath(path))!;
-        if (settings.Sniffer.RecordDir.Length > 0 && !Path.IsPathRooted(settings.Sniffer.RecordDir))
+        if (settings.Sniffer.RecordDir.Length > 0)
         {
-            settings.Sniffer.RecordDir = Path.Combine(settings.ConfigDir, settings.Sniffer.RecordDir);
+            settings.Sniffer.RecordDir = SettingsPaths.Resolve(settings.Sniffer.RecordDir, settings.ConfigDir);
         }
 
-        if (settings.Log.File.Length > 0 && !Path.IsPathRooted(settings.Log.File))
+        if (settings.Log.File.Length > 0)
         {
-            settings.Log.File = Path.Combine(settings.ConfigDir, settings.Log.File);
+            settings.Log.File = SettingsPaths.Resolve(settings.Log.File, settings.ConfigDir);
         }
 
         if (validate)

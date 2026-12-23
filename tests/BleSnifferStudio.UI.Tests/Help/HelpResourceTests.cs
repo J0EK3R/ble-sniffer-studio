@@ -19,7 +19,7 @@ public sealed partial class HelpResourceTests
     [
         "index", "getting-started",
         "pages/live", "pages/dongles", "pages/devices", "pages/connections", "pages/configure", "pages/recordings", "pages/status", "pages/settings",
-        "settings/appearance", "settings/token", "settings/listener", "settings/dongle", "settings/dongles", "settings/mqtt",
+        "settings/appearance", "settings/token", "settings/listener", "settings/capture", "settings/general", "settings/dongles", "settings/mqtt",
         "settings/home-assistant", "settings/dissection", "settings/firmware", "settings/logging",
         "guides/follow-connection", "guides/recordings-wireshark", "guides/several-dongles",
         "troubleshooting/index", "troubleshooting/dongle-not-found", "troubleshooting/mcp-not-reachable", "troubleshooting/mqtt-not-connected",

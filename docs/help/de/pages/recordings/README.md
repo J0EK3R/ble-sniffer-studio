@@ -14,7 +14,7 @@ Auf der Seite Recordings schreibst du Frames in Dateien, die du in Wireshark öf
 - pcapng speichert deine Markierungen als Paketkommentare. Das klassische pcap kann das nicht.
 - Bei mehreren Dongles hat eine pcapng-Datei eine Schnittstelle pro Dongle; klassisches pcap braucht einen benannten Dongle.
 - Wird eine Aufnahme durch einen Schreibfehler beendet (zum Beispiel volle Platte), melden das die Seite und die Statusleiste.
-- Die Dateien liegen im Aufnahmeordner, der über der Liste steht. Du änderst ihn in [Dongle und Aufnahme](../../settings/dongle/README.md).
+- Die Dateien liegen im Aufnahmeordner, der über der Liste steht. Du änderst ihn in [Aufnahme](../../settings/capture/README.md).
 
 ## Siehe auch
 

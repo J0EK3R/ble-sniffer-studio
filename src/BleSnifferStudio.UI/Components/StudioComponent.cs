@@ -38,7 +38,7 @@ public abstract class StudioComponent : ComponentBase, IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose()
+    public virtual void Dispose()
     {
         _stop.Cancel();
         _stop.Dispose();

@@ -1,12 +1,10 @@
 @inherits StudioComponent
-@* Card "Firmware": the installed firmware of every dongle, a check for newer releases, download, a local file and "Flash".
+@* Block "Firmware": the installed firmware of every dongle, a check for newer releases, download, a local file and "Flash".
    The network is only used by "Check for updates" and "Download". Nothing is written to a dongle before the user has read the
    summary and pressed "Flash now". The work itself is done by IFirmwareAccess; this card only shows its state and asks. *@
 @using BleSnifferStudio.Firmware
-@using BleSnifferStudio.UI.Help
 @inject IJSRuntime JS
-<div class="card settings-card wide" id="card-firmware">
-    <h3>@HelpContext.CardFirmware <HelpLink Caption="@HelpContext.CardFirmware" /></h3>
+<div id="block-firmware">
     @if (Studio.Firmware is null || _view is null)
     {
         <p class="muted">Firmware update is not available in this session.</p>

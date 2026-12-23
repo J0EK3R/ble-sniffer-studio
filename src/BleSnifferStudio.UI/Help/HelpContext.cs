@@ -1,40 +1,14 @@
-// Which help topic belongs to which page and which card of the Settings page. One table for the layout icon, the card
-// links and the tests.
+// Which help topic belongs to which page and to which node of the Settings tree. One table for the layout icon and the tests.
 
-using BleSnifferStudio.Config;
+using BleSnifferStudio.UI.SettingsPanel;
 
 namespace BleSnifferStudio.UI.Help;
 
 /// <summary>
-/// Maps pages and Settings cards to their help topic.
+/// Maps pages and Settings nodes to their help topic.
 /// </summary>
 internal static class HelpContext
 {
-    /// <summary>
-    /// Caption of the Settings cards that are not a settings group of the catalog.
-    /// </summary>
-    public const string CardToken = "Access token";
-
-    /// <summary>
-    /// Caption of the appearance card.
-    /// </summary>
-    public const string CardAppearance = "Appearance";
-
-    /// <summary>
-    /// Caption of the files card.
-    /// </summary>
-    public const string CardFiles = "Files";
-
-    /// <summary>
-    /// Caption of the dongles card.
-    /// </summary>
-    public const string CardDongles = "Dongles";
-
-    /// <summary>
-    /// Caption of the firmware card.
-    /// </summary>
-    public const string CardFirmware = "Firmware";
-
     // base relative path of a page -> topic
     private static readonly Dictionary<string, string> Pages = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -45,24 +19,7 @@ internal static class HelpContext
         ["configure"] = "pages/configure",
         ["recordings"] = "pages/recordings",
         ["status"] = "pages/status",
-        ["settings"] = "pages/settings",
-    };
-
-    // caption of a Settings card -> topic
-    private static readonly Dictionary<string, string> Cards = new(StringComparer.Ordinal)
-    {
-        [CardToken] = "settings/token",
-        [CardAppearance] = "settings/appearance",
-        [CardFiles] = "pages/settings",
-        [CardDongles] = "settings/dongles",
-        [SettingsCatalog.GroupListener] = "settings/listener",
-        [SettingsCatalog.GroupDongle] = "settings/dongle",
-        [SettingsCatalog.GroupMqtt] = "settings/mqtt",
-        [SettingsCatalog.GroupHomeAssistant] = "settings/home-assistant",
-        [SettingsCatalog.GroupDissect] = "settings/dissection",
-        [CardFirmware] = "settings/firmware",
-        [SettingsCatalog.GroupFirmware] = "settings/firmware",
-        [SettingsCatalog.GroupLog] = "settings/logging",
+        ["settings"] = "pages/settings", // the overview; the page itself answers with the topic of its node (see TopicForPath)
     };
 
     /// <summary>
@@ -80,21 +37,17 @@ internal static class HelpContext
         var path = relativePath ?? "";
         var cut = path.IndexOfAny(['?', '#']);
         path = (cut >= 0 ? path[..cut] : path).Trim('/');
-        return Pages.GetValueOrDefault(path, HelpTopics.Index);
+        if (path.StartsWith("settings/", StringComparison.OrdinalIgnoreCase))
+        {
+            // a node of the settings tree has its own topic; an unknown address shows the overview
+            return SettingsTree.Find(path["settings/".Length..])?.HelpTopic ?? "pages/settings";
+        }
+
+        return string.Equals(path, "settings", StringComparison.OrdinalIgnoreCase) ? SettingsTree.Default.HelpTopic : Pages.GetValueOrDefault(path, HelpTopics.Index);
     }
 
     /// <summary>
-    /// The topic of a Settings card. A card that is not in the table leads to the Settings overview.
+    /// Every topic that a page or a node of the settings tree points to.
     /// </summary>
-    public static string TopicForCard(string caption) => Cards.GetValueOrDefault(caption, "pages/settings");
-
-    /// <summary>
-    /// True when the card caption has its own entry.
-    /// </summary>
-    public static bool HasCard(string caption) => Cards.ContainsKey(caption);
-
-    /// <summary>
-    /// Every topic that a page or card points to.
-    /// </summary>
-    public static IEnumerable<string> MappedTopics => Pages.Values.Concat(Cards.Values).Distinct();
+    public static IEnumerable<string> MappedTopics => SettingsTree.All.Select(n => n.HelpTopic).Concat(Pages.Values).Distinct();
 }

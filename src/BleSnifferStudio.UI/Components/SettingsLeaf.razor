@@ -1,0 +1,73 @@
+@* One leaf of the settings tree: its heading with the help link, its settings (common ones first, rare ones under "Advanced")
+   and its special blocks. While a search is active only the matching rows and blocks are shown. *@
+@using BleSnifferStudio.UI.SettingsPanel
+@inject SettingsViewState View
+@{
+    var fields = SettingsTree.FieldsOf(Node).Where(f => Filter is null || Filter.FieldIds.Contains(f.Id)).ToList();
+    var common = fields.Where(f => !f.Advanced || Filter is not null).ToList(); // a search shows rare settings as normal rows
+    var advanced = Filter is null ? fields.Where(f => f.Advanced).ToList() : [];
+    var cards = Node.Cards.Where(c => Filter is null || Filter.Cards.Contains(c)).ToList();
+}
+<section id="node-@Node.Path" class="leaf" aria-labelledby="h-@Node.Path">
+    @if (HeadingLevel == 2)
+    {
+        <h2 id="h-@Node.Path">@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h2>
+    }
+    else
+    {
+        <h3 id="h-@Node.Path">@if (Prefix is not null) { <span class="crumb">@Prefix / </span> }@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h3>
+    }
+    @foreach (var card in cards.Where(c => First.Contains(c)))
+    {
+        @Block(card)
+    }
+    @foreach (var field in common)
+    {
+        <FieldRow Field="@field" Terms="@Filter?.Terms" @key="field.Id" />
+    }
+    @if (advanced.Count > 0)
+    {
+        <details class="advanced" open="@(View.AdvancedOpen.Contains(Node.Path))">
+            <summary>Advanced</summary>
+            @foreach (var field in advanced)
+            {
+                <FieldRow Field="@field" @key="field.Id" />
+            }
+        </details>
+    }
+    @foreach (var card in cards.Where(c => !First.Contains(c)))
+    {
+        @Block(card)
+    }
+</section>
+
+@code {
+    // Blocks that stand above the settings of their leaf (the leaf has no other settings, or the block is the main content).
+    private static readonly SpecialCard[] First = [SpecialCard.Appearance, SpecialCard.Files, SpecialCard.Token, SpecialCard.DongleList];
+
+    /// <summary>Name of the parent topic, shown before the heading (a search that lists hits of several topics).</summary>
+    [Parameter] public string? Prefix { get; set; }
+
+    /// <summary>The leaf.</summary>
+    [Parameter, EditorRequired] public SettingsNode Node { get; set; } = null!;
+
+    /// <summary>2 when the leaf is shown alone (its title is the page heading), 3 under a parent.</summary>
+    [Parameter] public int HeadingLevel { get; set; } = 3;
+
+    /// <summary>What a search lets through; null = everything.</summary>
+    [Parameter] public LeafFilter? Filter { get; set; }
+
+    // The component of a special block.
+    private RenderFragment Block(SpecialCard card) => @<div class="block" data-block="@card.ToString().ToLowerInvariant()">
+        @switch (card)
+        {
+            case SpecialCard.Appearance: <ThemeCard />; break;
+            case SpecialCard.Files: <ConfigInfoCard />; break;
+            case SpecialCard.Token: <TokenCard />; break;
+            case SpecialCard.DongleList: <DonglesCard />; break;
+            case SpecialCard.FirmwareUpdate: <FirmwareCard />; break;
+            case SpecialCard.Lan: <LanBlock />; break;
+            case SpecialCard.MqttPassword: <MqttExtras />; break;
+        }
+    </div>;
+}

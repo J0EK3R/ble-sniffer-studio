@@ -9,7 +9,7 @@
 
 ## Firmware update
 
-Windows flashes the dongle from the Firmware card (the UF2BOOT drive appears by itself). Linux and macOS flash if the desktop has mounted the
+Windows flashes the dongle from Settings > Dongles > Firmware (the UF2BOOT drive appears by itself). Linux and macOS flash if the desktop has mounted the
 drive; otherwise they check and download and the file is copied by hand. Details: [firmware-update.md](firmware-update.md).
 
 ## Building the Windows app

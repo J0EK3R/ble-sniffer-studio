@@ -82,6 +82,27 @@ window.studio = {
     var input = document.getElementById(id);
     if (input) { input.value = ''; }
   },
+  // Moves the focus to an element by id and scrolls it into view (the settings page takes the operator to a faulty setting).
+  // Returns false when there is no such element (yet).
+  focus: function (id) {
+    var el = document.getElementById(id);
+    if (!el) { return false; }
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+    return true;
+  },
+  // Settings tree: catches the keys of an ARIA tree before the browser acts on them (scrolling, page keys) and hands them to the
+  // component. Called once per tree element; other keys are left alone.
+  treeKeys: function (el, ref) {
+    if (!el || el._bssTree) { return; }
+    el._bssTree = true;
+    var keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
+    el.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || keys.indexOf(e.key) < 0 || !e.target.closest('[role=treeitem]')) { return; }
+      e.preventDefault();
+      ref.invokeMethodAsync('OnKey', e.key);
+    });
+  },
   // scrollToId: brings an element into view (the result banner of a flash)
   scrollToId: function (id) {
     var el = document.getElementById(id);

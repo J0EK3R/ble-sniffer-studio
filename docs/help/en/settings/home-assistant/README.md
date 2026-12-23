@@ -1,6 +1,6 @@
 # Home Assistant (discovery and control)
 
-With this card the sniffer shows up in Home Assistant by itself (MQTT discovery). You can also let Home Assistant start and stop the capture and the recording. It needs the MQTT card set up and connected, one broker for both sides, and Home Assistant 2024.11 or newer.
+With Settings > MQTT > Home Assistant the sniffer shows up in Home Assistant by itself (MQTT discovery). You can also let Home Assistant start and stop the capture and the recording. It needs the MQTT set up and connected, one broker for both sides, and Home Assistant 2024.11 or newer.
 
 ## Set up
 

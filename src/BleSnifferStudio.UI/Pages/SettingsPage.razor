@@ -1,19 +1,338 @@
+@* Settings: a tree of topics on the left, the settings of the selected topic on the right, one shared draft and one save bar. *@
 @page "/settings"
-@inject StudioContext Studio
-<h2>Settings</h2>
-<div class="cards">
-    <TokenCard />
-    <ThemeCard />
-    <ConfigInfoCard />
-    <FieldsCard Group="@SettingsCatalog.GroupListener" />
-    <FieldsCard Group="@SettingsCatalog.GroupDongle" />
-    <DonglesCard />
-    <FieldsCard Group="@SettingsCatalog.GroupMqtt">
-        <Extra Context="values"><MqttExtras Values="values" /></Extra>
-    </FieldsCard>
-    <FieldsCard Group="@SettingsCatalog.GroupHomeAssistant" />
-    <FieldsCard Group="@SettingsCatalog.GroupDissect" />
-    <FieldsCard Group="@SettingsCatalog.GroupFirmware" />
-    <FirmwareCard />
-    <FieldsCard Group="@SettingsCatalog.GroupLog" />
+@page "/settings/{*Path}"
+@inherits StudioComponent
+@using BleSnifferStudio.UI.Help
+@inject SettingsDraft Draft
+@inject SettingsViewState View
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+<NavigationLock OnBeforeInternalNavigation="BeforeNavigation" ConfirmExternalNavigation="@(Draft.ChangeCount > 0)" />
+<div class="settings-layout">
+    <aside class="settings-side">
+        <button type="button" class="topics-toggle" aria-expanded="@(_panelOpen ? "true" : "false")" aria-controls="settings-tree-panel" @onclick="() => _panelOpen = !_panelOpen">
+            Topics: <b>@Breadcrumb</b>
+        </button>
+        <SearchBox Query="@View.Query" OnlyChanged="View.OnlyChanged" Active="View.Filtering" QueryChanged="QueryChangedAsync" OnlyChangedChanged="OnlyChangedAsync" OnClear="ClearSearch" />
+        @if (View.Filtering)
+        {
+            <p class="found muted" id="search-count" role="status">@CountText</p>
+        }
+        <div id="settings-tree-panel" class="tree-panel @(_panelOpen ? "open" : "")">
+            <SettingsTreeView Selected="@(AllHits ? null : _node)" HealthOf="HealthOf" Hits="@_result?.CountsByNode" Picked="PickedAsync" />
+        </div>
+    </aside>
+    <div class="settings-content">
+        @if (_leaveTarget is not null)
+        {
+            <div class="leave" id="leave-dialog" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text">
+                <strong id="leave-title">You have @Draft.ChangeCount unsaved @(Draft.ChangeCount == 1 ? "change" : "changes")</strong>
+                <p id="leave-text">Leaving Settings now would lose them.</p>
+                <div class="toolbar">
+                    <button type="button" class="primary" id="leave-save" disabled="@Draft.Saving" @onclick="SaveAndLeaveAsync">Save and leave</button>
+                    <button type="button" id="leave-discard" @onclick="DiscardAndLeave">Discard and leave</button>
+                    <button type="button" id="leave-stay" @onclick="Stay">Stay</button>
+                </div>
+            </div>
+        }
+        <div class="settings-main">
+        <fieldset class="settings-lock" disabled="@Draft.Saving">
+            @if (_result is { Count: 0 })
+            {
+                <p id="search-none">No settings found.</p>
+                <button type="button" id="search-clear-all" @onclick="ClearSearch">Clear search</button>
+            }
+            else if (AllHits)
+            {
+                @* a search that no topic was picked for: every hit of every topic, each under its own heading *@
+                <h2 class="results-title" id="search-results-title">Search results</h2>
+                @foreach (var leaf in SettingsTree.Leaves.Where(HasHits))
+                {
+                    <SettingsLeaf Node="@leaf" HeadingLevel="3" Prefix="@(SettingsTree.Parent(leaf)?.Title)" Filter="@_result!.For(leaf)" @key="leaf.Path" />
+                }
+            }
+            else if (!HasHits(_node) && !SettingsTree.LeavesBelow(_node).Any(HasHits))
+            {
+                <h2>@_node.Title</h2>
+                <p id="search-none-here" class="muted">No matching settings in this topic. Pick a topic with a number, or clear the search.</p>
+            }
+            else if (_node.IsLeaf)
+            {
+                <SettingsLeaf Node="@_node" HeadingLevel="2" Filter="@_result?.For(_node)" @key="_node.Path" />
+            }
+            else
+            {
+                <h2>@_node.Title <HelpLink Topic="@_node.HelpTopic" Caption="@_node.Title" /></h2>
+                @foreach (var leaf in SettingsTree.LeavesBelow(_node).Where(HasHits))
+                {
+                    <SettingsLeaf Node="@leaf" Filter="@_result?.For(leaf)" @key="leaf.Path" />
+                }
+            }
+        </fieldset>
+        </div>
+        <SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="OutsideFilter" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
+    </div>
 </div>
+
+@code {
+    private SettingsNode _node = SettingsTree.Default;
+    private bool _panelOpen;
+    private Dictionary<string, SettingsHealthMark?> _health = [];
+    private string? _leaveTarget; // where the operator wanted to go while there were unsaved changes; null = no question open
+    private SearchResult? _result; // the matches of the active search, null = no search
+
+    private string CountText => _result is null ? "" : _result.Count == 0 ? "No settings found."
+        : $"{_result.Count} {(_result.Count == 1 ? "setting" : "settings")} found in {_result.TopicCount} {(_result.TopicCount == 1 ? "topic" : "topics")}";
+
+    // Changed settings, entries and password that the active filter hides (the bar counts them too).
+    private int OutsideFilter => _result is null ? 0
+        : SettingsCatalog.Fields.Count(f => Draft.IsDirty(f.Id) && !_result.Hits.Any(h => h.FieldId == f.Id))
+          + (Draft.EntriesDirty && !_result.Hits.Any(h => h.Card == SpecialCard.DongleList) ? 1 : 0)
+          + (Draft.PasswordDirty && !_result.Hits.Any(h => h.Card == SpecialCard.MqttPassword) ? 1 : 0);
+    private string? _focusId;
+
+    protected override int RefreshMs => 2000;
+
+    /// <summary>The path below <c>/settings</c>; empty = the first topic.</summary>
+    [Parameter] public string? Path { get; set; }
+
+    // A search is active and no topic was picked since the query changed: the right side shows all hits.
+    private bool AllHits => View.Filtering && !View.Picked && _result is { Count: > 0 };
+
+    // The leaf has a match (always true without a search).
+    private bool HasHits(SettingsNode node) => _result is null || _result.CountsByNode.ContainsKey(node.Path);
+
+    // The operator chose a topic in the tree: narrow the right side to it.
+    private void PickedAsync(SettingsNode node) => View.Picked = true;
+
+    private string Breadcrumb => AllHits ? "Search results" : SettingsTree.Parent(_node) is { } parent ? $"{parent.Title} / {_node.Title}" : _node.Title;
+
+    protected override void OnInitialized()
+    {
+        Draft.EnsureLoaded();
+        Draft.Changed += OnDraftChanged;
+        LoadHealth();
+        if (View.Filtering)
+        {
+            RunSearch(); // the search of an earlier visit in this tab
+        }
+    }
+
+    // The address names the node; an unknown address goes back to /settings. The node and its parent are opened in the tree.
+    protected override void OnParametersSet()
+    {
+        var node = string.IsNullOrEmpty(Path) ? SettingsTree.Default : SettingsTree.Find(Path);
+        if (node is null)
+        {
+            Nav.NavigateTo("settings", replace: true);
+            node = SettingsTree.Default;
+        }
+
+        _node = node;
+        View.Expanded.Add((SettingsTree.Parent(node) ?? node).Path);
+        _panelOpen = false; // choosing a topic closes the panel of a narrow window
+    }
+
+    // The dots of the leaves from the live state.
+    private void LoadHealth()
+    {
+        var engine = Studio.Engine.Status();
+        var mqtt = Studio.MqttStatus?.Invoke();
+        _health = SettingsTree.Leaves.ToDictionary(l => l.Path, l => SettingsHealth.Of(l.Health, engine, mqtt));
+    }
+
+    // A leaf shows its own mark, a parent the most important one of its leaves.
+    private SettingsHealthMark? HealthOf(SettingsNode node) =>
+        SettingsHealth.Worst(SettingsTree.LeavesBelow(node).Select(l => _health.GetValueOrDefault(l.Path)));
+
+    // The draft changed (an edit, a save): render again, from whatever thread the change came.
+    private void OnDraftChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // Takes over what changed in the file outside this page, and refreshes the dots.
+    protected override bool Refresh()
+    {
+        var before = string.Join("|", _health.Values.Select(m => m?.Text));
+        LoadHealth();
+        return Draft.Reconcile() | before != string.Join("|", _health.Values.Select(m => m?.Text));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusId is { } id)
+        {
+            _focusId = null;
+            if (!await JS.InvokeAsync<bool>("studio.focus", id))
+            {
+                _focusId = id; // the element is not there yet (the topic is still opening): try after the next render
+            }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Draft.ClientCheck() is { } bad)
+        {
+            Fail(bad.Message, bad.Id);
+            return;
+        }
+
+        var outcome = await Draft.SaveAsync();
+        if (outcome.Ok)
+        {
+            (View.Message, View.MessageOk) = (outcome.Message, true);
+        }
+        else
+        {
+            Fail(outcome.Message, outcome.InvalidId);
+        }
+    }
+
+    // A refused save: say why, and take the operator to the setting at fault.
+    private void Fail(string message, string? id)
+    {
+        (View.Message, View.MessageOk) = (message, false);
+        if (id is not null && Target(id) is { } target)
+        {
+            var wasFiltering = View.Filtering;
+            if (wasFiltering)
+            {
+                ClearSearch(); // the setting must be visible
+                (View.Message, View.MessageOk) = (message + " The filter was cleared to show the setting.", false);
+            }
+
+            if (target.Advanced)
+            {
+                View.AdvancedOpen.Add(target.Leaf.Path);
+            }
+
+            _focusId = target.ElementId;
+            if (wasFiltering || !SettingsTree.LeavesBelow(_node).Contains(target.Leaf))
+            {
+                Nav.NavigateTo("settings/" + target.Leaf.Path); // the setting is on another topic: open it
+            }
+        }
+    }
+
+    // The leaf and the element of the setting an id names.
+    private static (SettingsNode Leaf, string ElementId, bool Advanced)? Target(string id)
+    {
+        if (id == "mqtt.password")
+        {
+            return (SettingsTree.NodeOfSpecial(SpecialCard.MqttPassword), "mqtt-password", false);
+        }
+
+        if (id.StartsWith("dongle:", StringComparison.Ordinal))
+        {
+            return (SettingsTree.NodeOfSpecial(SpecialCard.DongleList), "entry-" + id["dongle:".Length..], false);
+        }
+
+        return SettingsTree.NodeOfField(id) is { } leaf ? (leaf, "f-" + id, SettingsCatalog.Fields.First(f => f.Id == id).Advanced) : null;
+    }
+
+    // Moving inside Settings never loses anything (the draft is kept). Leaving it with unsaved changes asks first.
+    private async Task BeforeNavigation(LocationChangingContext context)
+    {
+        var target = Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).ToString()); // the target may be a relative address
+        var inside = target.Split('?', '#')[0].Trim('/') is var path && (path.Equals("settings", StringComparison.OrdinalIgnoreCase) || path.StartsWith("settings/", StringComparison.OrdinalIgnoreCase));
+        if (inside || Draft.ChangeCount == 0)
+        {
+            return;
+        }
+
+        context.PreventNavigation();
+        _leaveTarget = context.TargetLocation;
+        _focusId = "leave-stay";
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SaveAndLeaveAsync()
+    {
+        await SaveAsync();
+        if (View.MessageOk && Draft.ChangeCount == 0)
+        {
+            Leave();
+        }
+        else
+        {
+            _leaveTarget = null; // the refusal is shown in the bar, with the setting at fault
+        }
+    }
+
+    private void DiscardAndLeave()
+    {
+        Draft.Discard();
+        View.Message = null;
+        Leave();
+    }
+
+    private void Leave()
+    {
+        var target = _leaveTarget!;
+        _leaveTarget = null;
+        Nav.NavigateTo(target);
+    }
+
+    private void Stay() => _leaveTarget = null;
+
+    // The search text changed (after the pause).
+    private void QueryChangedAsync(string text)
+    {
+        BeginSearch();
+        View.Picked = false; // a new query shows all hits again
+        View.Query = text;
+        EndOrRunSearch();
+    }
+
+    private void OnlyChangedAsync(bool on)
+    {
+        BeginSearch();
+        View.Picked = false;
+        View.OnlyChanged = on;
+        EndOrRunSearch();
+    }
+
+    // Remembers the node that was open before the search started.
+    private void BeginSearch() => View.NodeBeforeSearch ??= _node.Path;
+
+    // Runs the search, or ends it when nothing is left to filter by.
+    private void EndOrRunSearch()
+    {
+        if (!View.Filtering)
+        {
+            ClearSearch();
+            return;
+        }
+
+        RunSearch();
+    }
+
+    private void RunSearch() => _result = SettingsSearch.Run(View.Query, View.OnlyChanged, f => Draft.Get(f.Id), Draft.Entries.Count > 0);
+
+    // Ends the search and goes back to the node that was open before it.
+    private void ClearSearch()
+    {
+        (View.Query, View.OnlyChanged, View.Picked, _result) = ("", false, false, null);
+        if (View.NodeBeforeSearch is { } back)
+        {
+            View.NodeBeforeSearch = null;
+            if (back != _node.Path)
+            {
+                Nav.NavigateTo("settings/" + back);
+            }
+        }
+    }
+
+    private void DiscardAsync()
+    {
+        Draft.Discard();
+        View.Message = null;
+    }
+
+    private void Dismiss() => View.Message = null;
+
+    public override void Dispose()
+    {
+        Draft.Changed -= OnDraftChanged;
+        base.Dispose();
+    }
+}

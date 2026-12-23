@@ -4,19 +4,19 @@ The sniffer can show up in Home Assistant (HA) by itself and, if you allow it, b
 integration of HA ("MQTT discovery"), so you need an MQTT broker that both HA and this application use, and HA 2024.11
 or newer. Nothing else is installed on either side.
 
-Everything below is configured in the `[mqtt]` section of `config.toml` or on the Settings page (cards "MQTT" and
-"Home Assistant"); changes apply at once, without a restart. The keys are listed in [config.md](config.md).
+Everything below is configured in the `[mqtt]` section of `config.toml` or on the Settings page (Settings > MQTT > Broker and
+Settings > MQTT > Home Assistant); changes apply at once, without a restart. The keys are listed in [config.md](config.md).
 
 ## Set up
 
-1. Set up MQTT as usual (Settings, card MQTT: broker, user, password, "Publish to MQTT").
+1. Set up MQTT as usual (Settings > MQTT > Broker: broker, user, password, "Publish to MQTT").
 2. Leave "Show in Home Assistant" (`ha_discovery`) switched on (it is by default).
 3. In HA, open Settings, Devices and services: the device **BLE Sniffer `<topic id>`** appears (the topic id is the computer
    name unless you set `id`). If your HA uses another discovery prefix than `homeassistant`, set `ha_discovery_prefix` to it.
 
-The settings card:
+The settings page:
 
-![Settings card Home Assistant](images/settings-home-assistant.png)
+![Settings > MQTT > Home Assistant](images/settings-home-assistant.png)
 
 ## What appears
 

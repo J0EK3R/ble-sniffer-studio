@@ -8,7 +8,7 @@ Ein Dongle kann über seine **Seriennummer** oder über seinen **Port** benannt 
 
 ## Schritte
 
-1. Settings, Karte [Dongles](../../settings/dongles/README.md), **Detect dongles**. Die Seriennummer steht da, wenn das Betriebssystem eine meldet.
+1. Settings > Dongles > [Dongle list](../../settings/dongles/README.md), **Detect dongles**. Die Seriennummer steht da, wenn das Betriebssystem eine meldet.
 2. **Mit Seriennummer:** Nimm **Add** oder **Add all detected**: Der Eintrag benutzt die Seriennummer.
 3. **Ohne Seriennummer:** Der Eintrag benutzt den Port. Unterscheide die Dongles nacheinander: Ziehe einen ab, klicke **Detect dongles** und sieh, welcher Port fehlt. Gib jedem Eintrag ein **label** ("links", "rechts"), damit du ihn auf der Seite [Dongles](../../pages/dongles/README.md) erkennst.
 4. Prüfe nach dem Umstecken auf der Seite Dongles, dass jedes Label noch am richtigen Dongle hängt.

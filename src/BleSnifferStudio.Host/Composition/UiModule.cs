@@ -5,6 +5,7 @@ using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
 using BleSnifferStudio.Firmware;
 using BleSnifferStudio.UI;
+using BleSnifferStudio.UI.SettingsPanel;
 using Microsoft.Extensions.Logging;
 
 namespace BleSnifferStudio.Host.Composition;
@@ -46,6 +47,9 @@ public sealed class UiModule(Settings settings) : Module
         builder.Register(c => new FirmwareService(settings, c.Resolve<SnifferEngine>(), c.Resolve<IReleaseSource>(), c.Resolve<IBootDriveLocator>(),
             c.Resolve<FirmwareStore>(), c.Resolve<ActivityLog>(), c.Resolve<ILoggerFactory>().CreateLogger("firmware"), c.ResolveOptional<FlashTimings>()))
             .AsSelf().As<IFirmwareAccess>().SingleInstance();
+        // The edit state of the Settings page: one per scope, i.e. one per browser tab (circuit) and one for the desktop window
+        builder.RegisterType<SettingsDraft>().AsSelf().InstancePerLifetimeScope();
+        builder.RegisterType<SettingsViewState>().AsSelf().InstancePerLifetimeScope();
         // Built when first needed, which is after the listener is bound: the facts contain the port.
         builder.Register(c =>
         {

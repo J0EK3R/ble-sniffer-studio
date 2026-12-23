@@ -30,7 +30,7 @@ Rules: at most 8 entries; ids, serials and ports are unique; at most one entry n
 its dongle automatically among the ports the other entries do not use); `[sniffer] port` and `--port` cannot be combined
 with several entries; at least one entry is enabled. Everything is checked at the start and when the Settings page saves.
 
-The Settings page has a **Dongles** card: "Detect dongles" lists the serial ports that look like a dongle (with the
+The Settings page has the topic **Dongles > Dongle list**: "Detect dongles" lists the serial ports that look like a dongle (with the
 serial number when the operating system reports one), "Add" / "Add all detected" create entries, and Save writes
 `[[sniffer.dongle]]`. Port, serial and label of an existing entry apply at once (that dongle reconnects); adding,
 removing and enabling needs a restart. "Save as startup configuration" on the Configure page writes

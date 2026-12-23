@@ -5,7 +5,7 @@
 ## Schritte
 
 1. **MQTT muss zuerst funktionieren.** Prüfe [MQTT nicht verbunden](../mqtt-not-connected/README.md): Die Statusleiste zeigt `mqtt: connected`.
-2. **Ist es eingeschaltet?** Settings, Karte [Home Assistant](../../settings/home-assistant/README.md): **Show in Home Assistant** muss angehakt sein.
+2. **Ist es eingeschaltet?** Settings > MQTT > [Home Assistant](../../settings/home-assistant/README.md): **Show in Home Assistant** muss angehakt sein.
 3. **Derselbe Broker?** Home Assistant (seine MQTT-Integration) und dieses Programm müssen denselben Broker benutzen.
 4. **Discovery-Präfix:** Es muss zum Präfix der MQTT-Integration von Home Assistant passen (Standard `homeassistant`). Ändere es unter Advanced, falls deins abweicht.
 5. **Broker-Regeln:** Der Broker-Benutzer dieses Programms muss unter `<discovery prefix>/` und unter seinen eigenen Topics veröffentlichen dürfen.

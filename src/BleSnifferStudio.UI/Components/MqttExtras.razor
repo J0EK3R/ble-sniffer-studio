@@ -1,66 +1,105 @@
-@* MQTT card extras: the password (write only, never shown), the connection test and the live state of the publisher. *@
+@* Broker leaf extras: the password (write only, never shown), the connection test and the live state of the publisher.
+   A typed password lives in the shared draft only and is written by the save bar. *@
 @inherits StudioComponent
-<div class="mqtt-extra">
-    <h4>Password</h4>
-    @if (_password is { } state)
-    {
-        <p class="muted" id="mqtt-password-state">
-            @if (state.FromEnvironment) { <text>Set by the environment variable BLE_SNIFFER_MQTT_PASSWORD; change it there.</text> }
-            else if (state.Unreadable) { <text>The stored password cannot be read (damaged, or protected for another user). Enter it again.</text> }
-            else if (state.Stored) { <text>A password is stored (protected for this user). It is never shown.</text> }
-            else { <text>No password is stored.</text> }
-        </p>
-        @if (!state.FromEnvironment)
-        {
-            <div class="toolbar">
-                <input id="mqtt-password" class="w-md" type="password" autocomplete="new-password" placeholder="new password" @bind="_typed" @bind:event="oninput" />
-                <button type="button" @onclick="SavePassword" disabled="@string.IsNullOrEmpty(_typed)">Save password</button>
-                @if (state.Stored || state.Unreadable)
+@inject SettingsDraft Draft
+@* The same two-column rows as the settings above: name on the left, control and text on the right. *@
+@if (_password is { } state)
+{
+    <div class="setting @(Draft.PasswordDirty ? "dirty" : "")" id="mqtt-password-row">
+        <div class="s-name"><span class="s-title">Password</span><code class="s-key">write only</code></div>
+        <div class="s-body">
+            @if (!state.FromEnvironment)
+            {
+                <div class="s-control">
+                    @* the key makes a fresh, empty field after the typed text was cleared, saved or discarded *@
+                    <input id="mqtt-password" class="s-input" type="password" autocomplete="new-password" placeholder="new password" aria-label="new MQTT password"
+                           @key="_generation" @oninput="e => Draft.TypedPassword = e.Value?.ToString()" />
+                    @if (state.Stored || state.Unreadable)
+                    {
+                        <button type="button" @onclick="Draft.MarkPasswordForRemoval" disabled="@Draft.RemovePassword">Remove password</button>
+                    }
+                </div>
+            }
+            <p class="s-help muted" id="mqtt-password-state">
+                @if (state.FromEnvironment) { <text>Set by the environment variable BLE_SNIFFER_MQTT_PASSWORD; change it there.</text> }
+                else if (state.Unreadable) { <text>The stored password cannot be read (damaged, or protected for another user). Enter it again.</text> }
+                else if (state.Stored) { <text>A password is stored (protected for this user). It is never shown.</text> }
+                else { <text>No password is stored.</text> }
+            </p>
+            @if (!state.FromEnvironment)
+            {
+                @if (Draft.TypedPassword is not null)
                 {
-                    <button type="button" @onclick="RemovePassword">Remove password</button>
+                    <p class="warn-text" id="mqtt-password-pending" role="note">A new password is entered (not saved yet).
+                        <button type="button" @onclick="Draft.ClearPassword">Clear</button></p>
                 }
-            </div>
-        }
-    }
-    @if (_passwordMessage is not null)
-    {
-        <p class="@(_passwordOk ? "info" : "error")" role="status" id="mqtt-password-message">@_passwordMessage</p>
-    }
-
-    <h4>Connection</h4>
-    <p class="muted" id="mqtt-live">@LiveText</p>
-    <div class="toolbar">
-        <button type="button" @onclick="Test" disabled="@_testing">Test connection</button>
+                else if (Draft.RemovePassword)
+                {
+                    <p class="warn-text" id="mqtt-password-pending" role="note">The stored password will be removed when you press Save.
+                        <button type="button" @onclick="Draft.ClearPassword">Keep it</button></p>
+                }
+            }
+        </div>
     </div>
-    @if (_test is not null)
-    {
-        <p class="@(_test.Ok ? "info" : "error")" role="status" id="mqtt-test-result">@_test.Message</p>
-    }
-    <p class="muted">The test connects with the values above (also unsaved ones) and the password you typed, or the stored one. It does not
-        save or publish anything.</p>
+}
+<div class="setting" id="mqtt-state-row">
+    <div class="s-name"><span class="s-title">Connection</span><code class="s-key">live state</code></div>
+    <div class="s-body"><p class="s-help" id="mqtt-live">@LiveText</p></div>
+</div>
+<div class="setting" id="mqtt-test-row">
+    <div class="s-name"><span class="s-title">Test connection</span><code class="s-key">nothing is saved</code></div>
+    <div class="s-body">
+        <div class="s-control"><button type="button" @onclick="Test" disabled="@_testing">Test connection</button></div>
+        @if (_test is not null)
+        {
+            <p class="@(_test.Ok ? "info" : "error")" role="status" id="mqtt-test-result">@_test.Message</p>
+        }
+        <p class="s-help muted">The test connects with the values above (also unsaved ones) and the password you typed, or the stored one. It does not
+            save or publish anything.</p>
+    </div>
 </div>
 
 @code {
     private MqttPasswordView? _password;
-    private string? _typed;
-    private string? _passwordMessage;
-    private bool _passwordOk;
     private ConnectionTestResult? _test;
     private bool _testing;
     private JsonObject? _live;
-
-    /// <summary>The current values of the MQTT card (the test uses them).</summary>
-    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Values { get; set; } = null!;
+    private int _generation;
+    private bool _hadTyped;
 
     protected override int RefreshMs => 1000;
 
-    protected override void OnInitialized() => Load();
+    protected override void OnInitialized()
+    {
+        Load();
+        Draft.Changed += OnDraftChanged; // this component has no parameters, so its parent never renders it
+    }
+
+    // A save changes what the service reports about the password: read it again with every change of the draft.
+    private void OnDraftChanged() => _ = InvokeAsync(() =>
+    {
+        // a typed password that is gone (saved, cleared, discarded) leaves its text in the browser's field: start a new field
+        if (_hadTyped && Draft.TypedPassword is null)
+        {
+            _generation++;
+        }
+
+        _hadTyped = Draft.TypedPassword is not null;
+        Load();
+        StateHasChanged();
+    });
+
+    public override void Dispose()
+    {
+        Draft.Changed -= OnDraftChanged;
+        base.Dispose();
+    }
 
     protected override bool Refresh()
     {
-        var before = _live?.ToJsonString();
+        var before = (_live?.ToJsonString(), _password);
         Load();
-        return before != _live?.ToJsonString();
+        return before != (_live?.ToJsonString(), _password);
     }
 
     private void Load()
@@ -73,28 +112,15 @@
         : $"{(_live["connected"]?.GetValue<bool>() == true ? "Connected" : "Not connected")}; published {_live["published"]}, suppressed {_live["suppressed"]}, dropped {_live["dropped"]}"
           + (string.IsNullOrEmpty(_live["last_error"]?.ToString()) ? "" : $"; last error: {_live["last_error"]}");
 
-    private async Task SavePassword()
-    {
-        var outcome = await Studio.Configuration!.SetMqttPasswordAsync(_typed, false);
-        (_passwordOk, _passwordMessage) = (outcome.Ok, outcome.Message);
-        _typed = null; // the field is cleared whatever happened
-        Load();
-    }
-
-    private async Task RemovePassword()
-    {
-        var outcome = await Studio.Configuration!.SetMqttPasswordAsync(null, true);
-        (_passwordOk, _passwordMessage) = (outcome.Ok, outcome.Message);
-        Load();
-    }
-
+    // Tests the broker the draft describes (also unsaved values) with the typed password, or the stored one.
     private async Task Test()
     {
         _testing = true;
         _test = null;
         try
         {
-            _test = await Studio.Configuration!.TestMqttAsync(Values, _typed);
+            var values = Draft.Values.Where(v => v.Key.StartsWith("mqtt.", StringComparison.Ordinal)).ToDictionary(v => v.Key, v => v.Value);
+            _test = await Studio.Configuration!.TestMqttAsync(values, Draft.TypedPassword);
         }
         finally
         {

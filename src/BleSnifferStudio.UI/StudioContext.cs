@@ -28,7 +28,30 @@ public interface IStartupConfigSaver
 }
 
 /// <summary>
-/// Actions on the machine the UI runs on; only the desktop shell offers them (a browser downloads files instead).
+/// What kind of path a dialog asks for.
+/// </summary>
+public enum PathChoice
+{
+    /// <summary>An existing file.</summary>
+    File,
+
+    /// <summary>A folder.</summary>
+    Folder,
+
+    /// <summary>A file that may not exist yet (it is created).</summary>
+    SaveFile,
+}
+
+/// <summary>
+/// The outcome of an action on a path.
+/// </summary>
+/// <param name="Ok">The file manager was opened.</param>
+/// <param name="Message">What to tell the operator when it was not (empty when Ok).</param>
+public sealed record FileActionResult(bool Ok, string Message);
+
+/// <summary>
+/// Actions on the machine the UI runs on; only the desktop shell offers them (a remote browser must never be able to open windows
+/// on this PC, so there is no HTTP or MCP path to this interface).
 /// </summary>
 public interface IFileActions
 {
@@ -36,6 +59,25 @@ public interface IFileActions
     /// Shows <paramref name="path"/> in the file manager of the operating system.
     /// </summary>
     void ShowInFolder(string path);
+
+    /// <summary>
+    /// Opens the file manager at <paramref name="path"/> (a file is selected in its folder, a folder is opened, a missing path opens its
+    /// nearest existing parent). Never starts the file itself.
+    /// </summary>
+    /// <param name="path">An absolute path.</param>
+    Task<FileActionResult> OpenLocationAsync(string path)
+    {
+        ShowInFolder(path);
+        return Task.FromResult(new FileActionResult(true, ""));
+    }
+
+    /// <summary>
+    /// Lets the operator choose a path with the native dialog.
+    /// </summary>
+    /// <param name="kind">File, folder or a file to create.</param>
+    /// <param name="startPath">Where the dialog starts (any path; its nearest existing folder is used), or null.</param>
+    /// <returns>The chosen absolute path, or null when the dialog was cancelled or there is none.</returns>
+    Task<string?> ChooseAsync(PathChoice kind, string? startPath) => Task.FromResult<string?>(null);
 }
 
 /// <summary>
@@ -137,7 +179,60 @@ public sealed record SettingsView(string ConfigPath, bool ConfigExists, string C
 /// <param name="Ok">False: nothing was written (see <paramref name="Message"/>).</param>
 /// <param name="Message">What happened, in one or two sentences.</param>
 /// <param name="Restart">Ids of the saved settings that need a restart.</param>
-public sealed record SaveOutcome(bool Ok, string Message, IReadOnlyList<string> Restart);
+/// <param name="InvalidId">When a save was refused: the setting that caused it (<c>section.key</c>, <c>dongle:&lt;id&gt;</c> or <c>mqtt.password</c>); null when unknown.</param>
+public sealed record SaveOutcome(bool Ok, string Message, IReadOnlyList<string> Restart, string? InvalidId = null);
+
+/// <summary>
+/// What a save does with the MQTT password. The text never appears in <see cref="ToString"/> (so no log or message can leak it).
+/// </summary>
+public sealed class PasswordAction
+{
+    private PasswordAction(PasswordActionKind kind, string? text) => (Kind, Text) = (kind, text);
+
+    /// <summary>Leave the password as it is.</summary>
+    public static PasswordAction None { get; } = new(PasswordActionKind.None, null);
+
+    /// <summary>Delete the stored password.</summary>
+    public static PasswordAction Remove { get; } = new(PasswordActionKind.Remove, null);
+
+    /// <summary>
+    /// Store a new password; an empty text means no change.
+    /// </summary>
+    public static PasswordAction Set(string? text) => string.IsNullOrEmpty(text) ? None : new(PasswordActionKind.Set, text);
+
+    /// <summary>What to do.</summary>
+    public PasswordActionKind Kind { get; }
+
+    /// <summary>The new password for <see cref="PasswordActionKind.Set"/>, else null.</summary>
+    public string? Text { get; }
+
+    /// <inheritdoc />
+    public override string ToString() => $"PasswordAction({Kind})";
+}
+
+/// <summary>
+/// The three things a save can do with the MQTT password.
+/// </summary>
+public enum PasswordActionKind
+{
+    /// <summary>No change.</summary>
+    None,
+
+    /// <summary>Store a new password.</summary>
+    Set,
+
+    /// <summary>Delete the stored password.</summary>
+    Remove,
+}
+
+/// <summary>
+/// Everything one press of Save changes: settings, dongle entries and the MQTT password, written together or not at all.
+/// </summary>
+/// <param name="Values">Submitted values (id <c>section.key</c> to text); locked settings are ignored.</param>
+/// <param name="AcknowledgedPlainHttp">The operator confirmed that LAN access is plain HTTP.</param>
+/// <param name="Entries">The complete list of dongle entries, or null to leave the entries untouched.</param>
+/// <param name="Password">What to do with the MQTT password.</param>
+public sealed record SettingsChange(IReadOnlyDictionary<string, string> Values, bool AcknowledgedPlainHttp, IReadOnlyList<DongleEntry>? Entries, PasswordAction Password);
 
 /// <summary>
 /// Whether an MQTT password exists. The password itself never leaves the host.
@@ -170,6 +265,28 @@ public interface ISettingsAccess
     /// <param name="values">Submitted values; locked settings are ignored.</param>
     /// <param name="acknowledgedPlainHttp">The operator confirmed that LAN access is plain HTTP.</param>
     Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp);
+
+    /// <summary>
+    /// Validates everything first and only then writes: settings, dongle entries and the MQTT password in one go. An invalid
+    /// part writes nothing and applies nothing (<see cref="SaveOutcome.InvalidId"/> names it). The default calls the single
+    /// operations one after the other (enough for fakes).
+    /// </summary>
+    /// <param name="change">What the operator changed.</param>
+    async Task<SaveOutcome> SaveAllAsync(SettingsChange change)
+    {
+        var outcome = await SaveAsync(change.Values, change.AcknowledgedPlainHttp);
+        if (outcome.Ok && change.Entries is not null)
+        {
+            outcome = await SaveDonglesAsync(change.Entries);
+        }
+
+        if (outcome.Ok && change.Password.Kind != PasswordActionKind.None)
+        {
+            outcome = await SetMqttPasswordAsync(change.Password.Text, change.Password.Kind == PasswordActionKind.Remove);
+        }
+
+        return outcome;
+    }
 
     /// <summary>
     /// Whether an MQTT password is set and where it comes from.

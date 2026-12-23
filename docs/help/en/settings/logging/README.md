@@ -1,6 +1,6 @@
 # Logging
 
-The Logging card sets how much the program writes about itself. Both settings need a restart.
+Settings > General > Logging sets how much the program writes about itself. Both settings need a restart.
 
 ## Settings
 

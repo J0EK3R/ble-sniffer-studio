@@ -100,7 +100,8 @@ public sealed class HelpPageTests : BunitContext
 
     [Theory]
     [InlineData("", "help/pages/live")]
-    [InlineData("settings", "help/pages/settings")]
+    [InlineData("settings", "help/settings/general")]
+    [InlineData("settings/mqtt/broker", "help/settings/mqtt")]
     [InlineData("recordings", "help/pages/recordings")]
     [InlineData("help/pages/live", "help/index")]
     public async Task TheLayoutIconPointsToTheTopicOfThePage(string path, string expected)

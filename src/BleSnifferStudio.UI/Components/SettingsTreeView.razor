@@ -1,0 +1,181 @@
+@* The tree of settings topics (ARIA tree): mouse, links that open in a new tab, and the keyboard (arrows, Home, End, Enter).
+   Exactly one item is in the tab order (roving tabindex). The keys are caught by a small script, because the browser default
+   of a key can only be stopped before the event reaches the server. *@
+@inherits DraftComponent
+@inject SettingsViewState View
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+<ul class="stree" role="tree" aria-label="Settings topics" @ref="_list">
+    @{
+        var roots = Shown(SettingsTree.Roots).ToList();
+    }
+    @for (var i = 0; i < roots.Count; i++)
+    {
+        @Item(roots[i], 1, i + 1, roots.Count)
+    }
+</ul>
+
+@code {
+    private ElementReference _list;
+    private DotNetObjectReference<SettingsTreeView>? _self;
+    private string? _focusPath;
+
+    /// <summary>The node whose settings are shown.</summary>
+    [Parameter] public SettingsNode? Selected { get; set; }
+
+    /// <summary>While a search is active: the number of hits per node path (parents included); null = no search, all nodes are shown.</summary>
+    /// <summary>The operator chose a node (click, Enter or Space); the page then narrows a search to it.</summary>
+    [Parameter] public EventCallback<SettingsNode> Picked { get; set; }
+
+    [Parameter] public IReadOnlyDictionary<string, int>? Hits { get; set; }
+
+    /// <summary>The state mark of a node (a dot with text), or null.</summary>
+    [Parameter] public Func<SettingsNode, SettingsHealthMark?>? HealthOf { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        var visible = VisibleNodes().ToList();
+        if (_focusPath is null || visible.All(n => n.Path != _focusPath))
+        {
+            _focusPath = (visible.FirstOrDefault(n => n.Path == Selected?.Path) ?? visible.FirstOrDefault())?.Path;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("studio.treeKeys", _list, _self);
+        }
+    }
+
+    // The nodes of a list that the tree shows (all of them, or the ones with search hits).
+    private IEnumerable<SettingsNode> Shown(IEnumerable<SettingsNode> nodes) => nodes.Where(n => Hits is null || Hits.ContainsKey(n.Path));
+
+    private bool IsOpen(SettingsNode node) => Hits is not null || View.Expanded.Contains(node.Path);
+
+    // The nodes in the order they appear on the screen.
+    private IEnumerable<SettingsNode> VisibleNodes() =>
+        Shown(SettingsTree.Roots).SelectMany(r => new[] { r }.Concat(IsOpen(r) ? Shown(r.Children) : []));
+
+    private static string ElementId(SettingsNode node) => "ti-" + node.Path.Replace('/', '-');
+
+    private void Toggle(SettingsNode node)
+    {
+        if (!View.Expanded.Remove(node.Path))
+        {
+            View.Expanded.Add(node.Path);
+        }
+    }
+
+    private RenderFragment Item(SettingsNode node, int level, int position, int size) => @<li role="treeitem" id="@ElementId(node)" aria-level="@level" aria-setsize="@size" aria-posinset="@position"
+        aria-selected="@(node.Path == Selected?.Path ? "true" : "false")" aria-expanded="@(node.IsLeaf ? null : IsOpen(node) ? "true" : "false")"
+        tabindex="@(node.Path == _focusPath ? 0 : -1)" class="@(node.Path == Selected?.Path ? "sel" : "")" data-path="@node.Path">
+        <div class="row level-@level">
+            @if (node.IsLeaf)
+            {
+                <span class="twisty" aria-hidden="true"></span>
+            }
+            else
+            {
+                <button type="button" class="twisty" tabindex="-1" aria-hidden="true" @onclick="() => Toggle(node)">@(IsOpen(node) ? "▾" : "▸")</button>
+            }
+            <a href="settings/@node.Path" tabindex="-1" class="label" @onclick="() => Picked.InvokeAsync(node)">@node.Title</a>
+            @if (HealthOf?.Invoke(node) is { } mark)
+            {
+                <span class="dot @mark.Css" title="@mark.Text"><span class="sr-only">@mark.Text</span></span>
+            }
+            @if (Hits is not null && Hits.TryGetValue(node.Path, out var hits))
+            {
+                <span class="count hits" title="@hits found">@hits</span>
+            }
+            else if (Draft.ChangeCountIn(node) is > 0 and var changes)
+            {
+                <span class="count changes" title="@changes unsaved @(changes == 1 ? "change" : "changes")">@changes</span>
+            }
+        </div>
+        @if (!node.IsLeaf && IsOpen(node))
+        {
+            var children = Shown(node.Children).ToList();
+            <ul role="group">
+                @for (var i = 0; i < children.Count; i++)
+                {
+                    @Item(children[i], level + 1, i + 1, children.Count)
+                }
+            </ul>
+        }
+    </li>;
+
+    /// <summary>
+    /// Called by the script for the keys of the tree (arrows, Home, End, Enter, Space).
+    /// </summary>
+    /// <param name="key">The value of <c>KeyboardEvent.key</c>.</param>
+    [JSInvokable]
+    public async Task OnKey(string key)
+    {
+        var visible = VisibleNodes().ToList();
+        var current = visible.FirstOrDefault(n => n.Path == _focusPath) ?? visible.FirstOrDefault();
+        if (current is null)
+        {
+            return;
+        }
+
+        var index = visible.IndexOf(current);
+        var target = key switch
+        {
+            "ArrowDown" => visible[Math.Min(index + 1, visible.Count - 1)],
+            "ArrowUp" => visible[Math.Max(index - 1, 0)],
+            "Home" => visible[0],
+            "End" => visible[^1],
+            "ArrowRight" => OpenOrFirstChild(current, visible, index),
+            "ArrowLeft" => CloseOrParent(current),
+            _ => current,
+        };
+        if (key is "Enter" or " ")
+        {
+            await Picked.InvokeAsync(current);
+            Nav.NavigateTo("settings/" + current.Path);
+            return;
+        }
+
+        _focusPath = target.Path;
+        await InvokeAsync(StateHasChanged);
+        await JS.InvokeVoidAsync("studio.focus", ElementId(target));
+    }
+
+    // Right: a closed parent opens, an open parent moves to its first child.
+    private SettingsNode OpenOrFirstChild(SettingsNode node, List<SettingsNode> visible, int index)
+    {
+        if (node.IsLeaf)
+        {
+            return node;
+        }
+
+        if (!IsOpen(node))
+        {
+            View.Expanded.Add(node.Path);
+            return node;
+        }
+
+        return index + 1 < visible.Count && SettingsTree.Parent(visible[index + 1]) == node ? visible[index + 1] : node;
+    }
+
+    // Left: an open parent closes, anything else moves to its parent.
+    private SettingsNode CloseOrParent(SettingsNode node)
+    {
+        if (!node.IsLeaf && Hits is null && View.Expanded.Remove(node.Path))
+        {
+            return node;
+        }
+
+        return SettingsTree.Parent(node) ?? node;
+    }
+
+    /// <inheritdoc />
+    public override void Dispose()
+    {
+        _self?.Dispose();
+        base.Dispose();
+    }
+}

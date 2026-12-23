@@ -89,7 +89,7 @@ public sealed class HomeAssistantSettingsTests : IDisposable
     {
         var fields = SettingsCatalog.Fields.Where(f => f.Key.StartsWith("ha_", StringComparison.Ordinal)).ToList();
         Assert.Equal(5, fields.Count);
-        Assert.All(fields, f => Assert.Equal((SettingsCatalog.GroupHomeAssistant, ApplyMode.Immediate, "mqtt"), (f.Group, f.Apply, f.Section)));
+        Assert.All(fields, f => Assert.Equal((SettingsCatalog.TopicHomeAssistant, ApplyMode.Immediate, "mqtt"), (f.Topic, f.Apply, f.Section)));
         Assert.Equal(["ha_discovery", "ha_control"], fields.Where(f => !f.Advanced).Select(f => f.Key));
 
         var path = Path.Combine(_dir, "out.toml");

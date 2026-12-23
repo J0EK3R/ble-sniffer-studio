@@ -1,14 +1,14 @@
-# Karte Firmware (Dongle aktualisieren)
+# Firmware (Dongle aktualisieren)
 
-Die Karte Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei GitHub nach einer neueren Version, lädt sie herunter, prüft sie und spielt sie auf einen Dongle auf. Nichts passiert von selbst: Das Netzwerk wird nur benutzt, wenn du **Check for updates** oder **Download** drückst (oder einmal beim Start, wenn du das in der Karte **Firmware updates** weiter oben einschaltest), und es wird nichts auf einen Dongle geschrieben, bevor du bestätigt hast.
+Die Seite Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei GitHub nach einer neueren Version, lädt sie herunter, prüft sie und spielt sie auf einen Dongle auf. Nichts passiert von selbst: Das Netzwerk wird nur benutzt, wenn du **Check for updates** oder **Download** drückst (oder einmal beim Start, wenn du das bei **Firmware updates** weiter oben einschaltest), und es wird nichts auf einen Dongle geschrieben, bevor du bestätigt hast.
 
 ## Was du tun kannst
 
-1. Klicke **Check for updates**. Die Karte nennt die neueste Version und sagt, ob ein Dongle älter ist. Vorabversionen (Testversionen) erscheinen nur, wenn **Offer pre-releases** in der Karte **Firmware updates** eingeschaltet ist.
+1. Klicke **Check for updates**. Die Seite nennt die neueste Version und sagt, ob ein Dongle älter ist. Vorabversionen (Testversionen) erscheinen nur, wenn **Offer pre-releases** bei **Firmware updates** eingeschaltet ist.
 2. Klicke **Download** neben einer Version. Die Datei wird geprüft (Prüfsumme, UF2-Aufbau, Family-ID, Adressbereich) und auf diesem Rechner aufbewahrt.
 3. Kein Netz? Klicke **Use a local .uf2 file** und wähle eine Datei. Sie bekommt dieselben Prüfungen von Aufbau, Family-ID und Adressbereich; ihre Prüfsumme wird angezeigt, damit du sie mit der des Herausgebers vergleichen kannst.
-4. Klicke **Flash...** in der Zeile eines Dongles. Die Karte zeigt, was passieren wird. **Flash now** startet, **Cancel** bricht ab.
-5. Braucht der Dongle den Knopf (Firmware älter als 2.2.0, oder der Befehl hat nicht geklappt), bittet dich die Karte, einmal den Knopf am Dongle zu drücken: Die LED wird grün und ein Laufwerk namens UF2BOOT erscheint. Das Programm findet das Laufwerk, kopiert die Datei, wartet auf den Dongle und prüft die neue Version.
+4. Klicke **Flash...** in der Zeile eines Dongles. Die Seite zeigt, was passieren wird. **Flash now** startet, **Cancel** bricht ab.
+5. Braucht der Dongle den Knopf (Firmware älter als 2.2.0, oder der Befehl hat nicht geklappt), bittet dich die Seite, einmal den Knopf am Dongle zu drücken: Die LED wird grün und ein Laufwerk namens UF2BOOT erscheint. Das Programm findet das Laufwerk, kopiert die Datei, wartet auf den Dongle und prüft die neue Version.
 
 6. Ist der Flash vorbei, steht direkt über den Schritten ein hervorgehobenes Ergebnis: grün „Update successful: dongle d2 now runs firmware 2.2.1 (was 2.2.0)“ oder eine rote Meldung mit dem nächsten Schritt. Es bleibt, bis du **Dismiss** klickst oder den nächsten Flash startest. Bei einer lokalen Datei zeigt die Karte die Version, die der Dongle meldet (ein Vergleich mit einer erwarteten Version ist nicht möglich).
 7. Ist das Laufwerk weg und der Dongle zeigt etwa 10 s keinen seriellen Port, steht in den Schritten, dass Abziehen und Einstecken jetzt gefahrlos ist. Meldet sich der Dongle nach dem 30-s-Limit doch noch, wird aus der roten Meldung das echte Ergebnis: grün bei der erwarteten Version, sonst eine klare Meldung.
@@ -42,11 +42,11 @@ Die Karte Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei
 
 ## Gut zu wissen
 
-- Unter Windows erscheint das Laufwerk von selbst. Unter Linux und macOS muss dein Desktop das Laufwerk einbinden; tut er es nicht, liegt die heruntergeladene Datei in dem Ordner, den die Karte zeigt, und kann von Hand kopiert werden.
+- Unter Windows erscheint das Laufwerk von selbst. Unter Linux und macOS muss dein Desktop das Laufwerk einbinden; tut er es nicht, liegt die heruntergeladene Datei in dem Ordner, den die Seite zeigt, und kann von Hand kopiert werden.
 - Das Firmware-Update ist über MCP und MQTT nicht erreichbar, nur hier.
 
 ## Siehe auch
 
-- [Dongle und Aufnahme](../dongle/README.md)
-- [Karte Dongles (mehrere Dongles)](../dongles/README.md)
+- [Aufnahme](../capture/README.md)
+- [Dongles: Verbindung und Dongle-Liste](../dongles/README.md)
 - [Dongle wird nicht gefunden / Portname](../../troubleshooting/dongle-not-found/README.md)

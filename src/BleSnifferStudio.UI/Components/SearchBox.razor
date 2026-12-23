@@ -1,0 +1,70 @@
+@* The search field above the tree: filters while typing (after a short pause), a clear button, Esc clears, and the filter
+   "only changed from default". The text the operator types is not written back into the field while typing. *@
+<div class="search" role="search">
+    <div class="search-box">
+        <input type="search" id="settings-search" role="searchbox" aria-label="Search settings" placeholder="Search settings" autocomplete="off"
+               value="@Query" @key="_generation" @oninput="OnInput" @onkeydown="OnKeyDown" />
+        <button type="button" id="settings-search-clear" aria-label="Clear search" title="Clear search" disabled="@(!Active)" @onclick="Clear">×</button>
+    </div>
+    <label class="only"><input type="checkbox" id="settings-only-changed" checked="@OnlyChanged" @onchange="e => OnlyChangedChanged.InvokeAsync(e.Value is true)" /> Only changed from default</label>
+</div>
+
+@code {
+    private CancellationTokenSource? _pause;
+    private int _generation; // a new field after a clear, so text that was typed but not applied yet disappears too
+    private string _typed = "";
+
+    /// <summary>The applied search text (what the field shows).</summary>
+    [Parameter] public string Query { get; set; } = "";
+
+    /// <summary>The filter "only changed from default" is on.</summary>
+    [Parameter] public bool OnlyChanged { get; set; }
+
+    /// <summary>A search is active (a text, or the filter).</summary>
+    [Parameter] public bool Active { get; set; }
+
+    /// <summary>Pause after the last key before the search runs, in milliseconds.</summary>
+    [Parameter] public int PauseMs { get; set; } = 250;
+
+    /// <summary>The (paused) text changed.</summary>
+    [Parameter] public EventCallback<string> QueryChanged { get; set; }
+
+    /// <summary>The filter was switched.</summary>
+    [Parameter] public EventCallback<bool> OnlyChangedChanged { get; set; }
+
+    /// <summary>The search was ended (Esc or the clear button): text and filter are reset.</summary>
+    [Parameter] public EventCallback OnClear { get; set; }
+
+    // Every key restarts the pause; only the last one runs the search.
+    private async Task OnInput(ChangeEventArgs e)
+    {
+        var text = _typed = e.Value?.ToString() ?? "";
+        _pause?.Cancel();
+        _pause = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(PauseMs, _pause.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // a newer key came in
+        }
+
+        await QueryChanged.InvokeAsync(text);
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape" && (Active || _typed.Length > 0))
+        {
+            await Clear();
+        }
+    }
+
+    private async Task Clear()
+    {
+        _pause?.Cancel();
+        (_typed, _generation) = ("", _generation + 1);
+        await OnClear.InvokeAsync();
+    }
+}

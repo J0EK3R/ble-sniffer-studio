@@ -1,0 +1,68 @@
+@* One setting as a row: name and key on the left, the control with its explanation on the right. The value lives in the shared
+   draft; a locked setting (command line or environment) is shown disabled. Rows that are edited are marked. *@
+@using BleSnifferStudio.UI.SettingsPanel
+@inject SettingsDraft Draft
+@{
+    var id = Field.Id;
+    var locked = Draft.IsLocked(id);
+    var dirty = Draft.IsDirty(id);
+    var view = Draft.View?.Fields.FirstOrDefault(f => f.Field.Id == id);
+    var text = Draft.Get(id);
+}
+<div class="setting @(dirty ? "dirty" : "")" data-key="@id">
+    <label class="s-name" for="f-@id">
+        <span class="s-title"><Marked Text="@Field.Label" Terms="@Terms" /></span>
+        <code class="s-key"><Marked Text="@id" Terms="@Terms" /></code>
+    </label>
+    <div class="s-body">
+        <div class="s-control">
+            @switch (Field.Kind)
+            {
+                case FieldKind.Bool:
+                    <input id="f-@id" type="checkbox" checked="@(text == "true")" disabled="@locked"
+                           @onchange='e => Draft.Set(id, e.Value is true ? "true" : "false")' />
+                    break;
+                case FieldKind.Choice:
+                    <select id="f-@id" disabled="@locked" @onchange='e => Draft.Set(id, e.Value?.ToString() ?? "")'>
+                        @foreach (var choice in Field.Choices!)
+                        {
+                            <option value="@choice" selected="@(string.Equals(text, choice, StringComparison.OrdinalIgnoreCase))">@choice</option>
+                        }
+                    </select>
+                    break;
+                default:
+                    <input id="f-@id" class="s-input" type="text" value="@text" disabled="@locked" @onchange='e => Draft.Set(id, e.Value?.ToString() ?? "")' />
+                    break;
+            }
+            @if (PathFields.TryGetValue(id, out var pathKind))
+            {
+                <PathValue Path="@text" Label="@Field.Label" Kind="pathKind" Editable="@(!locked)" OnChosen="chosen => Draft.Set(id, chosen)" />
+            }
+        </div>
+        <p class="s-help muted"><Marked Text="@Field.Help" Terms="@Terms" />@(locked ? " Change it in the start command or the environment." : "")</p>
+        <div class="s-chips">
+            @if (locked) { <span class="chip bad">set by command line or environment</span> }
+            @if (Field.Apply == ApplyMode.Restart) { <span class="chip warn">needs a restart</span> }
+            @if (view?.RestartPending == true && !locked) { <span class="chip warn">restart pending</span> }
+            @if (dirty) { <span class="chip changed">changed<span class="sr-only"> (not saved yet)</span></span> }
+            @if (Draft.ChangedElsewhere.TryGetValue(id, out var now)) { <span class="chip warn" role="note">changed elsewhere: now "@now"</span> }
+        </div>
+    </div>
+</div>
+
+@code {
+    // Settings that hold a file or folder path: the kind of path the Choose dialog asks for.
+    private static readonly Dictionary<string, PathChoice> PathFields = new()
+    {
+        ["mcp.token_file"] = PathChoice.SaveFile,
+        ["sniffer.record_dir"] = PathChoice.Folder,
+        ["log.file"] = PathChoice.SaveFile,
+        ["mqtt.cafile"] = PathChoice.File,
+    };
+
+    /// <summary>The setting.</summary>
+    [Parameter, EditorRequired] public SettingField Field { get; set; } = null!;
+
+    /// <summary>Search terms to highlight; empty = none.</summary>
+    [Parameter] public IReadOnlyList<string>? Terms { get; set; }
+}

@@ -21,5 +21,5 @@ If the firmware of the dongle is older than the program expects, the page warns 
 ## Related
 
 - [Live](../live/README.md)
-- [Dongle and capture](../../settings/dongle/README.md)
+- [Capture](../../settings/capture/README.md)
 - [Dongles (several dongles)](../dongles/README.md)
