@@ -99,7 +99,13 @@ does not end the recording. Single dongle recordings are byte-identical to earli
 
 ## Limits
 
-- At most 8 dongles. Each dongle follows at most one connection; a second dongle never follows the same one.
+- At most 8 dongles. Each dongle follows at most one connection; two dongles may follow the same one: the frames are stored
+  once (the second copy is a duplicate), each dongle's analyzer lists the connection, so it appears twice in `get_connections`.
+  The request/response links of the dongle whose copies were dropped can point to sequence number 0.
+- A dongle that fails at startup (old firmware, silent) is reported under its own id and retried on every reconnect; the
+  others and the application keep running. The start fails only when every dongle fails.
+- A port is owned by one dongle at a time. The claim ends when that dongle's link is not connected any more, so after a
+  replug that swaps two ports each dongle finds its own again.
 - Each dongle has its own link analyzer, so a connection followed by one dongle is decoded from that dongle's frames only.
 - Time alignment and the duplicate window assume USB jitter of a few milliseconds.
 

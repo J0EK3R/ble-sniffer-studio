@@ -37,6 +37,20 @@ public class MultiToolTests
     }
 
     /// <summary>
+    /// A single dongle server rejects a dongle argument like any argument that is not in its schema (same text as the
+    /// Python bridge), instead of failing with "unknown dongle".
+    /// </summary>
+    [Fact]
+    public async Task SingleDongleRejectsTheDongleArgumentAsUnknown()
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        var d = new McpDispatcher(new ToolContext(rig.Engine, new Limits(), null), NullLogger.Instance);
+        var (payload, isError) = await Call(d, "status", new JsonObject { ["dongle"] = "zz" });
+        Assert.True(isError);
+        Assert.Equal("unknown argument 'dongle'", payload["error"]!.GetValue<string>());
+    }
+
+    /// <summary>
     /// Several dongles add list_dongles and the optional dongle argument to the control tools.
     /// </summary>
     [Fact]

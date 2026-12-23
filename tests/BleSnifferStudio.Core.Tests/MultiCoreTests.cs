@@ -157,6 +157,21 @@ public sealed class PortSelectionForTests
     }
 
     /// <summary>
+    /// A selection that fails leaves no claim behind, and a claim is made only when nobody else owns the port.
+    /// </summary>
+    [Fact]
+    public void AFailingSelectionDropsTheOldClaimAndTryClaimIsExclusive()
+    {
+        var claims = new PortClaims();
+        Assert.Equal("COM3", Pick([A, B], new("COM3", null), "d1", [], claims));
+        Assert.Throws<PortException>(() => Pick([A, B], new(null, "NO-SUCH"), "d1", [], claims));
+        Assert.Null(claims.OwnerOf("COM3"));
+        Assert.True(claims.TryClaim("d2", "COM3", out _));
+        Assert.False(claims.TryClaim("d1", "com3", out var owner));
+        Assert.Equal("d2", owner);
+    }
+
+    /// <summary>
     /// Two ports reporting the same serial are an error that says so.
     /// </summary>
     [Fact]

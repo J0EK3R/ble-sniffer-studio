@@ -37,16 +37,17 @@ public sealed class MultiRig : IAsyncDisposable
     public string Dir { get; }
 
     /// <summary>
-    /// Creates the rig and waits until every dongle is connected and its on-connect apply is over.
+    /// Creates the rig and waits until every dongle is connected and its on-connect apply is over. <paramref name="initial"/> is the
+    /// startup configuration of every dongle (applied by <c>StartupAsync</c>).
     /// </summary>
-    public static async Task<MultiRig> CreateAsync(int count, int dedupeMs = 5, int bufferFrames = 20000)
+    public static async Task<MultiRig> CreateAsync(int count, int dedupeMs = 5, int bufferFrames = 20000, JsonObject? initial = null)
     {
         var dir = Path.Combine(Path.GetTempPath(), "bss-multi-" + Guid.NewGuid().ToString("N"));
         var set = new SimulatedDongleSet(count);
         var specs = Enumerable.Range(0, count).Select(i =>
         {
             var port = SimulatedDongleSet.PortOf(i);
-            return new DongleSpec("d" + (i + 1), "Dongle " + (i + 1), set, () => port) { ConfiguredPort = port, Autostart = false };
+            return new DongleSpec("d" + (i + 1), "Dongle " + (i + 1), set, () => port) { ConfiguredPort = port, Autostart = false, Initial = (JsonObject?)initial?.DeepClone() ?? [] };
         }).ToList();
         var clock = new TestClock();
         var engine = new SnifferEngine(specs, new EngineOptions
