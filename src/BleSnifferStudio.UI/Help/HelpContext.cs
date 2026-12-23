@@ -30,6 +30,11 @@ internal static class HelpContext
     /// </summary>
     public const string CardDongles = "Dongles";
 
+    /// <summary>
+    /// Caption of the firmware card.
+    /// </summary>
+    public const string CardFirmware = "Firmware";
+
     // base relative path of a page -> topic
     private static readonly Dictionary<string, string> Pages = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -55,6 +60,8 @@ internal static class HelpContext
         [SettingsCatalog.GroupMqtt] = "settings/mqtt",
         [SettingsCatalog.GroupHomeAssistant] = "settings/home-assistant",
         [SettingsCatalog.GroupDissect] = "settings/dissection",
+        [CardFirmware] = "settings/firmware",
+        [SettingsCatalog.GroupFirmware] = "settings/firmware",
         [SettingsCatalog.GroupLog] = "settings/logging",
     };
 

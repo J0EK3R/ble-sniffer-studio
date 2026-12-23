@@ -31,6 +31,7 @@ Die Bedienoberfläche selbst ist englisch. Deshalb stehen die Namen von Seiten, 
 - [MQTT](../settings/mqtt/README.md)
 - [Home Assistant (Erkennung und Steuerung)](../settings/home-assistant/README.md)
 - [Protokoll-Dekodierung](../settings/dissection/README.md)
+- [Firmware (Dongle aktualisieren)](../settings/firmware/README.md)
 - [Protokollierung](../settings/logging/README.md)
 
 ## Anleitungen

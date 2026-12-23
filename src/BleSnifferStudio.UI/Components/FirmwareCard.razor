@@ -1,0 +1,257 @@
+@inherits StudioComponent
+@* Card "Firmware": the installed firmware of every dongle, a check for newer releases, download, a local file and "Flash".
+   The network is only used by "Check for updates" and "Download". Nothing is written to a dongle before the user has read the
+   summary and pressed "Flash now". The work itself is done by IFirmwareAccess; this card only shows its state and asks. *@
+@using BleSnifferStudio.Firmware
+@using BleSnifferStudio.UI.Help
+@using Microsoft.AspNetCore.Components.Forms
+<div class="card settings-card" id="card-firmware">
+    <h3>@HelpContext.CardFirmware <HelpLink Caption="@HelpContext.CardFirmware" /></h3>
+    @if (Studio.Firmware is null || _view is null)
+    {
+        <p class="muted">Firmware update is not available in this session.</p>
+    }
+    else
+    {
+        <p class="muted">Shows the firmware each dongle runs. <b>Check for updates</b> asks GitHub (the program uses the network only when you press a button here,
+            or at start if you chose that above). Nothing is flashed without your confirmation.</p>
+        @if (_view.Dongles.Count == 0)
+        {
+            <p class="muted">No dongle is configured or enabled.</p>
+        }
+        else
+        {
+            <table class="grid" aria-label="firmware of the dongles">
+                <thead><tr><th>dongle</th><th>port</th><th>installed</th><th>bootloader</th><th>newest</th><th>link</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var d in _view.Dongles)
+                {
+                    var reason = FlashBlockedReason(d);
+                    <tr @key="d.Id" data-dongle="@d.Id">
+                        <td class="mono">@d.Id @(string.IsNullOrEmpty(d.Label) ? "" : $"({d.Label})")</td>
+                        <td class="mono">@d.Port</td>
+                        <td class="mono">@(d.Version ?? "unknown")</td>
+                        <td>@(d.SupportsCommand ? "by command" : "press the button once")</td>
+                        <td>
+                            @if (Newest is { } newest)
+                            {
+                                <span class="mono">@newest.Version</span>
+                                @if (IsNewer(newest.Version, d.Version)) { <span class="chip ok">update available</span> }
+                                else { <span class="chip">up to date</span> }
+                            }
+                            else { <span class="muted">not checked</span> }
+                        </td>
+                        <td>@d.Link</td>
+                        <td class="actions">
+                            <button type="button" @onclick="() => AskFlash(d.Id)" disabled="@(reason is not null)" title="@reason">Flash...</button>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+        <div class="toolbar">
+            <button type="button" class="primary" @onclick="Check" disabled="@_view.Busy">Check for updates</button>
+            <label class="btn">Use a local .uf2 file <InputFile OnChange="Upload" accept=".uf2" disabled="@_view.Busy" aria-label="local firmware file" /></label>
+        </div>
+        @if (_view.Check is { } check)
+        {
+            <p class="@(check.Releases.Count > 0 ? "info" : "error")" role="status" id="firmware-check">@check.Message @(check.Hint)</p>
+            @if (check.Releases.Count > 0)
+            {
+                <table class="grid" aria-label="firmware releases">
+                    <thead><tr><th>version</th><th></th><th></th></tr></thead>
+                    <tbody>
+                    @foreach (var r in check.Releases)
+                    {
+                        <tr @key="r.Version">
+                            <td class="mono">@r.Version</td>
+                            <td>@if (r.Prerelease) { <span class="chip warn">pre-release</span> }</td>
+                            <td>
+                                @if (r.Downloaded) { <span class="chip ok">downloaded and verified</span> }
+                                else { <button type="button" @onclick="() => Download(r.Version)" disabled="@_view.Busy">Download</button> }
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        }
+        @if (_view.Packages.Count > 0)
+        {
+            <table class="grid" aria-label="firmware files">
+                <thead><tr><th>file</th><th>source</th><th>SHA-256</th><th class="num">blocks</th><th>flash range</th></tr></thead>
+                <tbody>
+                @foreach (var p in _view.Packages)
+                {
+                    <tr @key="p.Id" data-package="@p.Id">
+                        <td class="mono">@p.FileName @(p.Version is null ? "" : $"({p.Version})")</td><td>@p.Source</td>
+                        <td class="mono" title="@p.Sha256">@p.Sha256[..16]...</td><td class="num">@p.Blocks</td><td class="mono">@p.Range</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            <p class="muted">Downloads are kept in <span class="mono">@_view.SavedFolder</span>. To flash by hand, copy the file to the UF2BOOT drive of the dongle.</p>
+        }
+        @if (_askDongle is { } askId && _view.Dongles.FirstOrDefault(d => d.Id == askId) is { } target)
+        {
+            @Confirm(target)
+        }
+        @if (_view.Run is { } run)
+        {
+            @Progress(run)
+        }
+        @if (_message is not null)
+        {
+            <p class="@(_ok ? "info" : "error")" role="status" id="firmware-message">@_message @_hint</p>
+        }
+    }
+</div>
+
+@code {
+    private FirmwareView? _view;
+    private string _signature = "";
+    private string? _askDongle;
+    private string? _packageId;
+    private string? _message;
+    private string? _hint;
+    private bool _ok;
+
+    protected override int RefreshMs => 400;
+
+    protected override void OnInitialized() => Load();
+
+    // Takes the new snapshot; true when something visible changed.
+    protected override bool Refresh() => Load();
+
+    private bool Load()
+    {
+        if (Studio.Firmware is not { } firmware)
+        {
+            return false;
+        }
+
+        _view = firmware.View();
+        var signature = Signature(_view);
+        var changed = signature != _signature;
+        _signature = signature;
+        if (_view.Packages.Count > 0 && (_packageId is null || _view.Packages.All(p => p.Id != _packageId)))
+        {
+            _packageId = _view.Packages[0].Id;
+        }
+
+        return changed;
+    }
+
+    // Everything the card shows, in one string: the cheap "did anything change" test of the refresh loop.
+    private static string Signature(FirmwareView v) => string.Join('|',
+        v.Busy, v.Prereleases, v.Check?.At, v.Check?.Message, string.Join(',', v.Check?.Releases.Select(r => r.Version + r.Downloaded) ?? []),
+        string.Join(',', v.Dongles.Select(d => $"{d.Id}{d.Version}{d.Link}{d.SupportsCommand}")), string.Join(',', v.Packages.Select(p => p.Id)),
+        v.Run?.Running, v.Run?.Steps.Count, v.Run?.Failure?.Code, v.Run?.Result?.NewVersion);
+
+    private FirmwareReleaseView? Newest => _view?.Check?.Releases.FirstOrDefault();
+
+    private static bool IsNewer(string candidate, string? installed) =>
+        FirmwareLimits.ParseVersion(candidate) is { } c && (FirmwareLimits.ParseVersion(installed) is not { } i || c > i);
+
+    // Why "Flash..." is disabled, or null.
+    private string? FlashBlockedReason(FirmwareDongleView d) =>
+        _view!.Busy ? "Another firmware operation is running."
+        : d.Link != "connected" ? "The dongle is not connected."
+        : _view.Packages.Count == 0 ? "Download a release or choose a local .uf2 file first."
+        : null;
+
+    private void Say(FirmwareOutcome outcome)
+    {
+        (_ok, _message, _hint) = (outcome.Ok, outcome.Message, outcome.Hint);
+        Load();
+    }
+
+    private async Task Check()
+    {
+        Say(await Studio.Firmware!.CheckAsync());
+    }
+
+    private async Task Download(string version)
+    {
+        Say(await Studio.Firmware!.DownloadAsync(version));
+    }
+
+    // The browser sends the file; the service reads at most 1 MiB of it and refuses anything that is not a valid image.
+    private async Task Upload(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            await using var stream = e.File.OpenReadStream(FirmwareLimits.MaxImageBytes + 512);
+            Say(await Studio.Firmware!.ImportAsync(e.File.Name, stream));
+        }
+        catch (IOException)
+        {
+            Say(new FirmwareOutcome(false, "The file is larger than 1 MiB.", "Nothing was written. Use a .uf2 file made for this dongle."));
+        }
+    }
+
+    private void AskFlash(string dongleId)
+    {
+        _askDongle = dongleId;
+        _message = null;
+    }
+
+    private void StartFlash()
+    {
+        var outcome = Studio.Firmware!.StartFlash(_askDongle!, _packageId!);
+        _askDongle = null;
+        Say(outcome);
+    }
+
+    private bool PastPointOfNoReturn(FirmwareRunView run) => run.Steps.Any(s => s.Step >= FlashStep.Copying);
+
+    // The second step: what will happen, then the real button.
+    private RenderFragment Confirm(FirmwareDongleView d) => @<div class="card" id="firmware-confirm" role="group" aria-label="confirm flashing">
+        <h4>Flash dongle @d.Id</h4>
+        <label>Firmware file
+            <select @bind="_packageId" aria-label="firmware file to flash">
+                @foreach (var p in _view!.Packages)
+                {
+                    <option value="@p.Id">@(p.Version ?? p.FileName) (@p.Source)</option>
+                }
+            </select>
+        </label>
+        <ul>
+            <li>The running recording, if there is one, is stopped and saved first (it is not restarted).</li>
+            <li>The capture of dongle @d.Id stops. The other dongles keep capturing.</li>
+            <li>@(d.SupportsCommand ? "The dongle is asked to enter its bootloader by command." : "You will be asked to press the button on the dongle once.")</li>
+            <li>The dongle is unavailable for about a minute and then continues as before (configuration and capture are restored).</li>
+            <li>Nothing is written unless the file, its checksum and the drive are the right ones. The bootloader itself is never touched.</li>
+        </ul>
+        <div class="toolbar">
+            <button type="button" class="primary" @onclick="StartFlash" disabled="@(_packageId is null || _view.Busy)">Flash now</button>
+            <button type="button" @onclick="() => _askDongle = null">Cancel</button>
+        </div>
+    </div>;
+
+    private RenderFragment Progress(FirmwareRunView run) => @<div class="card" id="firmware-run" role="status" aria-label="flash progress">
+        <h4>@(run.Running ? "Flashing dongle " + run.DongleId + "..." : "Last flash of dongle " + run.DongleId)</h4>
+        <ol>
+            @foreach (var s in run.Steps)
+            {
+                <li class="@(s.Step == FlashStep.WaitingForButton && run.Running && s == run.Steps[^1] ? "warn" : "")">@s.Text</li>
+            }
+        </ol>
+        @if (run.Running)
+        {
+            <p class="muted">Please wait. Do not unplug the dongle@(run.Current == FlashStep.WaitingForButton ? " except to press its button" : "").</p>
+            <button type="button" @onclick="Studio.Firmware!.CancelFlash" disabled="@PastPointOfNoReturn(run)">Cancel</button>
+        }
+        @if (run.Result is { } result)
+        {
+            <p class="info">Done: the dongle now runs firmware @result.NewVersion@(result.OldVersion is null ? "" : $" (was {result.OldVersion})")@(result.VersionVerified ? ", the version was checked." : ". The version of a local file cannot be compared.")
+                @(result.RecordingStopped ? " The recording that was running has been saved and is not restarted." : "")</p>
+        }
+        @if (run.Failure is { } failure)
+        {
+            <p class="error">@failure.Message</p>
+            <p class="muted">@failure.Hint</p>
+        }
+    </div>;
+}

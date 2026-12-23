@@ -13,6 +13,7 @@ The Settings page has one card per topic. Everything you can write in the config
 - **MQTT**: [MQTT](../../settings/mqtt/README.md)
 - **Home Assistant**: [Home Assistant (discovery and control)](../../settings/home-assistant/README.md)
 - **Protocol dissection**: [Protocol dissection](../../settings/dissection/README.md)
+- **Firmware**: [Firmware (update the dongle)](../../settings/firmware/README.md)
 - **Logging**: [Logging](../../settings/logging/README.md)
 
 ## How the cards work

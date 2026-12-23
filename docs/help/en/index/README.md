@@ -29,6 +29,7 @@ ble-sniffer-studio shows what your sniffer dongle (nRF52840 for Bluetooth LE, or
 - [MQTT](../settings/mqtt/README.md)
 - [Home Assistant (discovery and control)](../settings/home-assistant/README.md)
 - [Protocol dissection](../settings/dissection/README.md)
+- [Firmware (update the dongle)](../settings/firmware/README.md)
 - [Logging](../settings/logging/README.md)
 
 ## Guides
