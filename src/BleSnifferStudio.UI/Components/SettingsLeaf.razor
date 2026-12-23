@@ -15,7 +15,7 @@
     }
     else
     {
-        <h3 id="h-@Node.Path">@if (Prefix is not null) { <span class="crumb">@Prefix /</span> }@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h3>
+        <h3 id="h-@Node.Path">@if (Prefix is not null) { <span class="crumb">@Prefix / </span> }@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h3>
     }
     @foreach (var card in cards.Where(c => First.Contains(c)))
     {
