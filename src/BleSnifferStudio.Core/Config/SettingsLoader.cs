@@ -327,7 +327,7 @@ public static class SettingsLoader
     private static void ValidateHomeAssistant(MqttSettings mqtt)
     {
         mqtt.HaDiscoveryPrefix = mqtt.HaDiscoveryPrefix.Trim();
-        if (!HaDiscoveryPrefixPattern.IsMatch(mqtt.HaDiscoveryPrefix))
+        if (!IsValidDiscoveryPrefix(mqtt.HaDiscoveryPrefix))
         {
             throw new ConfigFileException("[mqtt] ha_discovery_prefix must be 1-64 characters of A-Z a-z 0-9 _ - and / (no leading or trailing /, no empty part)");
         }
@@ -343,6 +343,11 @@ public static class SettingsLoader
             throw new ConfigFileException("[mqtt] ha_device_name must be at most 64 characters without control characters");
         }
     }
+
+    /// <summary>
+    /// True when the text is a usable Home Assistant discovery prefix (also used to check what is read back from the state file).
+    /// </summary>
+    public static bool IsValidDiscoveryPrefix(string prefix) => HaDiscoveryPrefixPattern.IsMatch(prefix);
 
     // Discovery prefix: slash separated parts of [A-Za-z0-9_-]; no wildcard, no empty part, at most 64 characters in all.
     private static readonly System.Text.RegularExpressions.Regex HaDiscoveryPrefixPattern =

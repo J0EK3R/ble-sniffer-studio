@@ -67,7 +67,7 @@ the recording switch records all dongles into one pcapng file.
 **Warning: anybody who can publish to the command topics of your broker can then start and stop the capture and create
 recording files on this PC.** Protect the broker: a user with a password for HA and one for this application, and access rules
 (ACL) that only let the HA user write to `<prefix>/<id>/ha/+/set`, `<prefix>/<id>/ha/+/+/set` and let the sniffer user write
-to `<discovery prefix>/device/#`, `<prefix>/#`. Without control the application subscribes to no command topic at all (it
+to `<discovery prefix>/device/#`, `<prefix>/#`. With control on but discovery off the commands work, but no entity and no state exist in Home Assistant (only `<base>/ha/result` answers); use this only if you write the MQTT entities yourself. Without control the application subscribes to no command topic at all (it
 only listens to the HA birth message `<discovery prefix>/status`).
 
 What the switches do:
@@ -101,6 +101,7 @@ command the result is published (not retained) on `<base>/ha/result`, e.g. `{"co
 
 ## Troubleshooting
 
+- *MQTT works but Home Assistant discovery fails* (for example the broker refuses writes to the discovery prefix): the application logs a warning and carries on without the entities; set `ha_discovery = false` to stop trying.
 - *No device appears*: check that MQTT is on and connected (Settings, MQTT), that the discovery prefix matches the HA setting,
   and that the broker user may publish to `<discovery prefix>/#`.
 - *Entities are unavailable*: the application is not running or not connected to the broker.

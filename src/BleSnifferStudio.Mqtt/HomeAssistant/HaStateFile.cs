@@ -54,6 +54,12 @@ internal sealed class HaStateFile(string? directory, ILogger log)
                 return null; // not what this application wrote
             }
 
+            if (!Config.SettingsLoader.IsValidDiscoveryPrefix(prefix) || !System.Text.RegularExpressions.Regex.IsMatch(node, "^[a-z0-9_]{1,200}$"))
+            {
+                log.LogWarning("{File} holds an invalid discovery prefix or node id and is ignored; a device published earlier must be removed in Home Assistant by hand", FileName);
+                return null; // never let a damaged or hand-edited record reach a topic name
+            }
+
             return new HaPublished(prefix, node, json["control"]?.GetValue<bool>() == true,
                 [.. (json["dongles"] as JsonArray ?? []).Select(d => d!.GetValue<string>())]);
         }

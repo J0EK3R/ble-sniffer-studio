@@ -44,6 +44,7 @@ generated from the Python code.
 
 ## Known limits (not fixed, reviewed)
 
+- Home Assistant control (task 166): commands that are rejected (junk) share the bounded command queue (8) with valid ones, so a flood of garbage on a command topic can drop a real command (counted in `status.mqtt.ha.dropped`; use broker ACLs). A control call that ignores its cancellation token and fails later leaves an unobserved task exception (harmless).
 - `get_frames since=0` copies the buffer under the engine lock (up to 1,000,000 references); the serial OS buffer
   absorbs the pause. A bounded copy needs an engine API change and is left for a later release.
 - The link keeps one cancellation registration per reconnect until `stop` (tiny, bounded by the number of reconnects).

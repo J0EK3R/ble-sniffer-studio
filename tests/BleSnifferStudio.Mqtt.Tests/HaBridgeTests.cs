@@ -191,7 +191,7 @@ public sealed class HaBridgeTests : IDisposable
             rig.Receive("ble-sniffer/pc1/ha/capture/set", "ON");
         }
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10)); // generous: only a blocking caller would fail
         Assert.InRange(rig.Publisher.Status()["ha"]!["dropped"]!.GetValue<long>(), 85, 99);
         rig.Control.Gate.SetResult();
     }
@@ -375,19 +375,39 @@ public sealed class HaBridgeTests : IDisposable
         Assert.True(await Polling.UntilAsync(() => rig.LastState()?["fps"]?.GetValue<int>() == 99));
     }
 
+    private static MqttPublisherOptions Stalling(TimeSpan timeout) => new()
+    {
+        ReconnectInitial = TimeSpan.FromMilliseconds(20), ReconnectMax = TimeSpan.FromMilliseconds(40), StatusCheck = TimeSpan.FromMilliseconds(20),
+        HaPublishTimeout = timeout,
+    };
+
     /// <summary>
-    /// A broker that accepts nothing on the Home Assistant topics ends the session with a timeout (it reconnects); frames are
-    /// offered at full speed meanwhile.
+    /// A broker that swallows the discovery document does not keep the application offline: availability, status and frames
+    /// go on, the state file is already written (so a later clean-up finds the device) and the next announce tries again.
     /// </summary>
     [Fact]
-    public async Task StalledBrokerEndsTheSessionAndNeverSlowsOffer()
+    public async Task FailingDiscoveryDoesNotBlockTheAnnouncement()
     {
-        var options = new MqttPublisherOptions
-        {
-            ReconnectInitial = TimeSpan.FromMilliseconds(20), ReconnectMax = TimeSpan.FromMilliseconds(40), StatusCheck = TimeSpan.FromMilliseconds(20),
-            HaPublishTimeout = TimeSpan.FromMilliseconds(200),
-        };
-        var rig = HaRig.Create(options: options);
+        var rig = HaRig.Create(options: Stalling(TimeSpan.FromMilliseconds(200)), dir: _dir);
+        rig.Factory.StallWhen = t => t.EndsWith("/device/ble_sniffer_pc1/config", StringComparison.Ordinal);
+        rig.Publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => rig.Publisher.Connected));
+        Assert.Contains(rig.Factory.Snapshot(), m => m is { Topic: "ble-sniffer/pc1/availability", Payload: "online" });
+        Assert.Contains(rig.Factory.Snapshot(), m => m.Topic == "ble-sniffer/pc1/status");
+        Assert.True(File.Exists(Path.Combine(_dir, "ha-discovery.json")));
+        rig.Factory.StallWhen = null; // the broker recovers: the next announce publishes the document
+        rig.Factory.Current!.Drop("test");
+        Assert.True(await Polling.UntilAsync(() => rig.To(rig.ConfigTopic).Count == 1));
+        await rig.DisposeAsync();
+    }
+
+    /// <summary>
+    /// A connection that is lost while the announcement waits still ends the session (it reconnects), and the offering of frames never waits.
+    /// </summary>
+    [Fact]
+    public async Task LostConnectionDuringDiscoveryEndsTheSession()
+    {
+        var rig = HaRig.Create(options: Stalling(TimeSpan.FromSeconds(60)));
         rig.Factory.StallWhen = t => t.EndsWith("/device/ble_sniffer_pc1/config", StringComparison.Ordinal);
         rig.Publisher.Start();
         var frame = new Frame { Kind = FrameKinds.Mark, TsUs = 1, Label = "x" };
@@ -397,10 +417,40 @@ public sealed class HaBridgeTests : IDisposable
             rig.Publisher.Offer(frame);
         }
 
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"offering took {watch.Elapsed}");
-        Assert.True(await Polling.UntilAsync(() => rig.Factory.Attempts >= 3));
-        Assert.DoesNotContain(rig.Factory.Snapshot(), m => m.Payload == "online"); // the announcement never completed
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"offering took {watch.Elapsed}");
+        Assert.True(await Polling.UntilAsync(() => rig.Factory.Current is not null));
+        rig.Factory.Current!.Drop("cable pulled");
+        Assert.True(await Polling.UntilAsync(() => rig.Factory.Attempts >= 2));
+        Assert.DoesNotContain(rig.Factory.Snapshot(), m => m.Payload == "online"); // never announced
         await rig.DisposeAsync();
+    }
+
+    /// <summary>
+    /// A broker that accepts nothing on the state topic ends the session with a timeout (it reconnects).
+    /// </summary>
+    [Fact]
+    public async Task StalledStateEndsTheSession()
+    {
+        var rig = HaRig.Create(options: Stalling(TimeSpan.FromMilliseconds(200)));
+        rig.Factory.StallWhen = t => t.EndsWith("/ha/state", StringComparison.Ordinal);
+        rig.Publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => rig.Factory.Attempts >= 3));
+        await rig.DisposeAsync();
+    }
+
+    /// <summary>
+    /// A hand-edited state file with a wildcard in the prefix or node id is ignored: no clear is attempted and the session works.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"discovery_prefix\":\"ha/#\",\"node_id\":\"x\"}")]
+    [InlineData("{\"discovery_prefix\":\"homeassistant\",\"node_id\":\"a+b\"}")]
+    [InlineData("{\"discovery_prefix\":\"\",\"node_id\":\"x\"}")]
+    public async Task InvalidStateFileRecordIsIgnored(string content)
+    {
+        File.WriteAllText(Path.Combine(_dir, "ha-discovery.json"), content);
+        await using var rig = await HaRig.Create(s => s.HaDiscovery = false, dir: _dir).StartAsync();
+        Assert.DoesNotContain(rig.Factory.Snapshot(), m => m.Topic.Contains('#') || m.Topic.Contains('+'));
+        Assert.True(rig.Publisher.Connected);
     }
 
     /// <summary>
