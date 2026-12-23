@@ -13,9 +13,45 @@ Cli, App.Windows -> Host -> Mcp  -> Core
 | `Mcp` | JSON-RPC dispatcher (`McpDispatcher`), schema validation, the 16 tools. Transport neutral: takes bytes, returns status and body. |
 | `Mqtt` | `MqttPublisher` (frames, retained status, last will), token buckets, de-duplication; `IMqttConnection` abstracts MQTTnet. |
 | `UI` | Razor class library with all pages; depends on `Core` and `Mcp` (tool call records) only, talks to the engine through `StudioContext`. |
-| `App.Windows` | WPF window hosting the UI in a BlazorWebView; runs the same `StudioApp` as the CLI. |
-| `Host` | `StudioApp`: builds engine, MQTT and the Kestrel listener (`/mcp`, `/healthz`), logging, shutdown order. |
-| `Cli` | `ble-sniffer-studio` executable: argument parsing, exit codes, signal handling. |
+| `App.Windows` | WPF window hosting the UI in a BlazorWebView; runs the same `StudioApp` as the CLI; `WindowsModule` (WMI port list, Explorer actions). |
+| `Host` | `StudioApp`: builds the Autofac container from the modules in `Host/Composition`, runs start and the ordered shutdown; `WebServer` is the Kestrel listener (`/mcp`, `/healthz`, web UI). |
+| `Cli` | `ble-sniffer-studio` executable: argument parsing, exit codes, signal handling; `CliModule` (console logging). |
+
+## Composition
+
+One Autofac container per process, built by `StudioApp` (the only place that knows the container). The libraries (`Core`,
+`Dissectors`, `Mcp`, `Mqtt`, `UI`) have no container reference: they use constructor injection only, and
+`ArchitectureTests` checks it. The modules live in `Host/Composition` because Host is the one project that sees all
+libraries; the start projects add their platform module.
+
+| Module | Registers |
+|---|---|
+| `CoreModule` | settings, logger factory, `ActivityLog`, default serial access, `EngineOptions`, the `SnifferEngine` |
+| `DissectionModule` | the `IDissectorModule`s the engine receives (later plug-ins add theirs here) |
+| `MqttModule` | connection factory, `MqttPublisher` (subscribed to the engine); nothing when MQTT is off |
+| `McpModule` | `Limits`, `ToolContext`, `McpDispatcher`; nothing when MCP is off |
+| `UiModule` | `StudioContext`, config saver, `ListenerState` (the bound port) |
+| `WebModule` | `McpHttp`, `WebAuth`, `WebEndpoints`, `WebServer`; nothing when MCP is off |
+| `SimulationModule` | simulated dongle and port list (`--simulate`, tests) |
+| `CliModule` / `WindowsModule` | platform parts, see above |
+
+`StudioApp` registers its own modules first and `StudioOptions.Modules` last, so a platform module replaces defaults
+(the last registration wins). All components are single instances. The web server hosts ASP.NET Core in a child scope
+of the same container (`AutofacChildLifetimeScopeServiceProviderFactory`), so pages and endpoints see exactly the
+engine, activity feed and MQTT publisher of MCP and the engine. The desktop window gets another child scope
+(`StudioApp.CreateDesktopServices`): the WebView services plus a `StudioContext` without login and with file actions.
+Replacing a component at run time (task 163: the MQTT publisher) means changing its registration in the module, e.g.
+to a factory, plus its shutdown step.
+
+### Disposal
+
+Autofac disposes in reverse creation order, which is not the order the application needs. Therefore the components
+with an order (`SnifferEngine`, `MqttPublisher`, `WebServer`) are registered `ExternallyOwned`, so the container never
+disposes them, and each module adds one `ShutdownStep` (name, order, action). `StudioApp.StopAsync` runs the steps
+sorted by `ShutdownOrder` exactly once: web server (100), MQTT (200, publishes offline), engine (300, stops the
+dongle). A failing step is logged and the next one still runs. Afterwards the desktop scopes and the container are
+disposed; they own only what has no ordering requirement (logger factory last). `StopBlocking` runs all of it on the
+thread pool, so the WPF thread is never needed.
 
 ## Data flow
 

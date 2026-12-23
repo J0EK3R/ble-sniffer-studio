@@ -13,7 +13,10 @@ using System.Windows;
 using System.Windows.Threading;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Host;
+using BleSnifferStudio.Host.Composition;
 using BleSnifferStudio.Simulation;
+using Microsoft.AspNetCore.Components.WebView.Wpf;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 
 namespace BleSnifferStudio.App.Windows;
@@ -120,12 +123,9 @@ public partial class App : Application
             s.Mcp.Enabled &= !args.Contains("--no-mcp");
         }, defaultToken: EnsureToken);
         var dongle = simulate ? new SimulatedDongle() : null;
-        _studio = new StudioApp(settings, new StudioOptions
-        {
-            Opener = dongle,
-            PortEnumerator = simulate ? new SimulatedPorts() : new WindowsPortEnumerator(),
-            ConfigPath = configPath ?? SettingsLoader.DefaultConfigPath(env),
-        });
+        // the Windows module brings the real port enumeration and the Explorer actions; --simulate swaps the dongle on top
+        IReadOnlyList<Autofac.Module> modules = dongle is null ? [new WindowsModule()] : [new WindowsModule(), new SimulationModule(dongle)];
+        _studio = new StudioApp(settings, new StudioOptions { ConfigPath = configPath ?? SettingsLoader.DefaultConfigPath(env), Modules = modules });
         await _studio.StartAsync();
         if (dongle is not null)
         {
@@ -133,9 +133,8 @@ public partial class App : Application
             _traffic.Start();
         }
 
-        // the window talks to the engine in-process: no login is needed there
-        var context = _studio.Context with { Info = _studio.Context.Info with { AuthRequired = false }, Files = new ExplorerFileActions() };
-        MainWindow = new MainWindow(context, _log);
+        // the window talks to the engine in-process through a scope of the same container: no login is needed there
+        MainWindow = new MainWindow(_studio.CreateDesktopServices(services => services.AddWpfBlazorWebView()), _log);
         MainWindow.Show();
         _log.Write("window-shown");
     }
@@ -159,11 +158,5 @@ public partial class App : Application
     {
         var i = Array.IndexOf(args, name);
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-    }
-
-    // Port list of the simulation: one dongle that always matches.
-    private sealed class SimulatedPorts : BleSnifferStudio.Link.IPortEnumerator
-    {
-        public IReadOnlyList<BleSnifferStudio.Link.PortInfo> List() => [new("SIM0", 0x2FE3, 0x0100, "XN297L Sniffer (simulated)")];
     }
 }

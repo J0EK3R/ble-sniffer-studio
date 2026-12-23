@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Config;
-using BleSnifferStudio.Link;
+using BleSnifferStudio.Host.Composition;
 using BleSnifferStudio.Simulation;
 
 namespace BleSnifferStudio.Host.Tests;
@@ -34,7 +34,8 @@ public sealed class HostRig : IAsyncDisposable
 
     public HttpClient Http { get; }
 
-    public static async Task<HostRig> StartAsync(bool noAuth = false, Action<Settings>? tweak = null, bool web = false)
+    public static async Task<HostRig> StartAsync(bool noAuth = false, Action<Settings>? tweak = null, bool web = false,
+        params Autofac.Module[] modules)
     {
         var dir = Path.Combine(Path.GetTempPath(), "bss-host-" + Guid.NewGuid().ToString("N"));
         var settings = new Settings { McpToken = Token, NoAuth = noAuth };
@@ -46,7 +47,7 @@ public sealed class HostRig : IAsyncDisposable
         var dongle = new SimulatedDongle();
         var app = new StudioApp(settings, new StudioOptions
         {
-            Opener = dongle, PortEnumerator = new FixedPorts(),
+            Modules = [new SimulationModule(dongle), .. modules],
             RetryInitial = TimeSpan.FromMilliseconds(30), RetryMax = TimeSpan.FromMilliseconds(100),
         });
         await app.StartAsync();
@@ -102,10 +103,5 @@ public sealed class HostRig : IAsyncDisposable
         {
             Directory.Delete(Dir, true);
         }
-    }
-
-    private sealed class FixedPorts : IPortEnumerator
-    {
-        public IReadOnlyList<PortInfo> List() => [new PortInfo("SIM0", 0x2FE3, 0x0100, "XN297L Sniffer")];
     }
 }
