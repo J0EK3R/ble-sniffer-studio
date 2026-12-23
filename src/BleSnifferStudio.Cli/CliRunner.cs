@@ -3,8 +3,10 @@
 // Exit codes: 0 normal end, 2 configuration or usage error, 3 the MCP port cannot be bound.
 
 using System.Security.Cryptography;
+using Autofac;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Host;
+using BleSnifferStudio.Host.Composition;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Simulation;
 
@@ -86,13 +88,7 @@ public static class CliRunner
     private static async Task<int> RunAppAsync(Settings settings, bool simulate, string? configPath, TextWriter stderr, CancellationToken stop, Action<StudioApp>? started)
     {
         SimulatedDongle? dongle = simulate ? new SimulatedDongle() : null;
-        var studioOptions = new StudioOptions
-        {
-            ConsoleLog = true,
-            ConfigPath = configPath,
-            Opener = dongle,
-            PortEnumerator = simulate ? new SimulatedPorts() : null,
-        };
+        var studioOptions = new StudioOptions { ConfigPath = configPath, Modules = CliModules(dongle) };
         await using var traffic = dongle is null ? null : new SimulatedTraffic(dongle);
         var app = new StudioApp(settings, studioOptions);
         try
@@ -123,6 +119,10 @@ public static class CliRunner
         return 0;
     }
 
+    // Platform modules of the CLI: log lines also go to stderr; --simulate swaps the real dongle for the simulated one.
+    private static IReadOnlyList<Module> CliModules(SimulatedDongle? dongle) =>
+        dongle is null ? [new CliModule()] : [new CliModule(), new SimulationModule(dongle)];
+
     // Creates a random token file for [mcp] token_file; refuses to overwrite an existing file.
     private static async Task<int> InitTokenAsync(string path, TextWriter stdout, TextWriter stderr)
     {
@@ -143,11 +143,5 @@ public static class CliRunner
 
         await stdout.WriteLineAsync($"token written to {full}; set [mcp] token_file = \"{path}\" or BLE_SNIFFER_MCP_TOKEN");
         return 0;
-    }
-
-    // Port list of the simulation: one dongle that always matches.
-    private sealed class SimulatedPorts : IPortEnumerator
-    {
-        public IReadOnlyList<PortInfo> List() => [new PortInfo("SIM0", 0x2FE3, 0x0100, "XN297L Sniffer (simulated)")];
     }
 }

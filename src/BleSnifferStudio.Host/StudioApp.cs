@@ -1,20 +1,17 @@
-// Composition root of the headless application: engine, MCP (HTTP) server and, later, MQTT with their lifecycle.
+// Composition root of the application: builds the one Autofac container from the modules and runs the lifecycle
+// (start, ordered shutdown) of engine, MCP (HTTP) server and MQTT. See docs/architecture.md, "Composition".
 //
 // Kept apart from the command line so tests can build the whole application with a simulated dongle and a
 // listener on a free port.
 
-using System.Net;
+using Autofac;
+using Autofac.Extensions.DependencyInjection;
 using BleSnifferStudio.Config;
-using BleSnifferStudio.Dissectors;
 using BleSnifferStudio.Engine;
-using BleSnifferStudio.Link;
+using BleSnifferStudio.Host.Composition;
 using BleSnifferStudio.Mcp;
 using BleSnifferStudio.Mqtt;
 using BleSnifferStudio.UI;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -30,21 +27,6 @@ public sealed class BindException(string message, Exception inner) : Exception(m
 /// </summary>
 public sealed class StudioOptions
 {
-    /// <summary>
-    /// Opens the serial port; default: the real one.
-    /// </summary>
-    public ISerialOpener? Opener { get; init; }
-
-    /// <summary>
-    /// Lists serial ports for auto-detection; default: the system ports.
-    /// </summary>
-    public IPortEnumerator? PortEnumerator { get; init; }
-
-    /// <summary>
-    /// Console logging (the CLI wants it, tests do not).
-    /// </summary>
-    public bool ConsoleLog { get; init; }
-
     /// <summary>
     /// Creates MQTT connections; default: MQTTnet (tests inject a fake or an in-process broker address).
     /// </summary>
@@ -64,57 +46,56 @@ public sealed class StudioOptions
     /// Maximal engine retry delay.
     /// </summary>
     public TimeSpan? RetryMax { get; init; }
+
+    /// <summary>
+    /// Platform modules (serial access, simulation, console logging, desktop services), registered after the
+    /// application's own modules so that they replace the defaults.
+    /// </summary>
+    public IReadOnlyList<Module> Modules { get; init; } = [];
 }
 
 /// <summary>
-/// The running application.
+/// The running application: owns the container and the lifecycle; every component comes out of the container.
 /// </summary>
 public sealed class StudioApp : IAsyncDisposable
 {
     private readonly Settings _settings;
-    private readonly ILoggerFactory _logs;
+    private readonly IContainer _container;
     private readonly ILogger _log;
     private readonly McpDispatcher? _dispatcher;
-    private readonly MqttPublisher? _mqtt;
-    private readonly ActivityLog _activity = new();
-    private readonly StudioOptions _options;
-    private WebApplication? _web;
-    private StudioContext? _context;
+    private readonly ActivityLog _activity;
+    private readonly List<ILifetimeScope> _desktopScopes = [];
+    private bool _started;
     private bool _stopped;
 
     /// <summary>
-    /// Builds the components (nothing runs yet).
+    /// Builds the container and the components that exist from the start (nothing runs yet).
     /// </summary>
     /// <param name="settings">Effective settings.</param>
-    /// <param name="options">Replaceable parts.</param>
+    /// <param name="options">Replaceable values and platform modules.</param>
     public StudioApp(Settings settings, StudioOptions? options = null)
     {
         options ??= new StudioOptions();
         _settings = settings;
-        _options = options;
-        _logs = CreateLogging(settings, options.ConsoleLog, _activity);
-        _log = _logs.CreateLogger("studio");
-        var ports = options.PortEnumerator ?? new SystemPortEnumerator();
-        var engineOptions = new EngineOptions
+        var builder = new ContainerBuilder();
+        // the application's own modules first, the platform modules last: the last registration of a service wins
+        builder.RegisterModule(new CoreModule(settings, options));
+        builder.RegisterModule(new DissectionModule());
+        builder.RegisterModule(new MqttModule(settings));
+        builder.RegisterModule(new McpModule(settings));
+        builder.RegisterModule(new UiModule(settings));
+        builder.RegisterModule(new WebModule(settings));
+        foreach (var module in options.Modules)
         {
-            BufferFrames = settings.Sniffer.BufferFrames, RecordDir = settings.Sniffer.RecordDir, Dissect = settings.Dissect.Enabled,
-            RetryInitial = options.RetryInitial ?? TimeSpan.FromSeconds(2), RetryMax = options.RetryMax ?? TimeSpan.FromSeconds(10),
-            DissectorModules = [new DissectorsModule()], // vendor protocols that live in advertising data
-        };
-        Engine = new SnifferEngine(options.Opener ?? new SerialPortOpener(),
-            () => PortSelection.Select(ports.List(), settings.Sniffer.Port, settings.Sniffer.UsbIds), engineOptions, null, _logs.CreateLogger("engine"));
-        if (settings.Mqtt.Enabled)
-        {
-            _mqtt = new MqttPublisher(settings.Mqtt, Engine.Status, options.MqttConnections ?? new MqttNetConnectionFactory(settings.Mqtt),
-                null, null, _logs.CreateLogger("mqtt"), settings.Dissect.MqttDecoded ? Engine.Dissection : null);
-            Engine.Subscribe(_mqtt);
+            builder.RegisterModule(module);
         }
 
-        if (settings.Mcp.Enabled)
-        {
-            _dispatcher = new McpDispatcher(new ToolContext(Engine, new Limits(settings.Mcp.MaxResponseChars, settings.Mcp.MaxWaitS), _mqtt is null ? null : _mqtt.Status),
-                _logs.CreateLogger("mcp"));
-        }
+        _container = builder.Build();
+        _log = _container.Resolve<ILoggerFactory>().CreateLogger("studio");
+        _activity = _container.Resolve<ActivityLog>();
+        Engine = _container.Resolve<SnifferEngine>();
+        _container.ResolveOptional<MqttPublisher>(); // created (and subscribed) now, started in StartAsync
+        _dispatcher = _container.ResolveOptional<McpDispatcher>();
     }
 
     /// <summary>
@@ -125,12 +106,17 @@ public sealed class StudioApp : IAsyncDisposable
     /// <summary>
     /// The bound MCP port (0 before <see cref="StartAsync"/> or with MCP disabled).
     /// </summary>
-    public int Port { get; private set; }
+    public int Port => _container.Resolve<ListenerState>().Port;
 
     /// <summary>
-    /// What the UI works with (valid after <see cref="StartAsync"/>); the desktop shell hands it to its WebView.
+    /// What the UI works with (valid after <see cref="StartAsync"/>).
     /// </summary>
-    public StudioContext Context => _context ?? throw new InvalidOperationException("the application is not started");
+    public StudioContext Context => _started ? _container.Resolve<StudioContext>() : throw new InvalidOperationException("the application is not started");
+
+    /// <summary>
+    /// The container (tests inspect the registrations and the shared instances).
+    /// </summary>
+    internal IContainer Container => _container;
 
     /// <summary>
     /// Raised after every MCP tool call.
@@ -142,6 +128,27 @@ public sealed class StudioApp : IAsyncDisposable
     }
 
     /// <summary>
+    /// Service provider for the desktop window's BlazorWebView: a scope of the same container (so the pages get the
+    /// same engine and activity feed as the browser) with the framework services from <paramref name="configure"/>.
+    /// The window needs no login and may open files in the file manager. The scope ends with the application.
+    /// </summary>
+    /// <param name="configure">Adds the WebView services.</param>
+    public IServiceProvider CreateDesktopServices(Action<IServiceCollection> configure)
+    {
+        var services = new ServiceCollection();
+        configure(services);
+        var browserContext = Context;
+        var scope = _container.BeginLifetimeScope(b =>
+        {
+            b.Populate(services);
+            b.Register(c => browserContext with { Info = browserContext.Info with { AuthRequired = false }, Files = _container.ResolveOptional<IFileActions>() })
+                .AsSelf().SingleInstance();
+        });
+        _desktopScopes.Add(scope);
+        return new AutofacServiceProvider(scope);
+    }
+
+    /// <summary>
     /// Starts everything; the dongle may be absent (it is connected as soon as it shows up).
     /// </summary>
     /// <exception cref="BindException">The MCP port is taken.</exception>
@@ -149,25 +156,29 @@ public sealed class StudioApp : IAsyncDisposable
     {
         _log.LogInformation("ble-sniffer-studio {Version} starting", StudioInfo.Version);
         _dispatcher?.ToolCalled += _activity.AddCall;
-        if (_dispatcher is not null)
+        var web = _container.ResolveOptional<WebServer>();
+        if (web is not null)
         {
-            await StartHttpAsync(_dispatcher, ct); // binds first: a taken port must not touch the dongle
+            await web.StartAsync(ct); // binds first: a taken port must not touch the dongle
         }
 
-        _context ??= CreateContext(false); // no listener (MCP off): a desktop shell still shows the UI in-process
+        _started = true; // the UI context needs the bound port
         Engine.Open();
         // desired state: applied when the dongle is (or becomes) available
         await Engine.ConfigureAsync(_settings.Sniffer.Initial, _settings.Sniffer.Autostart, ct);
-        _mqtt?.Start();
-        if (_web is not null)
+        _container.ResolveOptional<MqttPublisher>()?.Start();
+        if (web is not null)
         {
             _log.LogInformation("MCP endpoint: http://{Host}:{Port}/mcp", _settings.Mcp.Host, Port);
         }
     }
 
     /// <summary>
-    /// Orderly shutdown: MCP, MQTT (publishes offline), then the dongle (stops capture). Every step runs even if an
-    /// earlier one failed (the failure is logged): the dongle must always get its <c>stop</c> and be released.
+    /// Orderly shutdown: the <see cref="ShutdownStep"/>s of the modules run in their documented order (web server, MQTT
+    /// which publishes offline, engine which stops the dongle), then the container is disposed. Every step runs
+    /// exactly once even if an earlier one failed (the failure is logged): the dongle must always get its
+    /// <c>stop</c> and be released. The components behind the steps are externally owned, so the container never
+    /// disposes them a second time.
     /// </summary>
     public async Task StopAsync()
     {
@@ -177,23 +188,28 @@ public sealed class StudioApp : IAsyncDisposable
         }
 
         _stopped = true;
-        if (_web is { } web)
+        IReadOnlyList<ShutdownStep> steps = [];
+        try
         {
-            await Step("web server", async () =>
-            {
-                await web.StopAsync().ConfigureAwait(false);
-                await web.DisposeAsync().ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            steps = _container.Resolve<IEnumerable<ShutdownStep>>().OrderBy(s => s.Order).ToList();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _log.LogError(ex, "the shutdown steps cannot be created");
         }
 
-        if (_mqtt is { } mqtt)
+        foreach (var step in steps)
         {
-            await Step("MQTT", async () => await mqtt.DisposeAsync().ConfigureAwait(false)).ConfigureAwait(false); // publishes offline
+            await Step(step.Name, () => step.Run().AsTask()).ConfigureAwait(false);
         }
 
-        await Step("engine", async () => await Engine.DisposeAsync().ConfigureAwait(false)).ConfigureAwait(false);
         _log.LogInformation("stopped");
-        _logs.Dispose();
+        foreach (var scope in _desktopScopes)
+        {
+            await Step("desktop services", () => scope.DisposeAsync().AsTask()).ConfigureAwait(false);
+        }
+
+        await Step("container", () => _container.DisposeAsync().AsTask()).ConfigureAwait(false); // the logger factory goes last
     }
 
     /// <summary>
@@ -217,113 +233,4 @@ public sealed class StudioApp : IAsyncDisposable
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync() => await StopAsync();
-
-    // Builds and starts the Kestrel listener serving /healthz, /mcp and (optionally) the web UI.
-    private async Task StartHttpAsync(McpDispatcher dispatcher, CancellationToken ct)
-    {
-        // content root = the program directory (not the working directory), so wwwroot of a published app is found
-        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
-        builder.Logging.ClearProviders();
-        builder.Services.AddSingleton<ILoggerFactory>(_logs);
-        var web = _settings.Web.Enabled;
-        if (web)
-        {
-            builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider(); // no key files on disk
-            builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-            builder.WebHost.UseStaticWebAssets(); // framework scripts (_framework/blazor.web.js) from the build manifest
-            builder.Services.AddSingleton(_ => Context); // resolved when the first circuit starts, after the bind
-        }
-
-        builder.WebHost.ConfigureKestrel(k =>
-        {
-            k.AddServerHeader = false;
-            k.Limits.MaxRequestBodySize = null; // the handler enforces its own 256 KiB limit and answers 413
-            k.Listen(ResolveHost(_settings.Mcp.Host), _settings.Mcp.Port);
-        });
-        var app = builder.Build();
-        var token = _settings.NoAuth ? null : _settings.McpToken;
-        var http = new McpHttp(dispatcher, token);
-        var recordDir = Path.GetFullPath(_settings.Sniffer.RecordDir);
-        var endpoints = new WebEndpoints(new WebAuth(token), recordDir);
-        // /mcp and /healthz always belong to the MCP handler (bearer token); without the web UI it answers everything
-        app.Use(async (ctx, next) =>
-        {
-            var path = ctx.Request.Path.Value;
-            if (!web || path is "/mcp" or "/healthz")
-            {
-                await http.HandleAsync(ctx);
-                return;
-            }
-
-            await next(ctx);
-        });
-        if (web)
-        {
-            app.Use(endpoints.GuardAsync);
-            app.UseStaticFiles();
-            app.UseAntiforgery();
-            app.MapGet("/download/{**file}", (string file) => endpoints.Download(file));
-            app.MapRazorComponents<UI.App>().AddInteractiveServerRenderMode();
-        }
-
-        try
-        {
-            await app.StartAsync(ct);
-        }
-        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or InvalidOperationException)
-        {
-            await app.DisposeAsync();
-            var text = $"cannot bind MCP port {_settings.Mcp.Host}:{_settings.Mcp.Port}: {ex.Message}";
-            throw new BindException(text, ex);
-        }
-
-        _web = app;
-        Port = new Uri(app.Urls.First().Replace("[::]", "localhost").Replace("0.0.0.0", "localhost")).Port;
-        _context = CreateContext(web);
-    }
-
-    // The facts and services the UI gets.
-    private StudioContext CreateContext(bool web)
-    {
-        var configPath = _options.ConfigPath ?? SettingsLoader.ConfigFileName;
-        var host = _settings.Mcp.Host;
-        var info = new StudioInfoView(_dispatcher is null ? null : $"http://{host}:{Port}/mcp", _settings.McpToken is not null && !_settings.NoAuth,
-            _dispatcher is null ? "No listener (MCP is off)." : web ? $"Listening on {host}:{Port} (MCP and web UI)." : $"Listening on {host}:{Port} (MCP only).",
-            Path.GetFullPath(_settings.Sniffer.RecordDir), File.Exists(configPath) ? Path.GetFullPath(configPath) : null);
-        return new StudioContext(Engine, _activity, info, _mqtt is null ? null : _mqtt.Status, new ConfigFileSaver(configPath));
-    }
-
-    // Host name or address of the setting as an IP address.
-    private static IPAddress ResolveHost(string host) =>
-        IPAddress.TryParse(host, out var ip) ? ip : host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
-            ? IPAddress.Loopback : Dns.GetHostAddresses(host).First();
-
-    // Console (stderr) plus optional rotating file, filtered by the configured level.
-    private static ILoggerFactory CreateLogging(Settings settings, bool console, ActivityLog activity)
-    {
-        var level = settings.Log.Level.ToUpperInvariant() switch
-        {
-            "DEBUG" => LogLevel.Debug, "WARNING" => LogLevel.Warning, "ERROR" => LogLevel.Error, _ => LogLevel.Information,
-        };
-        return LoggerFactory.Create(b =>
-        {
-            b.SetMinimumLevel(level);
-            b.AddFilter("Microsoft", LogLevel.Warning); // Kestrel chatter only on problems
-            b.AddProvider(new ActivityLogProvider(activity));
-            if (console)
-            {
-                b.AddSimpleConsole(o =>
-                {
-                    o.SingleLine = true;
-                    o.TimestampFormat = "yyyy-MM-dd HH:mm:ss ";
-                });
-                b.Services.Configure<Microsoft.Extensions.Logging.Console.ConsoleLoggerOptions>(o => o.LogToStandardErrorThreshold = LogLevel.Trace); // stdout stays free
-            }
-
-            if (!string.IsNullOrEmpty(settings.Log.File))
-            {
-                b.AddProvider(new FileLoggerProvider(settings.Log.File));
-            }
-        });
-    }
 }

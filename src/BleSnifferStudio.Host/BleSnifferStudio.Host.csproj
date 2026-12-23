@@ -4,6 +4,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Autofac" />
+    <PackageReference Include="Autofac.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.Dissectors\BleSnifferStudio.Dissectors.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.Mcp\BleSnifferStudio.Mcp.csproj" />

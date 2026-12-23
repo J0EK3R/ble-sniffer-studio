@@ -44,6 +44,8 @@ python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 
 | Package | Version | Licence | Use |
 |---|---|---|---|
+| Autofac | 9.3.4 | MIT | dependency injection container (Host composition) |
+| Autofac.Extensions.DependencyInjection | 11.0.2 | MIT | Autofac as service provider of ASP.NET Core and the WebView |
 | MQTTnet | 5.2.0.1603 | MIT | MQTT client |
 | Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | MIT | `_framework/blazor.web.js` for the browser UI |
 | Microsoft.AspNetCore.Components.WebView.Wpf | 10.0.130 | MIT | BlazorWebView in the Windows app |

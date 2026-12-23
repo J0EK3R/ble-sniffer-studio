@@ -3,9 +3,6 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
-using BleSnifferStudio.UI;
-using Microsoft.AspNetCore.Components.WebView.Wpf;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace BleSnifferStudio.App.Windows;
 
@@ -15,15 +12,13 @@ namespace BleSnifferStudio.App.Windows;
 public partial class MainWindow : Window
 {
     /// <summary>
-    /// Creates the window; <paramref name="context"/> is what the pages talk to (the engine of this process).
+    /// Creates the window; <paramref name="services"/> is the desktop scope of the application container (WebView
+    /// services plus the <c>StudioContext</c> of this process).
     /// </summary>
-    public MainWindow(StudioContext context, StartupLog log)
+    public MainWindow(IServiceProvider services, StartupLog log)
     {
         InitializeComponent();
-        var services = new ServiceCollection();
-        services.AddWpfBlazorWebView();
-        services.AddSingleton(context);
-        WebView.Services = services.BuildServiceProvider();
+        WebView.Services = services;
         WebView.BlazorWebViewInitialized += (_, e) =>
         {
             log.Write("webview-initialized");
