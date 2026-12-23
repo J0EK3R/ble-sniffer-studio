@@ -16,7 +16,8 @@
         }
         <p>@Studio.Info.ListenerNote</p>
         <p>Authentication: <b>@(Studio.Info.AuthRequired ? "token required" : "none (loopback only)")</b></p>
-        <p>Config file: <span class="mono">@(Studio.Info.ConfigPath ?? "none, defaults in use")</span></p>
+        <p>Config file: <span class="mono">@(Studio.Info.ConfigPath ?? "none, defaults in use")</span>
+            @if (Studio.Info.ConfigPath is { } configPath) { <PathValue Path="@configPath" Label="config file" /> }</p>
     </div>
     <div class="card">
         <h3>Dongle</h3>

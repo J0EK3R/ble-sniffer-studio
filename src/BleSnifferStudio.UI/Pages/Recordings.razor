@@ -57,7 +57,7 @@
 @if (_error is not null) { <div class="error">@_error</div> }
 @if (_message is not null) { <div class="info">@_message</div> }
 
-<h3>Files in @Studio.Info.RecordDir</h3>
+<h3>Files in @Studio.Info.RecordDir <PathValue Path="@Studio.Info.RecordDir" Label="recordings folder" /></h3>
 <div class="tablewrap" style="max-height:none">
     <table class="grid">
         <thead><tr><th>file</th><th class="num">size</th><th>modified</th><th></th></tr></thead>

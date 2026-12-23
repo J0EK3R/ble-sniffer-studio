@@ -28,7 +28,30 @@ public interface IStartupConfigSaver
 }
 
 /// <summary>
-/// Actions on the machine the UI runs on; only the desktop shell offers them (a browser downloads files instead).
+/// What kind of path a dialog asks for.
+/// </summary>
+public enum PathChoice
+{
+    /// <summary>An existing file.</summary>
+    File,
+
+    /// <summary>A folder.</summary>
+    Folder,
+
+    /// <summary>A file that may not exist yet (it is created).</summary>
+    SaveFile,
+}
+
+/// <summary>
+/// The outcome of an action on a path.
+/// </summary>
+/// <param name="Ok">The file manager was opened.</param>
+/// <param name="Message">What to tell the operator when it was not (empty when Ok).</param>
+public sealed record FileActionResult(bool Ok, string Message);
+
+/// <summary>
+/// Actions on the machine the UI runs on; only the desktop shell offers them (a remote browser must never be able to open windows
+/// on this PC, so there is no HTTP or MCP path to this interface).
 /// </summary>
 public interface IFileActions
 {
@@ -36,6 +59,25 @@ public interface IFileActions
     /// Shows <paramref name="path"/> in the file manager of the operating system.
     /// </summary>
     void ShowInFolder(string path);
+
+    /// <summary>
+    /// Opens the file manager at <paramref name="path"/> (a file is selected in its folder, a folder is opened, a missing path opens its
+    /// nearest existing parent). Never starts the file itself.
+    /// </summary>
+    /// <param name="path">An absolute path.</param>
+    FileActionResult OpenLocation(string path)
+    {
+        ShowInFolder(path);
+        return new FileActionResult(true, "");
+    }
+
+    /// <summary>
+    /// Lets the operator choose a path with the native dialog.
+    /// </summary>
+    /// <param name="kind">File, folder or a file to create.</param>
+    /// <param name="startPath">Where the dialog starts (any path; its nearest existing folder is used), or null.</param>
+    /// <returns>The chosen absolute path, or null when the dialog was cancelled or there is none.</returns>
+    Task<string?> ChooseAsync(PathChoice kind, string? startPath) => Task.FromResult<string?>(null);
 }
 
 /// <summary>

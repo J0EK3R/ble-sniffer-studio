@@ -34,6 +34,10 @@
                     <input id="f-@id" class="s-input" type="text" value="@text" disabled="@locked" @onchange='e => Draft.Set(id, e.Value?.ToString() ?? "")' />
                     break;
             }
+            @if (PathFields.TryGetValue(id, out var pathKind))
+            {
+                <PathValue Path="@text" Label="@Field.Label" Kind="pathKind" Editable="@(!locked)" OnChosen="chosen => Draft.Set(id, chosen)" />
+            }
         </div>
         <p class="s-help muted"><Marked Text="@Field.Help" Terms="@Terms" />@(locked ? " Change it in the start command or the environment." : "")</p>
         <div class="s-chips">
@@ -47,6 +51,15 @@
 </div>
 
 @code {
+    // Settings that hold a file or folder path: the kind of path the Choose dialog asks for.
+    private static readonly Dictionary<string, PathChoice> PathFields = new()
+    {
+        ["mcp.token_file"] = PathChoice.File,
+        ["sniffer.record_dir"] = PathChoice.Folder,
+        ["log.file"] = PathChoice.SaveFile,
+        ["mqtt.cafile"] = PathChoice.File,
+    };
+
     /// <summary>The setting.</summary>
     [Parameter, EditorRequired] public SettingField Field { get; set; } = null!;
 
