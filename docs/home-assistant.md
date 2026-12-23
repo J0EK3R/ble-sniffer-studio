@@ -14,6 +14,10 @@ Everything below is configured in the `[mqtt]` section of `config.toml` or on th
 3. In HA, open Settings, Devices and services: the device **BLE Sniffer `<topic id>`** appears (the topic id is the computer
    name unless you set `id`). If your HA uses another discovery prefix than `homeassistant`, set `ha_discovery_prefix` to it.
 
+The settings card:
+
+![Settings card Home Assistant](images/settings-home-assistant.png)
+
 ## What appears
 
 One device with a few slow sensors. Single radio frames are never entities (dozens per second would fill the HA database).
@@ -37,7 +41,7 @@ be removed without a connection.
 
 With two or more `[[sniffer.dongle]]` entries the device additionally gets, per dongle id, *Dongle `<id>` connected / mode /
 frames per second / CRC errors / followed device* and *capturing* (control off) or *capture* switch (control on). The total
-entities *Dongles connected* (all connected), *Frames per second* and *CRC errors* (sums), *Capturing / Capture* (any dongle)
+entities *All dongles connected*, *Frames per second* and *CRC errors* (sums), *Capturing / Capture* (any dongle)
 and *Recording* stay; the single *Mode* and *Followed device* entities are replaced by the per-dongle ones. Per-dongle
 entities other than "connected" are unavailable while that dongle's link is down (`<base>/dongles/<id>/availability`).
 Adding or removing a dongle needs a restart of the application anyway; the entity set follows it (see "Removal").
