@@ -75,9 +75,17 @@ public sealed class FakeConnection(FakeFactory owner, string willTopic) : IMqttC
     public void ReceiveRaw(string topic, byte[] payload, bool retain = false, bool oversize = false) =>
         MessageReceived?.Invoke(new MqttInbound(topic, payload, retain, oversize));
 
-    public Task DisconnectAsync() => Task.CompletedTask;
+    public Task DisconnectAsync()
+    {
+        Interlocked.Increment(ref owner.Disconnects);
+        return Task.CompletedTask;
+    }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        Interlocked.Increment(ref owner.Disposals);
+        return ValueTask.CompletedTask;
+    }
 
     public void Drop(string reason) => Lost?.Invoke(reason);
 }
@@ -90,6 +98,11 @@ public sealed class FakeFactory : IMqttConnectionFactory
     public ConcurrentQueue<Published> Messages { get; } = new();
 
     public volatile int Attempts;
+
+    // How often connections were disconnected / disposed (all connections together).
+    public int Disconnects;
+
+    public int Disposals;
 
     public volatile int RefuseNext;
 
