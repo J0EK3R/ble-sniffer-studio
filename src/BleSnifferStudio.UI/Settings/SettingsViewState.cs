@@ -1,0 +1,45 @@
+// What the Settings page remembers about how it looks, while the user moves between nodes and pages inside one tab.
+
+namespace BleSnifferStudio.UI.SettingsPanel;
+
+/// <summary>
+/// View state of the Settings page: which tree nodes are open, the search, and the last result of a save. One instance per
+/// scope (tab or window), so the page looks the same when the user comes back.
+/// </summary>
+public sealed class SettingsViewState
+{
+    /// <summary>
+    /// Paths of the tree nodes that are expanded. Empty at the start: the page opens the selected top node.
+    /// </summary>
+    public HashSet<string> Expanded { get; } = [];
+
+    /// <summary>
+    /// The text in the search field.
+    /// </summary>
+    public string Query { get; set; } = "";
+
+    /// <summary>
+    /// The filter "only settings that differ from the default".
+    /// </summary>
+    public bool OnlyChanged { get; set; }
+
+    /// <summary>
+    /// The node that was open before the search began (restored when it ends); null = none remembered.
+    /// </summary>
+    public string? NodeBeforeSearch { get; set; }
+
+    /// <summary>
+    /// Text of the last save (shown in the save bar until dismissed), null = none.
+    /// </summary>
+    public string? Message { get; set; }
+
+    /// <summary>
+    /// The last save worked (false: <see cref="Message"/> is an error).
+    /// </summary>
+    public bool MessageOk { get; set; }
+
+    /// <summary>
+    /// True while a search or the filter is active.
+    /// </summary>
+    public bool Filtering => Query.Trim().Length > 0 || OnlyChanged;
+}
