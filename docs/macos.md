@@ -30,4 +30,4 @@ from the documented layout and tested with a hand written sample, not with real 
 | Copy to clipboard | `pbcopy` |
 | UF2 drive of the firmware update | the Finder mounts it as `/Volumes/UF2BOOT`; found by the scan |
 
-Command line: `ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio-app --simulate`. The headless program is in `ble-sniffer-studio-cli-osx-arm64.tar.gz`.
+Command line: `ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio --simulate`. The headless program is in `ble-sniffer-studio-cli-osx-arm64.tar.gz`.

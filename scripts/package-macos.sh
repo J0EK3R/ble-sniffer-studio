@@ -31,12 +31,16 @@ sign_tree() {
 
 # --- the app bundle ---------------------------------------------------------------------------------------------
 app="$stage/ble-sniffer-studio.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-dotnet publish "$root/src/BleSnifferStudio.App.MacOS" -c Release -r "$rid" --self-contained -o "$app/Contents/MacOS"
+content="$app/Contents/Resources/app"
+mkdir -p "$app/Contents/MacOS" "$content"
+dotnet publish "$root/src/BleSnifferStudio.App.MacOS" -c Release -r "$rid" --self-contained -o "$content"
 for file in ble-sniffer-studio-app wwwroot/index.html wwwroot/_framework/blazor.web.js wwwroot/_framework/blazor.webview.js; do
-    [ -e "$app/Contents/MacOS/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
+    [ -e "$content/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
 done
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
+# the main executable is a small launcher (see launcher.sh for why the program itself is in Resources/app)
+cp "$root/packaging/macos/launcher.sh" "$app/Contents/MacOS/ble-sniffer-studio"
+chmod +x "$app/Contents/MacOS/ble-sniffer-studio"
 
 # icon: an iconset from the 256 px drawing
 iconset="$stage/ble-sniffer-studio.iconset"
@@ -48,7 +52,7 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/ble-sniffer-studio.icns"
 
-sign_tree "$app/Contents/MacOS"
+sign_tree "$content"
 codesign --force --sign - --timestamp=none "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$out/ble-sniffer-studio-app-$rid.zip"

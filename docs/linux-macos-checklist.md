@@ -21,7 +21,7 @@ Get the packages from the latest `ci` run of the branch (artifacts, see [platfor
 ## 2. macOS (arm64)
 
 1. Unpack `ble-sniffer-studio-app-osx-arm64.zip`, move the app to Applications, open it ([macos.md](macos.md): Gatekeeper). Note the exact steps that were needed.
-2. Run `ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio-app --simulate` in Terminal. Expected: window, Live frames, no login page; the Dock shows the app icon.
+2. Run `ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio --simulate` in Terminal. Expected: window, Live frames, no login page; the Dock shows the app icon.
 3. Plug the dongle, start without arguments. Expected: connected without configuration. Not found: attach the output of `ioreg -r -c IOUSBHostDevice -l -a` and `ls /dev/cu.*`.
 4. "Show in Finder" selects the file; the choose button opens a native panel; copy token works; firmware flash with the Finder mounting `/Volumes/UF2BOOT`.
 5. Intel Mac (`osx-x64`): does it start at all?

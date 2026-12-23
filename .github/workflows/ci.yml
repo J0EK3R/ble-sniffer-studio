@@ -137,7 +137,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p unpack && ditto -x -k artifacts/ble-sniffer-studio-app-${{ matrix.rid }}.zip unpack
-          scripts/smoke-unix-app.sh unpack/ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio-app --screenshot artifacts/screenshot-macos.png
+          scripts/smoke-unix-app.sh unpack/ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio --content unpack/ble-sniffer-studio.app/Contents/Resources/app --screenshot artifacts/screenshot-macos.png
       - name: Report the result of the start test
         if: matrix.rid == 'osx-arm64' && steps.macstart.outcome == 'failure'
         run: echo "::warning title=macOS start test failed::The app bundle did not reach the UI on the hosted runner (see the log of the step above). The package is published, but it is not proven to start."

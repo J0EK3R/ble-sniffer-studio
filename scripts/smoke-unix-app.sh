@@ -4,6 +4,7 @@
 # Usage: smoke-unix-app.sh APP_BINARY [--xvfb] [--screenshot FILE.png]
 #   APP_BINARY          the ble-sniffer-studio-app executable (inside the unpacked tarball or the .app bundle)
 #   --xvfb              run it on a private virtual X display (Xvfb :NN); needs the programs Xvfb and, for --screenshot, import (ImageMagick)
+#   --content DIR       the folder with wwwroot (default: the folder of APP_BINARY; for the macOS bundle Contents/Resources/app)
 #   --screenshot FILE   save a screenshot of the display once the UI is rendered (an artifact for looking at, not a check)
 #
 # Waits for /healthz and for the startup-log milestones window-shown, webview-initialized and ui-rendered (see StartupLog: ui-rendered
@@ -16,10 +17,12 @@ set -eu
 app=""
 xvfb=0
 shot=""
+content=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --xvfb) xvfb=1 ;;
         --screenshot) shift; shot="$1" ;;
+        --content) shift; content="$1" ;;
         *) app="$1" ;;
     esac
     shift
@@ -27,7 +30,7 @@ done
 [ -x "$app" ] || { echo "app binary not found or not executable: $app" >&2; exit 1; }
 # the files the window loads (the page script comes from the static web assets of the WebView package)
 for file in wwwroot/index.html wwwroot/_framework/blazor.webview.js wwwroot/_framework/blazor.web.js; do
-    [ -f "$(dirname "$app")/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
+    [ -f "${content:-$(dirname "$app")}/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
 done
 
 work=$(mktemp -d)
