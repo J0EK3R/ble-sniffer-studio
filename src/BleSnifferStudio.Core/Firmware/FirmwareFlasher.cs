@@ -86,6 +86,9 @@ public sealed class FlashTimings
     /// <summary>How long the dongle may take to come back.</summary>
     public TimeSpan Return { get; init; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long without a serial port (after the drive has vanished) before the user is told that replugging is safe.</summary>
+    public TimeSpan ReplugHint { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Time between two looks at the drives.</summary>
     public TimeSpan Poll { get; init; } = TimeSpan.FromMilliseconds(500);
 }
@@ -167,10 +170,10 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         await CopyAsync(drive, package);
 
         // 7. the bootloader restarts into the new firmware by itself
-        progress(new(FlashStep.WaitingForDongle, "Waiting for the dongle to restart."));
-        await WaitUntilAsync(() => !drive.IsPresent(), _timings.Vanish);
+        progress(new(FlashStep.WaitingForDongle, "Copy finished. Waiting for the dongle to restart."));
+        var driveGone = await WaitUntilAsync(() => !drive.IsPresent(), _timings.Vanish);
         unit.Connect();
-        if (!await WaitUntilAsync(() => unit.Link.State == LinkStates.Connected, _timings.Return))
+        if (!await WaitForReturnAsync(unit, driveGone, progress))
         {
             throw new FirmwareException(FirmwareError.NoReturn, $"The dongle did not come back within {_timings.Return.TotalSeconds:0} s.");
         }
@@ -185,6 +188,27 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
 
         progress(new(FlashStep.Done, $"Done: {oldVersion} to {now}."));
         return new FlashResult(oldVersion, now, package.ExpectedVersion is not null, recordingStopped);
+    }
+
+    // Waits for the dongle to be connected again. When the drive has vanished (the image is in and the bootloader has left the
+    // drive) and still no port shows up after ReplugHint, the user is told that unplugging and replugging is safe now; this is never
+    // said while the drive is still there, because unplugging then could interrupt the copy.
+    private async Task<bool> WaitForReturnAsync(DongleUnit unit, bool driveGone, Action<FlashProgress> progress)
+    {
+        Func<bool> connected = () => unit.Link.State == LinkStates.Connected;
+        if (!driveGone || _timings.ReplugHint >= _timings.Return)
+        {
+            return await WaitUntilAsync(connected, _timings.Return);
+        }
+
+        if (await WaitUntilAsync(connected, _timings.ReplugHint))
+        {
+            return true;
+        }
+
+        progress(new(FlashStep.WaitingForDongle, $"The dongle has not shown up for {_timings.ReplugHint.TotalSeconds:0} s. The image is written and the drive is gone, "
+            + "so it is safe now to unplug the dongle and plug it in again; the program connects by itself."));
+        return await WaitUntilAsync(connected, _timings.Return - _timings.ReplugHint);
     }
 
     // Ends a running recording (it is saved, not restarted).

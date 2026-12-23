@@ -82,6 +82,11 @@ window.studio = {
     var input = document.getElementById(id);
     if (input) { input.value = ''; }
   },
+  // scrollToId: brings an element into view (the result banner of a flash)
+  scrollToId: function (id) {
+    var el = document.getElementById(id);
+    if (el && el.scrollIntoView) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  },
   historyBack: function () { history.back(); },
   historyForward: function () { history.forward(); },
   helpTop: function () {

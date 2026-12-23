@@ -299,4 +299,75 @@ public sealed class FirmwareCardTests : BunitContext
             await rig.DisposeAsync();
         }
     }
+
+    [Fact]
+    public async Task ASuccessIsAProminentStatusBannerAboveTheSteps()
+    {
+        var fake = new FakeFirmware();
+        fake.Current = fake.Current with { Run = Run(false, [FlashStep.Checking, FlashStep.Done], result: new FlashResult("2.2.0", "2.2.1", true, false)) with { DongleId = "d2", OldVersion = "2.2.0", ExpectedVersion = "2.2.1" } };
+        var (cut, _) = await RenderAsync(fake);
+
+        var banner = cut.Find("#firmware-result");
+        Assert.Equal("status", banner.GetAttribute("role"));
+        Assert.Contains("Update successful: dongle d2 now runs firmware 2.2.1 (was 2.2.0)", banner.TextContent);
+        Assert.Contains("ok", banner.ClassList);
+        Assert.True(cut.Markup.IndexOf("firmware-result", StringComparison.Ordinal) < cut.Markup.IndexOf("<ol", StringComparison.Ordinal));
+        Assert.Contains(JSInterop.Invocations, i => i.Identifier == "studio.scrollToId");
+    }
+
+    [Fact]
+    public async Task ALocalFileSuccessNamesTheReportedVersion()
+    {
+        var fake = new FakeFirmware();
+        fake.Current = fake.Current with { Run = Run(false, [FlashStep.Done], result: new FlashResult("2.2.0", "2.2.1", false, false)) with { OldVersion = "2.2.0" } };
+        var (cut, _) = await RenderAsync(fake);
+
+        var banner = cut.Find("#firmware-result");
+        Assert.Contains("reports firmware 2.2.1 (was 2.2.0)", banner.TextContent);
+        Assert.Contains("ok", banner.ClassList);
+    }
+
+    [Fact]
+    public async Task AFailureIsAnAlertBannerAndDismissHidesItUntilTheNextFlash()
+    {
+        var fake = new FakeFirmware();
+        fake.Current = fake.Current with { Run = Run(false, [FlashStep.Checking], new FirmwareFailureView(FirmwareError.NoReturn, "The dongle did not come back within 30 s.", Hints.Of(FirmwareError.NoReturn))) };
+        var (cut, _) = await RenderAsync(fake);
+
+        var banner = cut.Find("#firmware-result");
+        Assert.Equal("alert", banner.GetAttribute("role"));
+        Assert.Contains("Update failed: The dongle did not come back", banner.TextContent);
+        Assert.Contains("this result updates by itself", banner.TextContent);
+
+        cut.Find("#firmware-result button").Click();
+        Assert.Empty(cut.FindAll("#firmware-result"));
+    }
+
+    [Fact]
+    public async Task ALateReturnTurnsTheFailureIntoASuccessOrAMismatch()
+    {
+        var fake = new FakeFirmware();
+        var failure = new FirmwareFailureView(FirmwareError.NoReturn, "The dongle did not come back within 30 s.", "Replug.");
+        fake.Current = fake.Current with { Run = Run(false, [FlashStep.Checking], failure) with { OldVersion = "2.2.0", ExpectedVersion = "2.2.1" } };
+        var (cut, _) = await RenderAsync(fake, refreshMs: 30);
+        Assert.Equal("alert", cut.Find("#firmware-result").GetAttribute("role"));
+
+        fake.Current = fake.Current with { Run = fake.Current.Run! with { Late = new FirmwareLateView("2.2.1", true) } };
+        cut.WaitForAssertion(() => Assert.Contains("came back after replugging and now runs firmware 2.2.1 (was 2.2.0)", cut.Find("#firmware-result").TextContent));
+        Assert.Equal("status", cut.Find("#firmware-result").GetAttribute("role"));
+
+        fake.Current = fake.Current with { Run = fake.Current.Run! with { Late = new FirmwareLateView("2.2.0", false) } };
+        cut.WaitForAssertion(() => Assert.Contains("runs firmware 2.2.0, not the expected 2.2.1", cut.Find("#firmware-result").TextContent));
+        Assert.Equal("alert", cut.Find("#firmware-result").GetAttribute("role"));
+    }
+
+    [Fact]
+    public async Task NoBannerWhileAFlashIsRunning()
+    {
+        var fake = new FakeFirmware();
+        fake.Current = fake.Current with { Busy = true, Run = Run(true, [FlashStep.Checking]) };
+        var (cut, _) = await RenderAsync(fake);
+
+        Assert.Empty(cut.FindAll("#firmware-result"));
+    }
 }
