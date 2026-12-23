@@ -4,7 +4,7 @@
 # Usage: smoke-unix-app.sh APP_BINARY [--xvfb] [--screenshot FILE.png]
 #   APP_BINARY          the ble-sniffer-studio-app executable (inside the unpacked tarball or the .app bundle)
 #   --xvfb              run it on a private virtual X display (Xvfb :NN); needs the programs Xvfb and, for --screenshot, import (ImageMagick)
-#   --content DIR       the folder with wwwroot (default: the folder of APP_BINARY)
+#   --content DIR       the folder with wwwroot (default: the folder of APP_BINARY; for the macOS bundle Contents/Resources/app)
 #   --screenshot FILE   save a screenshot of the display once the UI is rendered (an artifact for looking at, not a check)
 #
 # Waits for /healthz and for the startup-log milestones window-shown, webview-initialized and ui-rendered (see StartupLog: ui-rendered

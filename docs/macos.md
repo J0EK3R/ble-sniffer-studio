@@ -21,6 +21,12 @@ Ports are the callout devices `/dev/cu.usbmodem*`. The dongle is found by its US
 from the documented layout and tested with a hand written sample, not with real output: if the dongle is not found, run
 `ioreg -r -c IOUSBHostDevice -l -a > ioreg.xml` and send the file, and use `--port /dev/cu.usbmodemXXXX` meanwhile.
 
+## Known cosmetic issue
+
+The Dock may show a generic "exec" icon and the menu bar the name `ble-sniffer-studio-app` instead of the app icon and name. The bundle executable is a small launcher
+that starts the program in `Contents/Resources/app` (needed so that `codesign` accepts the bundle). A variant with the program itself as bundle executable was prepared
+but could not be tried in CI (the hosted macOS runners did not start the job within the queue limit in four attempts), so it was dropped. Open.
+
 ## Platform services
 
 | Action | How |
