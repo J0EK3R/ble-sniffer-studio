@@ -123,13 +123,15 @@ public sealed class PageTests : BunitContext
     {
         await using var rig = await RigWithBleFramesAsync(2);
         var cut = Render<Live>();
-        cut.FindAll("button").First(b => b.TextContent == "Stop").Click();
+        await cut.FindAll("button").First(b => b.TextContent == "Stop").ClickAsync();
         Assert.True(await Polling.UntilAsync(() => !(bool)rig.Engine.Status()["running"]!.GetValue<bool>()));
         cut.Find("input[placeholder='label, Enter']").Input("hello");
-        cut.FindAll("button").First(b => b.TextContent == "Mark").Click();
+        // the Mark button is enabled by the re-render after the input: wait for it instead of assuming
+        cut.WaitForAssertion(() => Assert.False(cut.FindAll("button").First(b => b.TextContent == "Mark").HasAttribute("disabled")));
+        await cut.FindAll("button").First(b => b.TextContent == "Mark").ClickAsync();
         Assert.True(await Polling.UntilAsync(() => rig.Engine.LastSeq == 3)); // the mark is appended asynchronously
-        cut.FindAll("button").First(b => b.TextContent == "Clear buffer").Click();
-        Assert.Empty(cut.FindAll("table.grid tbody tr"));
+        await cut.FindAll("button").First(b => b.TextContent == "Clear buffer").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("table.grid tbody tr")));
     }
 
     [Fact]
@@ -158,11 +160,11 @@ public sealed class PageTests : BunitContext
         var cut = Render<Configure>();
         var dwell = cut.FindAll("input").First(i => i.GetAttribute("value") == "300");
         dwell.Change("99999");
-        cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
-        Assert.Contains("'dwell_ms' must be 0..60000", cut.Find(".error").TextContent);
+        await cut.FindAll("button").First(b => b.TextContent == "Apply").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Contains("'dwell_ms' must be 0..60000", cut.Find(".error").TextContent));
         cut.FindAll("input").First(i => i.GetAttribute("value") == "99999").Change("250");
-        cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
-        Assert.Equal(250L, Json.AsLong(rig.Engine.Status()["config"]!["dwell_ms"]!));
+        await cut.FindAll("button").First(b => b.TextContent == "Apply").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Equal(250L, Json.AsLong(rig.Engine.Status()["config"]!["dwell_ms"]!)));
     }
 
     [Fact]
@@ -172,9 +174,9 @@ public sealed class PageTests : BunitContext
         var saver = new FakeSaver();
         Services.AddSingleton(ContextFor(rig, saver));
         var cut = Render<Configure>();
-        cut.FindAll("button").First(b => b.TextContent.StartsWith("Save as startup")).Click();
-        Assert.NotNull(saver.Saved);
-        Assert.Contains("saved", cut.Find(".info").TextContent);
+        await cut.FindAll("button").First(b => b.TextContent.StartsWith("Save as startup")).ClickAsync();
+        cut.WaitForAssertion(() => Assert.NotNull(saver.Saved));
+        cut.WaitForAssertion(() => Assert.Contains("saved", cut.Find(".info").TextContent));
     }
 
     [Fact]
@@ -183,12 +185,13 @@ public sealed class PageTests : BunitContext
         await using var rig = await RigWithBleFramesAsync(1);
         var cut = Render<Recordings>();
         cut.Find("input").Input("ui-test");
-        cut.FindAll("button").First(b => b.TextContent == "Start recording").Click();
+        await cut.FindAll("button").First(b => b.TextContent == "Start recording").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll("button"), b => b.TextContent == "Stop recording")); // the page switched to the running state
         rig.Dongle.EmitBle(9000, 37, -50, 1, 0, Lines.AdvIndTest);
         Assert.True(await rig.WaitSeqAsync(2));
-        cut.FindAll("button").First(b => b.TextContent == "Stop recording").Click();
-        Assert.Contains("Wrote 1 frames", cut.Find(".info").TextContent);
-        Assert.Single(cut.FindAll("table.grid tbody tr"));
+        await cut.FindAll("button").First(b => b.TextContent == "Stop recording").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Contains("Wrote 1 frames", cut.Find(".info").TextContent));
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll("table.grid tbody tr")));
         Assert.Contains("href=\"download/ui-test-", cut.Markup); // a browser session downloads
         Assert.DoesNotContain("Show in folder", cut.Markup);
     }

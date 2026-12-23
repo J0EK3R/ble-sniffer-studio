@@ -160,9 +160,9 @@ public sealed class MultiDongleUiTests : BunitContext
         Register(rig.Engine, rig.Dir);
         var cut = Render<Dongles>();
         cut.FindAll("button").First(b => b.TextContent == "Split advertising channels").Click();
-        Assert.Contains("will be set to channels 37, 38 and 39", cut.Markup);
+        cut.WaitForAssertion(() => Assert.Contains("will be set to channels 37, 38 and 39", cut.Markup));
         Assert.Equal("37,38,39", rig.Engine.Status("d2")["config"]!["adv_channels"]!.ToString()); // nothing changed before the confirmation
-        cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
+        await cut.FindAll("button").First(b => b.TextContent == "Apply").ClickAsync();
         cut.WaitForAssertion(() => Assert.Equal("39", rig.Engine.Status("d3")["config"]!["adv_channels"]!.ToString())); // the last one: all three are done
         Assert.Equal("37", rig.Engine.Status("d1")["config"]!["adv_channels"]!.ToString());
         Assert.Equal("38", rig.Engine.Status("d2")["config"]!["adv_channels"]!.ToString());
@@ -187,13 +187,13 @@ public sealed class MultiDongleUiTests : BunitContext
         var cut = Render<Configure>();
         cut.Find("select[aria-label='dongle']").Change("d2");
         cut.FindAll("input").First(i => i.Parent!.TextContent.StartsWith("advertising channels")).Change("39");
-        cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
+        await cut.FindAll("button").First(b => b.TextContent == "Apply").ClickAsync();
         cut.WaitForAssertion(() => Assert.Equal("39", rig.Engine.Status("d2")["config"]!["adv_channels"]!.ToString()));
         Assert.Equal("39", rig.Engine.Status("d2")["config"]!["adv_channels"]!.ToString());
         Assert.NotEqual("39", rig.Engine.Status("d1")["config"]!["adv_channels"]!.ToString());
 
-        cut.FindAll("button").First(b => b.TextContent == "Save as startup configuration").Click();
-        Assert.Equal("d2", config.SavedInitial!.Value.Dongle);
+        await cut.FindAll("button").First(b => b.TextContent == "Save as startup configuration").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Equal("d2", config.SavedInitial!.Value.Dongle));
     }
 
     [Fact]

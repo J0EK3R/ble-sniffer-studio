@@ -95,6 +95,8 @@ internal static class HelpMarkdown
     private static void ReplaceByChildren(LinkInline link, bool broken)
     {
         var replacement = new ContainerInline();
+        // The span tags are inserted after parsing, so DisableHtml (which only stops the parser from reading HTML out of the
+        // topic text) does not touch them; they are two fixed strings and never contain text from the topic.
         if (broken)
         {
             replacement.AppendChild(new HtmlInline("<span class=\"help-broken\">"));
