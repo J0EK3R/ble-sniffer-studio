@@ -1,6 +1,6 @@
 # Home Assistant (Erkennung und Steuerung)
 
-Mit dieser Karte erscheint der Sniffer von selbst in Home Assistant (MQTT-Discovery). Du kannst Home Assistant auch erlauben, die Aufnahme und die Aufzeichnung zu starten und zu stoppen. Voraussetzung: Die Karte MQTT ist eingerichtet und verbunden, beide Seiten nutzen denselben Broker, und Home Assistant ist 2024.11 oder neuer.
+Mit Settings > MQTT > Home Assistant erscheint der Sniffer von selbst in Home Assistant (MQTT-Discovery). Du kannst Home Assistant auch erlauben, die Aufnahme und die Aufzeichnung zu starten und zu stoppen. Voraussetzung: MQTT ist eingerichtet und verbunden, beide Seiten nutzen denselben Broker, und Home Assistant ist 2024.11 oder neuer.
 
 ## Einrichten
 

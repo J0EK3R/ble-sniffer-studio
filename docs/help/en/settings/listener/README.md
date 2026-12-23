@@ -1,6 +1,6 @@
 # MCP and web listener, LAN access
 
-One listener serves MCP (`/mcp`), the web UI and a health check (`/healthz`). The card "MCP and web listener" sets where it listens.
+One listener serves MCP (`/mcp`), the web UI and a health check (`/healthz`). Settings > Access sets where it listens.
 
 ## Settings
 
@@ -18,8 +18,8 @@ All of these need a restart to take effect.
 2. Tick "I understand that other PCs connect over plain HTTP."
 3. Windows blocks incoming connections by default. Run the shown firewall command once in an administrator PowerShell (**Copy command** copies it).
 4. Press **Save** and restart the program.
-5. On the other PC, open a login link: the command line program prints one per address at start, the Windows app creates one in the [token card](../token/README.md) ("Login link for another browser").
-6. For Claude on the other machine use **Copy claude command** in the token card.
+5. On the other PC, open a login link: the command line program prints one per address at start, the Windows app creates one in [Settings > Access > Token](../token/README.md) ("Login link for another browser").
+6. For Claude on the other machine use **Copy claude command** in Settings > Access > Token.
 
 **This PC only (127.0.0.1)** switches back.
 

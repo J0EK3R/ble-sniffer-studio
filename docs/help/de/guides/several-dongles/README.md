@@ -1,11 +1,11 @@
 # Mehrere Dongles (Rezepte)
 
-Mehrere Dongles hören mehr als einer. Diese Rezepte zeigen häufige Aufbauten. Richte zuerst die Dongles ein: [Karte Dongles](../../settings/dongles/README.md).
+Mehrere Dongles hören mehr als einer. Diese Rezepte zeigen häufige Aufbauten. Richte zuerst die Dongles ein: [Dongle-Liste](../../settings/dongles/README.md).
 
 ## Einrichten
 
 1. Stecke alle Dongles an.
-2. Settings, Karte **Dongles**: **Detect dongles**, **Add all detected**, **Save**.
+2. Settings > Dongles > **Dongle list**: **Detect dongles**, **Add all detected**, **Save**.
 3. Starte das Programm neu. Die Seite Dongles und die Spalte dongle erscheinen.
 
 ## Rezept 1: drei Advertising-Kanäle ohne Lücken
@@ -28,5 +28,5 @@ Stelle auf der Seite Configure einen Dongle auf den Modus `ble` und einen auf `x
 
 ## Siehe auch
 
-- [Karte Dongles (mehrere Dongles)](../../settings/dongles/README.md)
+- [Dongles: Verbindung und Dongle-Liste](../../settings/dongles/README.md)
 - [Aufnahmen und Wireshark](../recordings-wireshark/README.md)

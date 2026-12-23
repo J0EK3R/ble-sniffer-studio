@@ -94,7 +94,7 @@ only while MCP is enabled.
 `id` (topic id, default host name), `prefix` (`ble-sniffer`), `keepalive`, `status_interval_s`. Home Assistant (see
 [home-assistant.md](home-assistant.md)): `ha_discovery` (true), `ha_control` (false), `ha_discovery_prefix` (`homeassistant`;
 1-64 characters of `A-Za-z0-9_-` and `/`, no wildcard), `ha_state_interval_s` (10; 5..3600), `ha_device_name` (empty = `BLE Sniffer <id>`;
-at most 64 characters). They apply at once from the Settings page (card "Home Assistant"). `[mqtt.limits]`:
+at most 64 characters). They apply at once from the Settings page (Settings > MQTT > Home Assistant). `[mqtt.limits]`:
 `filter`, `max_per_topic_per_s` (10), `max_total_per_s` (100), `adv_dedupe_ms` (1000), `queue_size` (2000).
 
 `[dissect]`: `enabled` (true). `false` switches the whole dissection off: no analysis on the reader path, no Info column
@@ -102,7 +102,7 @@ summaries, no Connections page content, no `status.dissect` and only the 16 orig
 `decoded/...` MQTT topics (see [dissectors.md](dissectors.md#mqtt)).
 
 `[firmware]`: `prereleases` (false) also offers pre-releases of the dongle firmware, `check_on_start` (false) asks GitHub once at start whether
-a newer firmware exists (it never flashes). Both apply at once from the Settings page (card "Firmware updates"); see
+a newer firmware exists (it never flashes). Both apply at once from the Settings page (Settings > Dongles > Firmware); see
 [firmware-update.md](firmware-update.md). Without them the network is used only when you press "Check for updates".
 
 `[log]`: `level`, `file` (rotating, 5 x 1 MB).

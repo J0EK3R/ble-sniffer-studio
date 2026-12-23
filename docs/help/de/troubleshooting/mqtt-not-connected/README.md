@@ -13,7 +13,7 @@
 
 ## Gut zu wissen
 
-- Ein fehlender Broker bremst die Aufnahme nie. Frames werden verworfen und gezählt: Sieh in die Karte MQTT auf der Seite [Status](../../pages/status/README.md).
+- Ein fehlender Broker bremst die Aufnahme nie. Frames werden verworfen und gezählt: Sieh in den Block MQTT auf der Seite [Status](../../pages/status/README.md).
 - MQTT-Einstellungen wirken nach **Save** sofort; ein Neustart ist nicht nötig.
 
 ## Siehe auch

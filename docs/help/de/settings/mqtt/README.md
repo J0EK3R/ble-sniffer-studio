@@ -8,7 +8,7 @@ Die Karte MQTT veröffentlicht Frames und den Status an einen MQTT-Broker, zum B
 2. Trage **Broker host** und **Broker port** ein (`0` = 1883, mit TLS 8883). Setze **Use TLS**, wenn der Broker es braucht.
 3. Trage **User name** ein, falls der Broker einen verlangt. Das **Passwort** hat ein eigenes Feld: eintippen und **Save password** klicken. Es wird geschützt auf diesem PC gespeichert, nie wieder angezeigt und nie in die Konfigurationsdatei geschrieben. **Remove password** löscht es. Ein Passwort in der Umgebungsvariable `BLE_SNIFFER_MQTT_PASSWORD` hat Vorrang, das Feld ist dann ausgeblendet.
 4. **Topic id** benennt diesen PC in den Topics (leer = Computername), **Topic prefix** ist der erste Teil jedes Topics (Standard `ble-sniffer`).
-5. Klicke **Save**, dann **Test connection**. Der Test benutzt die Werte der Karte (auch ungespeicherte) und veröffentlicht nichts. Er ist auf einen pro zwei Sekunden begrenzt.
+5. Klicke **Save**, dann **Test connection**. Der Test benutzt die Werte der Felder (auch ungespeicherte) und veröffentlicht nichts. Er ist auf einen pro zwei Sekunden begrenzt.
 
 Die Zeile unter Connection zeigt den aktuellen Zustand des Publishers.
 
@@ -19,8 +19,8 @@ Zertifikatsnamen nicht prüfen (schwächt TLS, nur für einen Broker mit selbst 
 ## Gut zu wissen
 
 - Die Topics liegen unter `<prefix>/<topic id>`: `availability` (online / offline), `status` und die Frames.
-- Ein fehlender oder langsamer Broker bremst die Aufnahme nie: Frames werden verworfen und in der Karte MQTT auf der Seite [Status](../../pages/status/README.md) gezählt.
-- Die Schalter für Home Assistant haben eine eigene Karte: [Home Assistant (Erkennung und Steuerung)](../home-assistant/README.md).
+- Ein fehlender oder langsamer Broker bremst die Aufnahme nie: Frames werden verworfen und im Block MQTT auf der Seite [Status](../../pages/status/README.md) gezählt.
+- Die Schalter für Home Assistant haben eine eigene Seite: [Home Assistant (Erkennung und Steuerung)](../home-assistant/README.md).
 
 ## Siehe auch
 

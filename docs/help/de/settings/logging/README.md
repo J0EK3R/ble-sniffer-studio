@@ -1,6 +1,6 @@
 # Protokollierung
 
-Die Karte Logging legt fest, wie viel das Programm über sich selbst schreibt. Beide Einstellungen brauchen einen Neustart.
+Settings > General > Logging legt fest, wie viel das Programm über sich selbst schreibt. Beide Einstellungen brauchen einen Neustart.
 
 ## Einstellungen
 

@@ -1,15 +1,15 @@
-# Dongle und Aufnahme
+# Aufnahme: Ordner, Puffer und Duplikate
 
-Die Karte "Dongle and capture" legt fest, welchen seriellen Port das Programm nimmt, ob sofort aufgenommen wird und wohin die Aufnahmen gehen.
+Unter Settings > Capture legst du fest, wohin Aufnahmen gehen, wie viele Frames das Programm im Speicher behält und wie sich mehrere Dongles ein Duplikat-Fenster teilen. (Welchen seriellen Port das Programm nimmt und ob sofort aufgenommen wird, steht unter Settings > Dongles > Connection: siehe [Dongles](../dongles/README.md).)
 
-## Einstellungen
+## Aufnahme
 
-- **Serial port**: leer heißt, das Programm findet den Dongle selbst (über den Produktnamen "XN297L Sniffer" oder die USB-IDs unten). Trage hier den Port ein (zum Beispiel `COM7` oder `/dev/ttyACM0`), wenn die automatische Suche scheitert oder mehrere serielle Geräte angeschlossen sind. Wirkt sofort.
-- **Start capturing when connected**: Die Aufnahme startet, sobald der Dongle verbunden ist. Braucht einen Neustart.
-- **Recording directory**: wohin Aufnahmen geschrieben werden. Ein relativer Pfad gilt relativ zur Konfigurationsdatei. Braucht einen Neustart.
-- **Advanced**: **Buffer size (frames)**, der Ringpuffer der neuesten Frames (100 bis 1000000); **Duplicate window (ms)** für mehrere Dongles (siehe [Doppelte Frames](../../troubleshooting/duplicate-frames/README.md)); **USB ids for auto-detection**, kommagetrennte Liste, Standard `2FE3:0100`.
+- **Recording directory**: wohin Aufnahmen geschrieben werden. Ein relativer Pfad gilt relativ zur Konfigurationsdatei. Braucht einen Neustart. Neben dem Pfad helfen **Show in Explorer** (Windows-App) oder **Copy** (Browser) und in der Windows-App **Choose...**, den Ordner zu finden oder zu wählen.
 
-Wird die Karte Dongles benutzt (zwei oder mehr Einträge), wird die Einstellung Serial port ignoriert.
+## Puffer und Duplikate
+
+- **Buffer size (frames)** (Advanced): der Ringpuffer der neuesten Frames (100 bis 1000000).
+- **Duplicate window (ms)** (Advanced): für mehrere Dongles, siehe [Doppelte Frames](../../troubleshooting/duplicate-frames/README.md).
 
 ## Gut zu wissen
 
@@ -18,6 +18,7 @@ Wird die Karte Dongles benutzt (zwei oder mehr Einträge), wird die Einstellung 
 
 ## Siehe auch
 
-- [Karte Dongles (mehrere Dongles)](../dongles/README.md)
+- [Dongles](../dongles/README.md)
+- [Protokoll-Dekodierung](../dissection/README.md)
 - [Dongle nicht gefunden](../../troubleshooting/dongle-not-found/README.md)
 - [Aufnahmen](../../pages/recordings/README.md)

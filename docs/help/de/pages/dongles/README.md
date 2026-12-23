@@ -1,6 +1,6 @@
 # Dongles (mehrere Dongles)
 
-Diese Seite gibt es nur, wenn das Programm mit zwei oder mehr Dongles läuft (siehe [Karte Dongles](../../settings/dongles/README.md)). Mit einem Dongle fehlt der Link Dongles in der Navigation, und die Seite verweist nur zurück auf Live.
+Diese Seite gibt es nur, wenn das Programm mit zwei oder mehr Dongles läuft (siehe [Dongle-Liste](../../settings/dongles/README.md)). Mit einem Dongle fehlt der Link Dongles in der Navigation, und die Seite verweist nur zurück auf Live.
 
 ## Was du siehst
 

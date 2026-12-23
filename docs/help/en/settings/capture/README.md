@@ -1,15 +1,15 @@
-# Dongle and capture
+# Capture: recording, buffer and duplicates
 
-The card "Dongle and capture" says which serial port to use, whether to capture right away and where recordings go.
+Settings > Capture holds where recordings go, how many frames the program keeps in memory and how several dongles share a duplicate window. (Which serial port to use, and starting the capture when connected, are under Settings > Dongles > Connection: see [Dongles](../dongles/README.md).)
 
-## Settings
+## Recording
 
-- **Serial port**: empty means the program finds the dongle itself (by product name "XN297L Sniffer", or by the USB ids below). Fill it in (for example `COM7` or `/dev/ttyACM0`) when auto-detection fails or you have several serial devices. Applies at once.
-- **Start capturing when connected**: capture starts as soon as the dongle is connected. Needs a restart.
-- **Recording directory**: where recordings are written. A relative path is relative to the config file. Needs a restart.
-- **Advanced**: **Buffer size (frames)**, the ring buffer of the newest frames (100 to 1000000); **Duplicate window (ms)** for several dongles (see [Duplicate frames](../../troubleshooting/duplicate-frames/README.md)); **USB ids for auto-detection**, a comma separated list, default `2FE3:0100`.
+- **Recording directory**: where recordings are written. A relative path is relative to the config file. Needs a restart. Next to the path **Show in Explorer** (Windows app) or **Copy** (browser) and, in the Windows app, **Choose...** help you find or pick the folder.
 
-With the Dongles card in use (two or more entries), the Serial port setting is ignored.
+## Buffer and duplicates
+
+- **Buffer size (frames)** (Advanced): the ring buffer of the newest frames (100 to 1000000).
+- **Duplicate window (ms)** (Advanced): for several dongles, see [Duplicate frames](../../troubleshooting/duplicate-frames/README.md).
 
 ## Good to know
 
@@ -18,6 +18,7 @@ With the Dongles card in use (two or more entries), the Serial port setting is i
 
 ## Related
 
-- [Dongles card (several dongles)](../dongles/README.md)
+- [Dongles](../dongles/README.md)
+- [Protocol dissection](../dissection/README.md)
 - [Dongle not found](../../troubleshooting/dongle-not-found/README.md)
 - [Recordings](../../pages/recordings/README.md)

@@ -1,6 +1,6 @@
 # Firmware update of the dongle
 
-The Settings page has a card **Firmware** (and, above it, the card **Firmware updates** with two options). It shows the firmware each
+The Settings page has the topic **Dongles > Firmware** (with two options at the top). It shows the firmware each
 dongle runs, checks the [firmware repository](https://github.com/J0EK3R/ble-sniffer-firmware) for a newer release on request, downloads
 and verifies it, and flashes it onto one dongle. It works in the browser UI and in the Windows app, with one dongle or several.
 
@@ -8,12 +8,12 @@ and verifies it, and flashes it onto one dongle. It works in the browser UI and 
 
 ## What you do
 
-1. **Check for updates**: the card lists the releases (pre-releases only if "Offer pre-releases" is on) and marks dongles that are behind.
+1. **Check for updates**: the page lists the releases (pre-releases only if "Offer pre-releases" is on) and marks dongles that are behind.
 2. **Download** a release. Checksum, UF2 structure, family id and address range are verified; the file is kept in `<data dir>/firmware/<version>/`.
    Without a network, **Use a local .uf2 file** takes a file of your own after the same structure, family and range checks (no manifest, so the
    version cannot be compared afterwards; the SHA-256 is shown).
 3. **Flash...** in the row of a dongle shows what will happen. **Flash now** starts it. Nothing is written before that click.
-4. The dongle enters its bootloader: by command if it reports the capability `uf2boot` (firmware 2.2.0 or newer), otherwise the card asks you
+4. The dongle enters its bootloader: by command if it reports the capability `uf2boot` (firmware 2.2.0 or newer), otherwise the page asks you
    to press the button on the dongle once. The program finds the UF2BOOT drive, copies the file, waits for the dongle and checks the version.
 
 ![Waiting for the button](images/firmware-guided.png)
@@ -51,7 +51,7 @@ dongle continues as before. If a flash fails, the port of the dongle is taken ag
 | The dongle is not connected. | Connect it first (Dongles page). |
 | A UF2BOOT drive is already present. | Another dongle is in its bootloader: finish or unplug it first. |
 | The dongle refused the bootloader command. | The guided step follows: press the button once. |
-| The UF2BOOT drive did not appear. | Press the button once (LED green), check the cable, flash again. (A dongle that ignored the command and restarted also ends up here: the card then asks for the button.) |
+| The UF2BOOT drive did not appear. | Press the button once (LED green), check the cable, flash again. (A dongle that ignored the command and restarted also ends up here: the page then asks for the button.) |
 | The drive is not the nRF52840 MDK USB Dongle / more than one drive appeared | Unplug the other devices and flash again. |
 | Copying to the drive failed | The dongle is still in the bootloader and cannot be damaged. Retry, or copy the saved file by hand. |
 | The drive disappeared during the copy | Replug the dongle, press the button and flash again. The bootloader is never overwritten. |

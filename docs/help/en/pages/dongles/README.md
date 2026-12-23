@@ -1,6 +1,6 @@
 # Dongles (several dongles)
 
-This page exists only when the program runs with two or more dongles (see [Dongles card](../../settings/dongles/README.md)). With one dongle the navigation has no Dongles link, and the page just points you back to Live.
+This page exists only when the program runs with two or more dongles (see [Dongle list](../../settings/dongles/README.md)). With one dongle the navigation has no Dongles link, and the page just points you back to Live.
 
 ## What you see
 

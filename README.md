@@ -22,6 +22,7 @@ Claude, MQTT publisher and pcapng recording. It runs as a Windows desktop app, a
 - Same behaviour as the Python `ble-sniffer-bridge` ([parity](docs/parity.md))
 - Several dongles at once (per-channel capture, two followed hubs, BLE plus XN297L), one pcapng with an interface per dongle
 - In-app help in German and English (the "? Help" link on every page; the texts are readable in [docs/help](docs/help))
+- Settings like the options of Visual Studio: topic tree, search with filter, one save bar ([UI](docs/ui.md))
 - Firmware update of the dongle from the Settings page: check, download, verify and flash, with a confirmation ([guide](docs/firmware-update.md))
 - Works without hardware: `--simulate` runs a simulated dongle
 

@@ -1,6 +1,6 @@
 # MCP- und Web-Listener, LAN-Zugriff
 
-Ein Listener bedient MCP (`/mcp`), die Web-Oberfläche und einen Gesundheitstest (`/healthz`). Die Karte "MCP and web listener" legt fest, wo er zuhört.
+Ein Listener bedient MCP (`/mcp`), die Web-Oberfläche und einen Gesundheitstest (`/healthz`). Settings > Access legt fest, wo er zuhört.
 
 ## Einstellungen
 
@@ -18,8 +18,8 @@ Alle diese Einstellungen brauchen einen Neustart.
 2. Setze den Haken bei "I understand that other PCs connect over plain HTTP."
 3. Windows blockiert eingehende Verbindungen standardmäßig. Führe den angezeigten Firewall-Befehl einmal in einer PowerShell als Administrator aus (**Copy command** kopiert ihn).
 4. Klicke **Save** und starte das Programm neu.
-5. Öffne auf dem anderen PC einen Login-Link: Das Kommandozeilenprogramm gibt beim Start einen pro Adresse aus, die Windows-App erzeugt einen in der [Token-Karte](../token/README.md) ("Login link for another browser").
-6. Für Claude auf dem anderen Rechner nimm **Copy claude command** in der Token-Karte.
+5. Öffne auf dem anderen PC einen Login-Link: Das Kommandozeilenprogramm gibt beim Start einen pro Adresse aus, die Windows-App erzeugt einen in [Settings > Access > Token](../token/README.md) ("Login link for another browser").
+6. Für Claude auf dem anderen Rechner nimm **Copy claude command** in Settings > Access > Token.
 
 **This PC only (127.0.0.1)** schaltet zurück.
 

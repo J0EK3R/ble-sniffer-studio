@@ -1,6 +1,6 @@
 # Darstellung (hell / dunkel / System)
 
-Die Karte Appearance bestimmt, wie die Seiten aussehen, die Hilfe eingeschlossen.
+Settings > General > Appearance bestimmt, wie die Seiten aussehen, die Hilfe eingeschlossen.
 
 ## Was du tun kannst
 

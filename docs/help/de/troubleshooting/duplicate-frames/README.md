@@ -4,7 +4,7 @@
 
 ## So funktioniert es
 
-Hören zwei Dongles dasselbe Advertisement (gleicher Kanal und gleiche Bytes, gute CRC) kurz nacheinander, wird nur das erste gespeichert. Das andere wird als Duplikat gezählt. Das Zeitfenster ist **Duplicate window (ms)** in der Karte [Dongle und Aufnahme](../../settings/capture/README.md) (Advanced). Standard 5 ms, `0` schaltet es aus, der größte Wert ist 50. Es braucht einen Neustart.
+Hören zwei Dongles dasselbe Advertisement (gleicher Kanal und gleiche Bytes, gute CRC) kurz nacheinander, wird nur das erste gespeichert. Das andere wird als Duplikat gezählt. Das Zeitfenster ist **Duplicate window (ms)** in [Settings > Capture > Buffer and duplicates](../../settings/capture/README.md) (Advanced). Standard 5 ms, `0` schaltet es aus, der größte Wert ist 50. Es braucht einen Neustart.
 
 ## Schritte
 

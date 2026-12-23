@@ -1,11 +1,11 @@
 # Several dongles (recipes)
 
-Several dongles hear more than one. These recipes show common set-ups. Set up the dongles first: [Dongles card](../../settings/dongles/README.md).
+Several dongles hear more than one. These recipes show common set-ups. Set up the dongles first: [Dongle list](../../settings/dongles/README.md).
 
 ## Set up
 
 1. Plug in all dongles.
-2. Settings, card **Dongles**: **Detect dongles**, **Add all detected**, **Save**.
+2. Settings > Dongles > **Dongle list**: **Detect dongles**, **Add all detected**, **Save**.
 3. Restart the program. The Dongles page and the dongle column appear.
 
 ## Recipe 1: three advertising channels, no gaps
@@ -28,5 +28,5 @@ Set one dongle to mode `ble` and one to `xn297l` on the Configure page. The Live
 
 ## Related
 
-- [Dongles card (several dongles)](../../settings/dongles/README.md)
+- [Dongle list (several dongles)](../../settings/dongles/README.md)
 - [Recordings and Wireshark](../recordings-wireshark/README.md)

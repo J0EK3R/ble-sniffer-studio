@@ -1,6 +1,6 @@
 # Appearance (light / dark / system)
 
-The Appearance card sets how the screens look, the help included.
+Settings > General > Appearance sets how the screens look, the help included.
 
 ## What you can do
 
@@ -14,4 +14,4 @@ The choice applies at once and is remembered by the browser (per browser and add
 
 ## Related
 
-- [Settings (overview of the cards)](../../pages/settings/README.md)
+- [Settings (overview)](../../pages/settings/README.md)
