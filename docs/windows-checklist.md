@@ -31,6 +31,8 @@ note what differs.
 2. Status page, Dongle card: `fw_ok true`. Expected: no firmware warning on Configure.
 3. If it does not connect: run `ble-sniffer-studio.exe --list-ports` (CLI ZIP). Expected: your dongle is listed with
    `2FE3:0100`. Send the output if not.
+   Version 0.5.2 fixed a WMI error ("Operation is not valid due to the current state of the object.") that kept the link disconnected with port null;
+   if it still occurs, set `port = "COMx"` under `[sniffer]`, which no longer needs the port listing.
 
 ## 4. Live capture
 

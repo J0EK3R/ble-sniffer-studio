@@ -30,7 +30,7 @@ public static class DongleSpecBuilder
         {
             return
             [
-                new DongleSpec(SnifferEngine.DefaultDongleId, "", opener, () => PortSelection.Select(ports.List(), sniffer.Port, sniffer.UsbIds))
+                new DongleSpec(SnifferEngine.DefaultDongleId, "", opener, () => PortSelection.Select(string.IsNullOrEmpty(sniffer.Port) ? PortsOrEmpty(ports, false) : [], sniffer.Port, sniffer.UsbIds))
                 {
                     Autostart = sniffer.Autostart, Initial = sniffer.Initial, ConfiguredPort = sniffer.Port,
                 },
@@ -38,6 +38,24 @@ public static class DongleSpecBuilder
         }
 
         return [.. sniffer.Dongles.Select(entry => SpecOf(settings, entry.Id, opener, ports, claims))];
+    }
+
+    /// <summary>
+    /// The ports of the machine. With <paramref name="optional"/> (the port is named in the settings, so the list is only needed for its
+    /// serial number) a failing enumerator gives an empty list instead of keeping the dongle from connecting; otherwise the
+    /// failure becomes a <see cref="PortException"/> that tells the reason.
+    /// </summary>
+    internal static IReadOnlyList<PortInfo> PortsOrEmpty(IPortEnumerator ports, bool optional)
+    {
+        try
+        {
+            return ports.List();
+        }
+        catch (Exception ex) when (ex is not PortException and not OperationCanceledException)
+        {
+            // enumerators are platform code (WMI, sysfs); whatever they throw, a named port must still connect
+            return optional ? [] : throw new PortException($"cannot list the serial ports: {ex.Message}");
+        }
     }
 
     // The spec of one entry; the entry itself is looked up by id whenever the selector runs.
@@ -48,10 +66,10 @@ public static class DongleSpecBuilder
         string Select()
         {
             var current = settings.Sniffer.Dongles.FirstOrDefault(d => d.Id == id) ?? entry;
-            var infos = ports.List();
             // with one entry the classic [sniffer] port still names the dongle of an entry that names none itself
             var own = new PortSelection.Pin(current.Port ?? (settings.Sniffer.Dongles.Count == 1 && current.Serial is null ? settings.Sniffer.Port : null), current.Serial);
             var others = settings.Sniffer.Dongles.Where(d => d.Id != id).Select(d => new PortSelection.Pin(d.Port, d.Serial));
+            var infos = PortsOrEmpty(ports, !string.IsNullOrEmpty(own.Port)); // a named port needs no listing
             var port = PortSelection.SelectFor(infos, own, settings.Sniffer.UsbIds, id, others, claims);
             serial = infos.FirstOrDefault(p => string.Equals(p.Device, port, StringComparison.OrdinalIgnoreCase))?.Serial is { Length: > 0 } s ? s : null;
             return port;
