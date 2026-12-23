@@ -219,3 +219,8 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 
 /* The search box has its own clear button; hide the browser's second one. */
 .search input::-webkit-search-cancel-button { display: none; }
+
+/* The settings area is a fieldset only to lock all inputs while a save runs: no frame, no extra spacing. */
+fieldset.settings-lock { border: 0; padding: 0; margin: 0; min-width: 0; }
+.crumb { color: var(--muted); font-weight: 400; }
+.results-title { margin-bottom: 4px; }

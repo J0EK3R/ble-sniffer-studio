@@ -21,9 +21,12 @@
     private string? _focusPath;
 
     /// <summary>The node whose settings are shown.</summary>
-    [Parameter, EditorRequired] public SettingsNode Selected { get; set; } = null!;
+    [Parameter] public SettingsNode? Selected { get; set; }
 
     /// <summary>While a search is active: the number of hits per node path (parents included); null = no search, all nodes are shown.</summary>
+    /// <summary>The operator chose a node (click, Enter or Space); the page then narrows a search to it.</summary>
+    [Parameter] public EventCallback<SettingsNode> Picked { get; set; }
+
     [Parameter] public IReadOnlyDictionary<string, int>? Hits { get; set; }
 
     /// <summary>The state mark of a node (a dot with text), or null.</summary>
@@ -34,7 +37,7 @@
         var visible = VisibleNodes().ToList();
         if (_focusPath is null || visible.All(n => n.Path != _focusPath))
         {
-            _focusPath = (visible.FirstOrDefault(n => n.Path == Selected.Path) ?? visible.FirstOrDefault())?.Path;
+            _focusPath = (visible.FirstOrDefault(n => n.Path == Selected?.Path) ?? visible.FirstOrDefault())?.Path;
         }
     }
 
@@ -67,8 +70,8 @@
     }
 
     private RenderFragment Item(SettingsNode node, int level, int position, int size) => @<li role="treeitem" id="@ElementId(node)" aria-level="@level" aria-setsize="@size" aria-posinset="@position"
-        aria-selected="@(node.Path == Selected.Path ? "true" : "false")" aria-expanded="@(node.IsLeaf ? null : IsOpen(node) ? "true" : "false")"
-        tabindex="@(node.Path == _focusPath ? 0 : -1)" class="@(node.Path == Selected.Path ? "sel" : "")" data-path="@node.Path">
+        aria-selected="@(node.Path == Selected?.Path ? "true" : "false")" aria-expanded="@(node.IsLeaf ? null : IsOpen(node) ? "true" : "false")"
+        tabindex="@(node.Path == _focusPath ? 0 : -1)" class="@(node.Path == Selected?.Path ? "sel" : "")" data-path="@node.Path">
         <div class="row level-@level">
             @if (node.IsLeaf)
             {
@@ -78,7 +81,7 @@
             {
                 <button type="button" class="twisty" tabindex="-1" aria-hidden="true" @onclick="() => Toggle(node)">@(IsOpen(node) ? "▾" : "▸")</button>
             }
-            <a href="settings/@node.Path" tabindex="-1" class="label">@node.Title</a>
+            <a href="settings/@node.Path" tabindex="-1" class="label" @onclick="() => Picked.InvokeAsync(node)">@node.Title</a>
             @if (HealthOf?.Invoke(node) is { } mark)
             {
                 <span class="dot @mark.Css" title="@mark.Text"><span class="sr-only">@mark.Text</span></span>
@@ -131,6 +134,7 @@
         };
         if (key is "Enter" or " ")
         {
+            await Picked.InvokeAsync(current);
             Nav.NavigateTo("settings/" + current.Path);
             return;
         }

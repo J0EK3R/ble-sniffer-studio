@@ -16,7 +16,7 @@ Jedes Thema hat eine eigene Adresse, zum Beispiel `/settings/mqtt/broker`, du ka
 
 ## Suche und Filter
 
-Das Suchfeld über dem Baum filtert beim Tippen. Es sucht im Namen, in der Erklärung, im Schlüssel aus der Konfigurationsdatei (zum Beispiel `mqtt.port`), im Namen des Themas und im aktuellen Wert, nie in Passwörtern oder Token. Der Baum zeigt dann nur Themen mit Treffern, die rechte Seite nur die passenden Einstellungen (seltene Einstellungen unter **Advanced** werden auch gefunden), und die Treffer sind hervorgehoben. Eine Zeile sagt, wie viele Einstellungen gefunden wurden. **Esc** oder der Löschen-Knopf beendet die Suche und bringt das Thema zurück, das vorher offen war. **Only changed from default** zeigt nur Einstellungen, die vom Standard abweichen.
+Das Suchfeld über dem Baum filtert beim Tippen. Es sucht im Namen, in der Erklärung, im Schlüssel aus der Konfigurationsdatei (zum Beispiel `mqtt.port`), im Namen des Themas und im aktuellen Wert, nie in Passwörtern oder Token. Der Baum zeigt dann nur Themen mit Treffern, die rechte Seite listet alle passenden Einstellungen aller Themen, jedes Thema unter seiner eigenen Überschrift (seltene Einstellungen unter **Advanced** werden auch gefunden), und die Treffer sind hervorgehoben. Klicke ein Thema im Baum an, um die Liste auf dieses Thema zu beschränken; wenn du weitertippst, siehst du wieder alle Treffer. Eine Zeile sagt, wie viele Einstellungen gefunden wurden. **Esc** oder der Löschen-Knopf beendet die Suche und bringt das Thema zurück, das vorher offen war. **Only changed from default** zeigt nur Einstellungen, die vom Standard abweichen.
 
 ## Speichern
 
@@ -25,6 +25,7 @@ Das Suchfeld über dem Baum filtert beim Tippen. Es sucht im Namen, in der Erkl�
 - Ein Wert, der über die Kommandozeile oder die Umgebung gesetzt ist, erscheint ausgegraut mit dem Hinweis "set by command line or environment". Ändere ihn dort, denn Speichern in der Datei könnte ihn nicht ändern.
 - **Save** prüft alle Werte mit denselben Regeln wie der Programmstart und schreibt die Konfigurationsdatei dann einmal. Die alte Datei bleibt als `.bak` erhalten. Ist ein Wert falsch, wird nichts geschrieben und du wirst zu dieser Einstellung geführt; eine laufende Suche wird vorher gelöscht, damit die Einstellung sichtbar ist.
 - Verlässt du Settings mit ungespeicherten Änderungen, wirst du gefragt, ob du speichern, verwerfen oder bleiben willst.
+- Während des Speicherns lassen sich die Einstellungen nicht ändern.
 - Geheimnisse (Token, MQTT-Passwort) werden nie in die Konfigurationsdatei geschrieben.
 
 ## Statuspunkte

@@ -207,4 +207,44 @@ public sealed class SettingsPageTests : BunitContext
         var (cut, _) = await RenderAsync("general/files");
         Assert.Empty(cut.FindAll("#first-save-notice"));
     }
+
+    /// <summary>
+    /// A refused save keeps the typed password (the note stays, the text is not in the markup); after the other value is corrected the
+    /// second save stores it, and then the note is gone.
+    /// </summary>
+    [Fact]
+    public async Task RefusedSaveKeepsThePasswordUntilTheNextSave()
+    {
+        var (cut, fake) = await RenderAsync("mqtt/broker");
+        cut.Find("#mqtt-password").Input("keep-me-pw");
+        cut.Find("#f-mqtt\\.port").Change("abc");
+        fake.Next = new SaveOutcome(false, "[mqtt] port: expected a whole number", [], "mqtt.port");
+        await cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Contains("expected a whole number", cut.Find("#savebar-error").TextContent));
+        Assert.Contains("not saved yet", cut.Find("#mqtt-password-pending").TextContent);
+        Assert.DoesNotContain("keep-me-pw", cut.Markup);
+
+        fake.Next = new SaveOutcome(true, "Saved.", []);
+        cut.Find("#f-mqtt\\.port").Change("1884");
+        await cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.Equal("keep-me-pw", fake.PasswordSet));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#mqtt-password-pending")));
+    }
+
+    /// <summary>
+    /// While a save runs the settings cannot be edited (the save would replace what was typed meanwhile); afterwards they can.
+    /// </summary>
+    [Fact]
+    public async Task InputsAreLockedWhileASaveRuns()
+    {
+        var (cut, fake) = await RenderAsync("mqtt/broker");
+        var gate = new TaskCompletionSource();
+        fake.Gate = gate.Task;
+        cut.Find("#f-mqtt\\.host").Change("broker.example");
+        var click = cut.Find("#savebar-save").ClickAsync();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("fieldset.settings-lock").GetAttribute("disabled")));
+        gate.SetResult();
+        await click;
+        cut.WaitForAssertion(() => Assert.Null(cut.Find("fieldset.settings-lock").GetAttribute("disabled")));
+    }
 }

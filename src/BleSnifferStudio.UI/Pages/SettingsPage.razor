@@ -19,7 +19,7 @@
             <p class="found muted" id="search-count" role="status">@CountText</p>
         }
         <div id="settings-tree-panel" class="tree-panel @(_panelOpen ? "open" : "")">
-            <SettingsTreeView Selected="@_node" HealthOf="HealthOf" Hits="@_result?.CountsByNode" />
+            <SettingsTreeView Selected="@(AllHits ? null : _node)" HealthOf="HealthOf" Hits="@_result?.CountsByNode" Picked="PickedAsync" />
         </div>
     </aside>
     <div class="settings-content">
@@ -36,10 +36,25 @@
             </div>
         }
         <div class="settings-main">
+        <fieldset class="settings-lock" disabled="@Draft.Saving">
             @if (_result is { Count: 0 })
             {
                 <p id="search-none">No settings found.</p>
                 <button type="button" id="search-clear-all" @onclick="ClearSearch">Clear search</button>
+            }
+            else if (AllHits)
+            {
+                @* a search that no topic was picked for: every hit of every topic, each under its own heading *@
+                <h2 class="results-title" id="search-results-title">Search results</h2>
+                @foreach (var leaf in SettingsTree.Leaves.Where(HasHits))
+                {
+                    <SettingsLeaf Node="@leaf" HeadingLevel="3" Prefix="@(SettingsTree.Parent(leaf)?.Title)" Filter="@_result!.For(leaf)" @key="leaf.Path" />
+                }
+            }
+            else if (!HasHits(_node) && !SettingsTree.LeavesBelow(_node).Any(HasHits))
+            {
+                <h2>@_node.Title</h2>
+                <p id="search-none-here" class="muted">No matching settings in this topic. Pick a topic with a number, or clear the search.</p>
             }
             else if (_node.IsLeaf)
             {
@@ -48,11 +63,12 @@
             else
             {
                 <h2>@_node.Title <HelpLink Topic="@_node.HelpTopic" Caption="@_node.Title" /></h2>
-                @foreach (var leaf in SettingsTree.LeavesBelow(_node).Where(l => _result is null || _result.For(l) is not null))
+                @foreach (var leaf in SettingsTree.LeavesBelow(_node).Where(HasHits))
                 {
                     <SettingsLeaf Node="@leaf" Filter="@_result?.For(leaf)" @key="leaf.Path" />
                 }
             }
+        </fieldset>
         </div>
         <SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="OutsideFilter" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
     </div>
@@ -80,7 +96,16 @@
     /// <summary>The path below <c>/settings</c>; empty = the first topic.</summary>
     [Parameter] public string? Path { get; set; }
 
-    private string Breadcrumb => SettingsTree.Parent(_node) is { } parent ? $"{parent.Title} / {_node.Title}" : _node.Title;
+    // A search is active and no topic was picked since the query changed: the right side shows all hits.
+    private bool AllHits => View.Filtering && !View.Picked && _result is { Count: > 0 };
+
+    // The leaf has a match (always true without a search).
+    private bool HasHits(SettingsNode node) => _result is null || _result.CountsByNode.ContainsKey(node.Path);
+
+    // The operator chose a topic in the tree: narrow the right side to it.
+    private void PickedAsync(SettingsNode node) => View.Picked = true;
+
+    private string Breadcrumb => AllHits ? "Search results" : SettingsTree.Parent(_node) is { } parent ? $"{parent.Title} / {_node.Title}" : _node.Title;
 
     protected override void OnInitialized()
     {
@@ -104,14 +129,6 @@
         }
 
         _node = node;
-        // a search shows only nodes with matches: a node without any leads to the first one that has
-        if (_result is { Count: > 0 } && !_result.CountsByNode.ContainsKey(node.Path))
-        {
-            var first = SettingsTree.All.First(n => _result.CountsByNode.ContainsKey(n.Path));
-            Nav.NavigateTo("settings/" + first.Path, replace: true);
-            _node = node = first;
-        }
-
         View.Expanded.Add((SettingsTree.Parent(node) ?? node).Path);
         _panelOpen = false; // choosing a topic closes the panel of a narrow window
     }
@@ -261,6 +278,7 @@
     private void QueryChangedAsync(string text)
     {
         BeginSearch();
+        View.Picked = false; // a new query shows all hits again
         View.Query = text;
         EndOrRunSearch();
     }
@@ -268,6 +286,7 @@
     private void OnlyChangedAsync(bool on)
     {
         BeginSearch();
+        View.Picked = false;
         View.OnlyChanged = on;
         EndOrRunSearch();
     }
@@ -285,10 +304,6 @@
         }
 
         RunSearch();
-        if (_result is { Count: > 0 } && !_result.CountsByNode.ContainsKey(_node.Path))
-        {
-            Nav.NavigateTo("settings/" + SettingsTree.All.First(n => _result.CountsByNode.ContainsKey(n.Path)).Path, replace: true);
-        }
     }
 
     private void RunSearch() => _result = SettingsSearch.Run(View.Query, View.OnlyChanged, f => Draft.Get(f.Id), Draft.Entries.Count > 0);
@@ -296,7 +311,7 @@
     // Ends the search and goes back to the node that was open before it.
     private void ClearSearch()
     {
-        (View.Query, View.OnlyChanged, _result) = ("", false, null);
+        (View.Query, View.OnlyChanged, View.Picked, _result) = ("", false, false, null);
         if (View.NodeBeforeSearch is { } back)
         {
             View.NodeBeforeSearch = null;

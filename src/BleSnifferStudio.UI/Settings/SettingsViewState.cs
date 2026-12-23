@@ -34,6 +34,12 @@ public sealed class SettingsViewState
     public string? NodeBeforeSearch { get; set; }
 
     /// <summary>
+    /// The operator picked a node in the tree since the query last changed: the right side then shows that node only; otherwise
+    /// it shows all hits of the search.
+    /// </summary>
+    public bool Picked { get; set; }
+
+    /// <summary>
     /// Text of the last save (shown in the save bar until dismissed), null = none.
     /// </summary>
     public string? Message { get; set; }

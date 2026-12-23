@@ -192,8 +192,7 @@ public sealed class SettingsSearchUiTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal("1 setting found in 1 topic", cut.Find("#search-count").TextContent));
         Assert.Empty(cut.FindAll("[data-path='general']")); // no hit under General
         Assert.Equal("1", cut.Find("[data-path='mqtt/broker'] .count.hits").TextContent);
-        Follow(cut); // the page moved to the first node with hits
-        Assert.Equal("true", cut.Find("[data-path='mqtt']").GetAttribute("aria-selected"));
+        Assert.Empty(cut.FindAll("[aria-selected='true']")); // no topic picked: the right side lists all hits
         Assert.Equal(["mqtt.port"], cut.FindAll("[data-key]").Select(e => e.GetAttribute("data-key")));
     }
 
@@ -237,13 +236,37 @@ public sealed class SettingsSearchUiTests : BunitContext
         var (cut, _) = await RenderAsync("capture/buffer");
         var nav = Services.GetRequiredService<NavigationManager>();
         await Type(cut, "mqtt.port");
-        cut.WaitForAssertion(() => Assert.EndsWith("/settings/mqtt", nav.Uri));
-        Follow(cut);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#search-count")));
+        Assert.Empty(cut.FindAll("[aria-selected='true']")); // all hits are listed, no topic is selected
         await cut.Find("#settings-search").KeyDownAsync(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
-        cut.WaitForAssertion(() => Assert.EndsWith("/settings/capture/buffer", nav.Uri));
-        Assert.Empty(cut.FindAll("#search-count"));
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#search-count")));
+        Assert.Equal("true", cut.Find("[data-path='capture/buffer']").GetAttribute("aria-selected")); // the earlier node is shown again
         var again = cut.Find("#settings-search-clear");
         Assert.True(again.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Until a topic is picked, the right side shows every hit of every topic, each under its own heading; picking a topic narrows it
+    /// to that topic, and a new query shows all hits again.
+    /// </summary>
+    [Fact]
+    public async Task SearchShowsAllHitsUntilATopicIsPicked()
+    {
+        var (cut, _) = await RenderAsync("general");
+        await Type(cut, "mqtt");
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#search-count")));
+        var count = int.Parse(cut.Find("#search-count").TextContent.Split(' ')[0]);
+        var keys = cut.FindAll("[data-key]").Select(e => e.GetAttribute("data-key")).ToList();
+        Assert.Equal(count, keys.Count + cut.FindAll("#mqtt-password-row").Count); // every hit is listed once (blocks count too)
+        Assert.True(keys.Any(k => k!.StartsWith("mqtt.", StringComparison.Ordinal)) && keys.Any(k => k!.StartsWith("dissect.", StringComparison.Ordinal))); // several topics
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        Assert.NotEmpty(cut.FindAll("#search-results-title"));
+
+        await cut.Find("[data-path='mqtt/home-assistant'] a").ClickAsync();
+        Assert.All(cut.FindAll("[data-key]"), e => Assert.StartsWith("mqtt.ha_", e.GetAttribute("data-key")));
+        await Type(cut, "mqtts");
+        await Type(cut, "mqtt");
+        cut.WaitForAssertion(() => Assert.Equal(keys.Count, cut.FindAll("[data-key]").Count));
     }
 
     /// <summary>

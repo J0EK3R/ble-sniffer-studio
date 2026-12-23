@@ -11,6 +11,26 @@ namespace BleSnifferStudio.UI.Tests.SettingsPanel;
 /// <param name="lockedId">A setting that is forced by the command line or the environment.</param>
 public sealed class FakeSettingsAccess(string lockedId = "") : ISettingsAccess
 {
+    /// <summary>
+    /// A rooted base folder that is valid on every platform (the tests never touch it).
+    /// </summary>
+    public static readonly string Home = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "bss-fake-home"));
+
+    /// <summary>
+    /// The folder of the fake config file.
+    /// </summary>
+    public static readonly string ConfigDir = Path.Combine(Home, ".config", "ble-sniffer-studio");
+
+    /// <summary>
+    /// The fake config file.
+    /// </summary>
+    public static readonly string ConfigFile = Path.Combine(ConfigDir, "config.toml");
+
+    /// <summary>
+    /// The fake recording folder.
+    /// </summary>
+    public static readonly string RecordDir = Path.Combine(Home, "recordings");
+
     private readonly Dictionary<string, string> _values = SettingsCatalog.Fields.ToDictionary(f => f.Id, f => Text(f));
 
     /// <summary>The saved dongle entries.</summary>
@@ -43,21 +63,36 @@ public sealed class FakeSettingsAccess(string lockedId = "") : ISettingsAccess
     public void ChangeInFile(string id, string value) => _values[id] = value;
 
     /// <inheritdoc />
-    public SettingsView View() => new("/home/u/.config/ble-sniffer-studio/config.toml", false, "no config file yet: it is created here when you save", "/home/u/.config/ble-sniffer-studio",
-        "/home/u/recordings", "/home/u/.config/ble-sniffer-studio/mcp-token.txt",
+    public SettingsView View() => new(ConfigFile, false, "no config file yet: it is created here when you save", ConfigDir,
+        RecordDir, Path.Combine(ConfigDir, "mcp-token.txt"),
         [.. SettingsCatalog.Fields.Select(f => new FieldView(f, _values[f.Id], f.Id == lockedId ? "command line or environment" : "default", f.Id == lockedId, false))], Notice);
 
     /// <inheritdoc />
     public Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp) =>
         SaveAllAsync(new SettingsChange(values, acknowledgedPlainHttp, null, PasswordAction.None));
 
+    /// <summary>
+    /// When set, a save waits for this task before it answers (to look at the page while a save is running).
+    /// </summary>
+    public Task? Gate { get; set; }
+
     /// <inheritdoc />
-    public Task<SaveOutcome> SaveAllAsync(SettingsChange change)
+    public async Task<SaveOutcome> SaveAllAsync(SettingsChange change)
     {
         Saves.Add(change);
+        if (Gate is not null)
+        {
+            await Gate;
+        }
+
+        return Apply(change);
+    }
+
+    private SaveOutcome Apply(SettingsChange change)
+    {
         if (!Next.Ok)
         {
-            return Task.FromResult(Next);
+            return Next;
         }
 
         foreach (var (id, value) in change.Values)
@@ -76,7 +111,7 @@ public sealed class FakeSettingsAccess(string lockedId = "") : ISettingsAccess
             PasswordSet = change.Password.Kind == PasswordActionKind.Remove ? null : change.Password.Text;
         }
 
-        return Task.FromResult(Next);
+        return Next;
     }
 
     /// <inheritdoc />

@@ -307,8 +307,8 @@ public sealed class SettingsDraft(StudioContext studio)
         RemovePassword ? PasswordAction.Remove : PasswordAction.Set(_typedPassword));
 
     /// <summary>
-    /// Sends everything to the service. On success the draft takes the saved state; on failure it stays as it is. A typed password is
-    /// dropped either way.
+    /// Sends everything to the service. On success the draft takes the saved state; on failure it stays as it is, a typed password included
+    /// (it lives in memory only, so fixing the other value and saving again stores it).
     /// </summary>
     public async Task<SaveOutcome> SaveAsync()
     {
@@ -322,7 +322,6 @@ public sealed class SettingsDraft(StudioContext studio)
         try
         {
             var outcome = await Access.SaveAllAsync(BuildChange());
-            _typedPassword = null; // whatever happened, the text is not kept
             if (outcome.Ok)
             {
                 Load();

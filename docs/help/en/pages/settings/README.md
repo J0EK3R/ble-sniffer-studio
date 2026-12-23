@@ -16,7 +16,7 @@ Every topic has its own address, for example `/settings/mqtt/broker`, so you can
 
 ## Search and filter
 
-The search field above the tree filters while you type. It looks at the name, the explanation, the key from the config file (for example `mqtt.port`), the topic name and the current value, never at passwords or tokens. The tree then shows only topics with hits, the right side only the matching settings (rare settings under **Advanced** are found too), and the hits are highlighted. A line tells how many settings were found. **Esc** or the clear button ends the search and brings back the topic you had open. **Only changed from default** shows only settings that differ from their default.
+The search field above the tree filters while you type. It looks at the name, the explanation, the key from the config file (for example `mqtt.port`), the topic name and the current value, never at passwords or tokens. The tree then shows only topics with hits, the right side lists all matching settings of all topics, each topic under its own heading (rare settings under **Advanced** are found too), and the hits are highlighted. Click a topic in the tree to narrow the list to that topic; typing again shows all hits once more. A line tells how many settings were found. **Esc** or the clear button ends the search and brings back the topic you had open. **Only changed from default** shows only settings that differ from their default.
 
 ## Saving
 
@@ -25,6 +25,7 @@ The search field above the tree filters while you type. It looks at the name, th
 - A value set by the command line or the environment is shown disabled, marked "set by command line or environment". Change it there, because saving the file could not change it.
 - **Save** checks all values with the same rules as the program start, then updates the config file once. The old file is kept as `.bak`. If one value is wrong, nothing is written and you are taken to that setting; an active search is cleared first so the setting is visible.
 - If you leave Settings with unsaved changes, you are asked whether to save, discard or stay.
+- While a save runs the settings cannot be edited.
 - Secrets (token, MQTT password) are never written to the config file.
 
 ## Status dots

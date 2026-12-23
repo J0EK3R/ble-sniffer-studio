@@ -15,7 +15,7 @@
     }
     else
     {
-        <h3 id="h-@Node.Path">@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h3>
+        <h3 id="h-@Node.Path">@if (Prefix is not null) { <span class="crumb">@Prefix /</span> }@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h3>
     }
     @foreach (var card in cards.Where(c => First.Contains(c)))
     {
@@ -44,6 +44,9 @@
 @code {
     // Blocks that stand above the settings of their leaf (the leaf has no other settings, or the block is the main content).
     private static readonly SpecialCard[] First = [SpecialCard.Appearance, SpecialCard.Files, SpecialCard.Token, SpecialCard.DongleList];
+
+    /// <summary>Name of the parent topic, shown before the heading (a search that lists hits of several topics).</summary>
+    [Parameter] public string? Prefix { get; set; }
 
     /// <summary>The leaf.</summary>
     [Parameter, EditorRequired] public SettingsNode Node { get; set; } = null!;

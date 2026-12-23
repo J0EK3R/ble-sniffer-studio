@@ -103,8 +103,31 @@ public sealed class SettingsDraftTests
         draft.TypedPassword = "again";
         fake.Next = new SaveOutcome(false, "no", [], "log.level");
         Assert.False((await draft.SaveAsync()).Ok);
-        Assert.Equal(1, draft.ChangeCount); // the edit stays
-        Assert.Null(draft.TypedPassword);
+        Assert.Equal(2, draft.ChangeCount); // the edit and the typed password stay
+        Assert.Equal("again", draft.TypedPassword);
+    }
+
+    /// <summary>
+    /// A refused save keeps the typed password: the operator corrects the other value, saves again, and the password is stored.
+    /// </summary>
+    [Fact]
+    public async Task RefusedSaveKeepsThePasswordForTheNextTry()
+    {
+        var (draft, fake) = await CreateAsync();
+        draft.Set("mqtt.port", "abc");
+        draft.TypedPassword = "secret-pw";
+        fake.Next = new SaveOutcome(false, "port: expected a whole number", [], "mqtt.port");
+        Assert.False((await draft.SaveAsync()).Ok);
+        Assert.Equal("secret-pw", draft.TypedPassword);
+
+        fake.Next = new SaveOutcome(true, "Saved.", []);
+        draft.Set("mqtt.port", "1884");
+        Assert.True((await draft.SaveAsync()).Ok);
+        Assert.Equal(2, fake.Saves.Count);
+        Assert.Equal(PasswordActionKind.Set, fake.Saves[1].Password.Kind);
+        Assert.Equal("secret-pw", fake.Saves[1].Password.Text);
+        Assert.Null(draft.TypedPassword); // stored: gone from the draft
+        Assert.DoesNotContain("secret-pw", fake.Saves[1].Password.ToString()); // the action never prints the text
     }
 
     /// <summary>

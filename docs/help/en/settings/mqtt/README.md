@@ -6,7 +6,7 @@ Settings > MQTT > Broker publishes frames and the status to an MQTT broker, for 
 
 1. Tick **Publish to MQTT**.
 2. Fill in **Broker host** and **Broker port** (`0` = 1883, or 8883 with TLS). Tick **Use TLS** if the broker needs it.
-3. Fill in **User name** if the broker needs one. The **password** has its own field: type it and press **Save password**. It is stored protected on this PC, never shown again, and never written to the config file. **Remove password** deletes it. A password in the environment variable `BLE_SNIFFER_MQTT_PASSWORD` wins and the field is then hidden.
+3. Fill in **User name** if the broker needs one. The **password** has its own field: type it and press **Save** in the save bar (together with the other changes). If the save is refused because of another value, the typed password stays and is stored by the next successful save. It is stored protected on this PC, never shown again, and never written to the config file. **Remove password** deletes it. A password in the environment variable `BLE_SNIFFER_MQTT_PASSWORD` wins and the field is then hidden.
 4. **Topic id** names this PC in the topics (empty = the computer name), **Topic prefix** is the first part of every topic (default `ble-sniffer`).
 5. Press **Save**, then **Test connection**. The test uses the values in the fields (also unsaved ones) and publishes nothing. It is limited to one per two seconds.
 
