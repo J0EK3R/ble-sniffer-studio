@@ -162,42 +162,23 @@ public static class PortSelection
 }
 
 /// <summary>
-/// Cross-platform enumerator: port names from System.IO.Ports, USB ids from sysfs on Linux. Windows start projects
-/// replace it with a WMI based implementation that also reports the USB ids.
+/// Cross-platform enumerator: dispatches by operating system to <see cref="LinuxPortEnumerator"/> (names from System.IO.Ports, USB ids from
+/// sysfs), <see cref="MacPortEnumerator"/> (callout ports, ids from ioreg) or, elsewhere, only the port names. The Windows start
+/// project replaces it with a WMI based implementation that also reports the USB ids and falls back to this one.
 /// </summary>
 public sealed class SystemPortEnumerator : IPortEnumerator
 {
+    private readonly IPortEnumerator _inner = OperatingSystem.IsLinux() ? new LinuxPortEnumerator()
+        : OperatingSystem.IsMacOS() ? new MacPortEnumerator()
+        : new NamesOnlyEnumerator();
+
     /// <inheritdoc />
-    public IReadOnlyList<PortInfo> List() =>
-        SerialPort.GetPortNames().OrderBy(n => n, StringComparer.Ordinal).Select(Describe).ToList();
+    public IReadOnlyList<PortInfo> List() => _inner.List();
 
-    // On Linux the USB device directory above the tty interface holds idVendor, idProduct, product, manufacturer, serial.
-    private static PortInfo Describe(string device)
+    // Windows and other systems: names only (the Windows app does better with WMI).
+    private sealed class NamesOnlyEnumerator : IPortEnumerator
     {
-        try
-        {
-            var link = Path.Combine("/sys/class/tty", Path.GetFileName(device), "device");
-            if (!Directory.Exists(link))
-            {
-                return new PortInfo(device);
-            }
-
-            var usb = Path.GetFullPath(Path.Combine(link, ".."));
-            return new PortInfo(device, ReadHex(usb, "idVendor"), ReadHex(usb, "idProduct"), ReadText(usb, "product"),
-                ReadText(usb, "manufacturer"), ReadText(usb, "serial"));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return new PortInfo(device);
-        }
+        public IReadOnlyList<PortInfo> List() =>
+            SerialPort.GetPortNames().OrderBy(n => n, StringComparer.Ordinal).Select(n => new PortInfo(n)).ToList();
     }
-
-    private static string ReadText(string dir, string file)
-    {
-        var path = Path.Combine(dir, file);
-        return File.Exists(path) ? File.ReadAllText(path).Trim() : "";
-    }
-
-    private static int? ReadHex(string dir, string file) =>
-        int.TryParse(ReadText(dir, file), System.Globalization.NumberStyles.HexNumber, null, out var v) ? v : null;
 }
