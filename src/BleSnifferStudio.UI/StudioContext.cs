@@ -65,10 +65,10 @@ public interface IFileActions
     /// nearest existing parent). Never starts the file itself.
     /// </summary>
     /// <param name="path">An absolute path.</param>
-    FileActionResult OpenLocation(string path)
+    Task<FileActionResult> OpenLocationAsync(string path)
     {
         ShowInFolder(path);
-        return new FileActionResult(true, "");
+        return Task.FromResult(new FileActionResult(true, ""));
     }
 
     /// <summary>

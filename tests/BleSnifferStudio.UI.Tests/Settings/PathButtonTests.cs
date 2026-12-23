@@ -24,22 +24,22 @@ public sealed class PathLocatorTests : IDisposable
     /// An existing file is selected, an existing folder is opened.
     /// </summary>
     [Fact]
-    public void FileAndFolderAreFound()
+    public async Task FileAndFolderAreFound()
     {
         var file = Path.Combine(_root, "a.txt");
         File.WriteAllText(file, "x");
-        Assert.Equal(new PathTarget(PathKind.File, file, ""), PathLocator.Locate(file, PathLocator.ProbeFileSystem, Fast));
-        Assert.Equal(new PathTarget(PathKind.Directory, _root, ""), PathLocator.Locate(_root, PathLocator.ProbeFileSystem, Fast));
+        Assert.Equal(new PathTarget(PathKind.File, file, ""), await PathLocator.LocateAsync(file, PathLocator.ProbeFileSystem, Fast));
+        Assert.Equal(new PathTarget(PathKind.Directory, _root, ""), await PathLocator.LocateAsync(_root, PathLocator.ProbeFileSystem, Fast));
     }
 
     /// <summary>
     /// A missing file or folder opens the nearest existing parent.
     /// </summary>
     [Fact]
-    public void MissingPathOpensTheNearestParent()
+    public async Task MissingPathOpensTheNearestParent()
     {
         var missing = Path.Combine(_root, "no", "such", "file.log");
-        var found = PathLocator.Locate(missing, PathLocator.ProbeFileSystem, Fast);
+        var found = await PathLocator.LocateAsync(missing, PathLocator.ProbeFileSystem, Fast);
         Assert.Equal((PathKind.Directory, _root), (found.Kind, found.Path));
     }
 
@@ -47,9 +47,9 @@ public sealed class PathLocatorTests : IDisposable
     /// When nothing exists up to the root (a drive that is gone) the answer is "not reachable", not an exception.
     /// </summary>
     [Fact]
-    public void VanishedDriveIsNotReachable()
+    public async Task VanishedDriveIsNotReachable()
     {
-        var result = PathLocator.Locate(Path.Combine(_root, "x", "y"), _ => PathKind.Missing, Fast);
+        var result = await PathLocator.LocateAsync(Path.Combine(_root, "x", "y"), _ => PathKind.Missing, Fast);
         Assert.False(result.Ok);
         Assert.Contains("not reachable", result.Message);
     }
@@ -58,10 +58,10 @@ public sealed class PathLocatorTests : IDisposable
     /// A file system that does not answer (an unreachable share) ends with a message after the timeout instead of hanging.
     /// </summary>
     [Fact]
-    public void SlowFileSystemTimesOut()
+    public async Task SlowFileSystemTimesOut()
     {
         using var release = new ManualResetEventSlim();
-        var result = PathLocator.Locate(Path.Combine(_root, "share"), _ =>
+        var result = await PathLocator.LocateAsync(Path.Combine(_root, "share"), _ =>
         {
             release.Wait(TimeSpan.FromSeconds(10));
             return PathKind.Directory;
@@ -78,13 +78,15 @@ public sealed class PathLocatorTests : IDisposable
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("a\0b")]
+    [InlineData("a\"b")]
+    [InlineData("C:\\x\" /x /e,C:\\")]
     [InlineData("https://example.org/x")]
     [InlineData("file:///etc/passwd")]
     [InlineData(@"\\?\GLOBALROOT\Device\x")]
-    public void NonPathsAreRefused(string raw)
+    public async Task NonPathsAreRefused(string raw)
     {
         var called = false;
-        var result = PathLocator.Locate(raw, _ =>
+        var result = await PathLocator.LocateAsync(raw, _ =>
         {
             called = true;
             return PathKind.Directory;
@@ -94,34 +96,46 @@ public sealed class PathLocatorTests : IDisposable
     }
 
     /// <summary>
-    /// A hostile name with quotes and switches stays one plain path (nothing is parsed out of it); it is only looked up.
+    /// A name that looks like Explorer switches but has no quote stays one plain path (nothing is parsed out of it); it is only looked up
+    /// as one name, whatever the separator of the platform is.
     /// </summary>
     [Fact]
-    public void QuotesAndSwitchesStayPartOfThePath()
+    public async Task SwitchLikeNamesStayPartOfThePath()
     {
-        var hostile = Path.Combine(_root, "a\" /x /e,C:\\");
+        var hostile = Path.Combine(_root, "a -x -e,C:");
         var asked = new List<string>();
-        var result = PathLocator.Locate(hostile, p =>
+        var result = await PathLocator.LocateAsync(hostile, p =>
         {
             asked.Add(p);
             return p == _root ? PathKind.Directory : PathKind.Missing;
         }, Fast);
         Assert.Equal((PathKind.Directory, _root), (result.Kind, result.Path)); // the parent that exists, not the hostile text
-        Assert.Contains(asked, p => p.Contains("/x /e,", StringComparison.Ordinal)); // asked about as one name
+        Assert.Contains(asked, p => Path.GetFileName(p) == "a -x -e,C:"); // asked about as one name
+    }
+
+    /// <summary>
+    /// The Explorer command line: a file is selected with the quoted form, also when the path has spaces; a folder is opened quoted.
+    /// </summary>
+    [Fact]
+    public void ExplorerArgumentsQuoteThePath()
+    {
+        var file = Path.Combine(_root, "my folder", "a b.toml");
+        Assert.Equal($"/select,\"{file}\"", PathLocator.ExplorerArguments(new PathTarget(PathKind.File, file, "")));
+        Assert.Equal($"\"{_root}\"", PathLocator.ExplorerArguments(new PathTarget(PathKind.Directory, _root, "")));
     }
 
     /// <summary>
     /// The dialog starts in the folder of the path, or its nearest existing parent.
     /// </summary>
     [Fact]
-    public void StartFolderIsAFolder()
+    public async Task StartFolderIsAFolder()
     {
         var file = Path.Combine(_root, "a.txt");
         File.WriteAllText(file, "x");
-        Assert.Equal(_root, PathLocator.StartFolder(file, PathLocator.ProbeFileSystem));
-        Assert.Equal(_root, PathLocator.StartFolder(_root, PathLocator.ProbeFileSystem));
-        Assert.Equal(_root, PathLocator.StartFolder(Path.Combine(_root, "gone", "x.log"), PathLocator.ProbeFileSystem));
-        Assert.Null(PathLocator.StartFolder("", PathLocator.ProbeFileSystem));
+        Assert.Equal(_root, await PathLocator.StartFolderAsync(file, PathLocator.ProbeFileSystem));
+        Assert.Equal(_root, await PathLocator.StartFolderAsync(_root, PathLocator.ProbeFileSystem));
+        Assert.Equal(_root, await PathLocator.StartFolderAsync(Path.Combine(_root, "gone", "x.log"), PathLocator.ProbeFileSystem));
+        Assert.Null(await PathLocator.StartFolderAsync("", PathLocator.ProbeFileSystem));
     }
 }
 
@@ -137,10 +151,10 @@ public sealed class PathButtonTests : BunitContext
 
         public void ShowInFolder(string path) => Opened.Add(path);
 
-        public FileActionResult OpenLocation(string path)
+        public Task<FileActionResult> OpenLocationAsync(string path)
         {
             Opened.Add(path);
-            return new FileActionResult(true, "");
+            return Task.FromResult(new FileActionResult(true, ""));
         }
 
         public Task<string?> ChooseAsync(PathChoice kind, string? startPath)
@@ -169,7 +183,7 @@ public sealed class PathButtonTests : BunitContext
         Assert.Equal(4, buttons.Count);
         await cut.Find("button[aria-label='Show config file in Explorer']").ClickAsync();
         await cut.Find("button[aria-label='Show recordings folder in Explorer']").ClickAsync();
-        Assert.Equal(["/home/u/.config/ble-sniffer-studio/config.toml", "/home/u/recordings"], files!.Opened);
+        Assert.Equal([FakeSettingsAccess.ConfigFile, FakeSettingsAccess.RecordDir], files!.Opened);
         Assert.Empty(cut.FindAll("button[aria-label^='Copy ']")); // the browser's button is not there
     }
 
@@ -181,7 +195,7 @@ public sealed class PathButtonTests : BunitContext
     {
         var (cut, files) = await RenderAsync("capture/recording", true);
         await cut.Find("button[aria-label='Show Recording directory in Explorer']").ClickAsync();
-        Assert.Equal([Path.Combine("/home/u/.config/ble-sniffer-studio", "recordings")], files!.Opened);
+        Assert.Equal([Path.Combine(FakeSettingsAccess.ConfigDir, "recordings")], files!.Opened);
     }
 
     /// <summary>
@@ -193,11 +207,12 @@ public sealed class PathButtonTests : BunitContext
         var (cut, files) = await RenderAsync("capture/recording", true);
         files!.Choice = null;
         await cut.Find("button[aria-label='Choose Recording directory']").ClickAsync();
-        Assert.Equal((PathChoice.Folder, "/home/u/.config/ble-sniffer-studio/recordings"), files.Asked);
+        Assert.Equal((PathChoice.Folder, Path.Combine(FakeSettingsAccess.ConfigDir, "recordings")), files.Asked);
         Assert.Empty(cut.FindAll("#savebar-count"));
-        files.Choice = "/data/new-rec";
+        var chosen = Path.Combine(Path.GetTempPath(), "new-rec");
+        files.Choice = chosen;
         await cut.Find("button[aria-label='Choose Recording directory']").ClickAsync();
-        Assert.Equal("/data/new-rec", cut.Find("#f-sniffer\\.record_dir").GetAttribute("value"));
+        Assert.Equal(chosen, cut.Find("#f-sniffer\\.record_dir").GetAttribute("value"));
         Assert.Equal("1 change", cut.Find("#savebar-count").TextContent);
     }
 
@@ -205,7 +220,7 @@ public sealed class PathButtonTests : BunitContext
     /// Every path setting has the buttons, with the right kind of dialog.
     /// </summary>
     [Theory]
-    [InlineData("access/token", "Token file", PathChoice.File)]
+    [InlineData("access/token", "Token file", PathChoice.SaveFile)]
     [InlineData("general/logging", "Log file", PathChoice.SaveFile)]
     [InlineData("mqtt/broker", "CA certificate file", PathChoice.File)]
     public async Task PathSettingsHaveChooseButtons(string node, string label, PathChoice kind)

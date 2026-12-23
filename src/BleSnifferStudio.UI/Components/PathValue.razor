@@ -5,14 +5,14 @@
 <span class="pathbtns" data-path-for="@Label">
     @if (Studio.Files is { } files)
     {
-        <button type="button" class="icon-btn" aria-label="Show @Label in Explorer" title="Show in Explorer" disabled="@string.IsNullOrWhiteSpace(Path)" @onclick="() => Show(files)">
+        <button type="button" class="icon-btn" aria-label="Show @Label in Explorer" title="Show in Explorer" disabled="@(_busy || string.IsNullOrWhiteSpace(Path))" @onclick="() => ShowAsync(files)">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             </svg>
         </button>
         @if (Editable)
         {
-            <button type="button" aria-label="Choose @Label" @onclick="() => Choose(files)">Choose...</button>
+            <button type="button" aria-label="Choose @Label" disabled="@_busy" @onclick="() => Choose(files)">Choose...</button>
         }
     }
     else
@@ -32,6 +32,7 @@
 @code {
     private string? _note;
     private bool _ok;
+    private bool _busy;
 
     /// <summary>The path as shown (relative paths are taken relative to the config file's folder).</summary>
     [Parameter, EditorRequired] public string Path { get; set; } = "";
@@ -53,18 +54,35 @@
 
     private string Absolute => string.IsNullOrWhiteSpace(Path) ? "" : SettingsPaths.Resolve(Path.Trim(), ConfigDir);
 
-    private void Show(IFileActions files)
+    // The file system may be slow (a dead share): the buttons are disabled while one action runs, so there is never a second start.
+    private async Task ShowAsync(IFileActions files)
     {
-        var result = files.OpenLocation(Absolute);
-        (_ok, _note) = (result.Ok, result.Ok ? null : result.Message);
+        _busy = true;
+        try
+        {
+            var result = await files.OpenLocationAsync(Absolute);
+            (_ok, _note) = (result.Ok, result.Ok ? null : result.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task Choose(IFileActions files)
     {
-        var chosen = await files.ChooseAsync(Kind, string.IsNullOrWhiteSpace(Path) ? ConfigDir : Absolute);
-        if (chosen is not null)
+        _busy = true;
+        try
         {
-            await OnChosen.InvokeAsync(chosen); // a cancelled dialog changes nothing
+            var chosen = await files.ChooseAsync(Kind, string.IsNullOrWhiteSpace(Path) ? ConfigDir : Absolute);
+            if (chosen is not null)
+            {
+                await OnChosen.InvokeAsync(chosen); // a cancelled dialog changes nothing
+            }
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

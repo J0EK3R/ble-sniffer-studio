@@ -1,11 +1,12 @@
 // Local file actions of the desktop window: Windows Explorer at a path, and the native file / folder dialogs.
 //
 // Only this window can reach them (a browser session has no IFileActions). Nothing here starts a file or a shell: Explorer is started
-// with the path as ONE argument, never through a command line built from text.
+// with a command line built from a path that was checked first (no quote, no URL, no device namespace).
 
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using BleSnifferStudio.UI;
@@ -19,24 +20,31 @@ namespace BleSnifferStudio.App.Windows;
 /// </summary>
 internal sealed class ExplorerFileActions : IFileActions
 {
-    /// <inheritdoc />
-    public void ShowInFolder(string path) => OpenLocation(path);
+    // 1 while an Explorer start is being prepared: a second click in that time is refused instead of starting a second window.
+    private int _opening;
 
     /// <inheritdoc />
-    public FileActionResult OpenLocation(string path)
+    public void ShowInFolder(string path) => _ = OpenLocationAsync(path);
+
+    /// <inheritdoc />
+    public async Task<FileActionResult> OpenLocationAsync(string path)
     {
-        var target = PathLocator.Locate(path, PathLocator.ProbeFileSystem, PathLocator.DefaultTimeout);
-        if (!target.Ok)
+        if (Interlocked.Exchange(ref _opening, 1) == 1)
         {
-            return new FileActionResult(false, target.Message);
+            return new FileActionResult(false, "Explorer is already being opened.");
         }
 
-        var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
-        // a file is selected in its folder (explorer's own syntax /select,<file> as one argument); a folder is opened. The path
-        // is always rooted (GetFullPath), so it cannot be taken for a switch.
-        start.ArgumentList.Add(target.Kind == PathKind.File ? "/select," + target.Path : target.Path);
         try
         {
+            // the file system is asked on a worker (a dead share must not freeze the window)
+            var target = await PathLocator.LocateAsync(path, PathLocator.ProbeFileSystem, PathLocator.DefaultTimeout);
+            if (!target.Ok)
+            {
+                return new FileActionResult(false, target.Message);
+            }
+
+            // Explorer's own syntax /select,"<file>" needs the quotes in the argument string; LocateAsync refused a path with a quote.
+            var start = new ProcessStartInfo("explorer.exe", PathLocator.ExplorerArguments(target)) { UseShellExecute = false };
             using var process = Process.Start(start);
             return new FileActionResult(true, "");
         }
@@ -44,12 +52,16 @@ internal sealed class ExplorerFileActions : IFileActions
         {
             return new FileActionResult(false, "Explorer could not be started: " + ex.Message);
         }
+        finally
+        {
+            Volatile.Write(ref _opening, 0);
+        }
     }
 
     /// <inheritdoc />
     public async Task<string?> ChooseAsync(PathChoice kind, string? startPath)
     {
-        var folder = PathLocator.StartFolder(startPath, PathLocator.ProbeFileSystem);
+        var folder = await PathLocator.StartFolderAsync(startPath, PathLocator.ProbeFileSystem);
         // dialogs belong to the UI thread; the main window is their owner so they stay on top of it
         return await Application.Current.Dispatcher.InvokeAsync(() => Show(kind, folder));
     }

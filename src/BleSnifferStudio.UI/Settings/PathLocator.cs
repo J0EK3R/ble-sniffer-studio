@@ -44,14 +44,16 @@ public static class PathLocator
 
     /// <summary>
     /// Works out what to open for <paramref name="raw"/>. Text that is not a plain file path is refused: an empty path, a NUL character,
-    /// a URL (<c>://</c>) and the raw device namespace (<c>\\?\GLOBALROOT</c>).
+    /// a double quote (the Explorer command line is built from the path, and a quote cannot be part of a Windows path anyway),
+    /// a URL (<c>://</c>) and the raw device namespace (<c>\\?\GLOBALROOT</c>). The file system is asked on a worker, so a share that
+    /// does not answer neither blocks the caller nor lasts longer than <paramref name="timeout"/>.
     /// </summary>
     /// <param name="raw">The path (absolute, or relative to the current directory).</param>
     /// <param name="probe">Tells what exists at a full path.</param>
     /// <param name="timeout">Longest wait for the whole walk up the parents.</param>
-    public static PathTarget Locate(string? raw, Func<string, PathKind> probe, TimeSpan timeout)
+    public static async Task<PathTarget> LocateAsync(string? raw, Func<string, PathKind> probe, TimeSpan timeout)
     {
-        if (string.IsNullOrWhiteSpace(raw) || raw.Contains('\0') || raw.Contains("://", StringComparison.Ordinal)
+        if (string.IsNullOrWhiteSpace(raw) || raw.Contains('\0') || raw.Contains('"') || raw.Contains("://", StringComparison.Ordinal)
             || raw.Contains("GLOBALROOT", StringComparison.OrdinalIgnoreCase))
         {
             return Refused("This is not a file path.");
@@ -67,10 +69,18 @@ public static class PathLocator
             return Refused("This is not a valid file path.");
         }
 
-        // The walk runs on a worker: a share that does not answer must not freeze the window.
         var walk = Task.Run(() => NearestExisting(full, probe));
-        return walk.Wait(timeout) ? walk.Result : Refused("The network path is not reachable.");
+        return await Task.WhenAny(walk, Task.Delay(timeout)) == walk ? await walk : Refused("The network path is not reachable.");
     }
+
+    /// <summary>
+    /// The command line argument string for <c>explorer.exe</c>: a file is selected (<c>/select,"path"</c>, Explorer's documented form), a
+    /// folder is opened (<c>"path"</c>). The target comes from <see cref="LocateAsync"/>, which refuses a path with a double quote, so the
+    /// quotes added here cannot be closed early.
+    /// </summary>
+    /// <param name="target">What to open; must be <see cref="PathTarget.Ok"/>.</param>
+    public static string ExplorerArguments(PathTarget target) =>
+        target.Kind == PathKind.File ? $"/select,\"{target.Path}\"" : $"\"{target.Path}\"";
 
     // The path itself when it exists, else its nearest existing parent; nothing when even the root is gone (a vanished drive).
     private static PathTarget NearestExisting(string full, Func<string, PathKind> probe)
@@ -90,21 +100,21 @@ public static class PathLocator
     private static PathTarget Refused(string message) => new(PathKind.Missing, "", message);
 
     /// <summary>
-    /// The real file system, to be passed as the probe of <see cref="Locate"/>.
+    /// The real file system, to be passed as the probe of <see cref="LocateAsync"/>.
     /// </summary>
     public static PathKind ProbeFileSystem(string path) => File.Exists(path) ? PathKind.File : Directory.Exists(path) ? PathKind.Directory : PathKind.Missing;
 
     /// <summary>
     /// The folder a dialog should start in: the path itself when it is a folder, else the nearest existing folder above it; null when none.
     /// </summary>
-    public static string? StartFolder(string? raw, Func<string, PathKind> probe)
+    public static async Task<string?> StartFolderAsync(string? raw, Func<string, PathKind> probe)
     {
         if (string.IsNullOrWhiteSpace(raw) || raw.Contains('\0'))
         {
             return null;
         }
 
-        var target = Locate(raw, probe, DefaultTimeout);
+        var target = await LocateAsync(raw, probe, DefaultTimeout);
         return !target.Ok ? null : target.Kind == PathKind.Directory ? target.Path : Path.GetDirectoryName(target.Path);
     }
 }
