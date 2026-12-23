@@ -33,6 +33,7 @@ generated from the Python code.
 | D22 | dissection | advertising vendor protocols (MouldKing family, PowerBox) are decoded by a separate project; the legacy `decoded` fields are unchanged, the summary of a recognised frame names the vendor protocol ([vendor protocols](vendor-protocols.md)) |
 | D23 | simulation | the simulated dongle additionally sends four vendor sample frames (one per half second); the three existing advertisers are unchanged |
 | D24 | MQTT / export | decoded topics, `export_decoded` and `get_decoded_frames` add a `flags` list (warning, inferred, ...) whenever the content of a frame is not certain |
+| D25 | simulation | the simulated GATT session carries a hub text protocol session (handshake, version, speed, position) instead of neutral ASCII text |
 
 ## Known limits (not fixed, reviewed)
 
@@ -49,3 +50,6 @@ generated from the Python code.
   is small and fixed, and it keeps the dependency list short.
 - Settings are read with Tomlyn and converted to JSON nodes, so the config validation messages stay identical.
 - UI: Blazor class library shared by the browser UI and the WPF shell (see [ui.md](ui.md), [platforms.md](platforms.md)).
+| D26 | simulation | the simulated dongle sends three CaDA RaceCar sample frames (two revision 1, one revision 2) in the cycle of vendor frames |
+| D27 | dissection | XN297L frames with a decoded address and payload are dissected as a field tree (`xn.*`, previously a flat list of the decoded fields); the packet list shows a summary only for recognised device protocols |
+| D28 | simulation | in XN297L mode the simulated dongle cycles through the generic remote frame and the four documented handset sample frames |

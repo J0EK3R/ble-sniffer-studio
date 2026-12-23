@@ -12,7 +12,7 @@ internal static class BleFields
     /// </summary>
     public static readonly string[] Names =
     [
-        "att", "l2cap", "ll", "smp", "ad.appearance",
+        "att", "l2cap", "ll", "smp", "xn", "xn.frequency", "xn.rssi", "xn.addr", "xn.plen", "xn.payload", "xn.crc", "ad.appearance",
         "ad.company",
         "ad.data",
         "ad.flags",

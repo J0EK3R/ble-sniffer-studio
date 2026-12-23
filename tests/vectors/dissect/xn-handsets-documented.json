@@ -1,0 +1,45 @@
+{
+ "source": "Section 6 example frames of the public documentation of the MK4.0 and SCM8 original handsets (complete frames on air as received by the sniffer, preamble 71 0F 55 first; the documentation reproduced them bit-exactly with its reference model).",
+ "frames": [
+  {
+   "doc": "MK4.0 handset 6",
+   "device": "mk4remote",
+   "phase": "bind",
+   "onair": "71 0F 55 AB F5 00 E9 09 7E 32 66 0D AE C0 02",
+   "address": "8C034B4448",
+   "payload": "43EB000000"
+  },
+  {
+   "doc": "MK4.0 handset 6",
+   "device": "mk4remote",
+   "phase": "control",
+   "onair": "71 0F 55 ED DF 90 86 09 7E 32 67 0C AF 8D 89 13 2C 1F",
+   "address": "8C6CDB6E0E",
+   "payload": "43EB808080808080"
+  },
+  {
+   "doc": "SCM8 handset 6",
+   "device": "scm8remote",
+   "phase": "bind",
+   "onair": "71 0F 55 D7 E9 01 69 61 F8 3F 66 A6 6E",
+   "address": "E4834A5834",
+   "payload": "225B00"
+  },
+  {
+   "doc": "SCM8 handset 6",
+   "device": "scm8remote",
+   "phase": "control",
+   "onair": "71 0F 55 73 E7 1F 66 61 F8 3F 67 0C AF 8D 88 32 A5 30",
+   "address": "E48C545690",
+   "payload": "225B808080800004"
+  },
+  {
+   "doc": "SCM8 handset 6",
+   "device": "scm8remote",
+   "phase": "control",
+   "onair": "71 0F 55 73 E7 1F 66 61 F8 3F 67 0C AF 8D 88 E2 6E 4D",
+   "address": "E48C545690",
+   "payload": "225B80808080000F"
+  }
+ ]
+}

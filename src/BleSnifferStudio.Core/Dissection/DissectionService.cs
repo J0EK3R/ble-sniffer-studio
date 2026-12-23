@@ -100,6 +100,7 @@ public sealed class DissectionService : IDissectionSource
             registry.Add(module);
         }
 
+        _analyzer.SetFramers(registry.Framers);
         _pipeline = new DissectionPipeline(registry, clock, log, null, strict);
         Catalog = new FieldCatalog();
         foreach (var module in modules ?? [])
@@ -143,8 +144,31 @@ public sealed class DissectionService : IDissectionSource
             return frame.Link?.Fragment is { Kind: FragmentKind.Last, Sdu.IsUncertain: true } ? MarkUncertain(result) : result;
         }
 
-        return Plain(frame);
+        return frame.Kind == FrameKinds.Xn && XnContext(frame) is { } xn ? DissectXn(frame, xn) : Plain(frame);
     }
+
+    // The decoded XN297L frame the decoder stored in the frame fields; null for raw captures and frames without a valid length.
+    private static DissectContext? XnContext(Frame frame)
+    {
+        if (frame.Decoded.Str("addr") is not { } addr || frame.Decoded.Str("payload") is not { } payload)
+        {
+            return null;
+        }
+
+        var address = Convert.FromHexString(addr);
+        var bytes = Convert.FromHexString(payload);
+        // the CRC values are recomputed from the bytes: the frame only stores the verdict
+        var crcCalc = Protocol.Xn297l.Crc16Genibus(OnAirBody(address, bytes));
+        return new DissectContext("xn", "", frame.Channel, frame.Rssi, frame.CrcOk == true, null, null, false,
+            new XnInfo(address, bytes, frame.CrcOk == true ? crcCalc : -1, crcCalc));
+    }
+
+    // Address (on air order) and payload (bit reversed) the way the CRC covers them.
+    private static byte[] OnAirBody(byte[] address, byte[] payload) =>
+        [.. address.Reverse(), .. payload.Select(b => Protocol.Xn297l.Rev8(b))];
+
+    private DissectedFrame DissectXn(Frame frame, DissectContext context) =>
+        _pipeline.Dissect(frame.Seq, frame.Data, context, "frame", "xn");
 
     // The summary (Info column, MCP) of a message reassembled from doubtful fragments says so.
     private static DissectedFrame MarkUncertain(DissectedFrame d) =>
@@ -155,7 +179,15 @@ public sealed class DissectionService : IDissectionSource
         _pipeline.Dissect(0, data, new DissectContext("ble", direction, null, null, true, null), "frame", "ble");
 
     /// <inheritdoc />
-    public string Summary(Frame frame) => frame.Kind == FrameKinds.Ble ? Dissect(frame).Summary : "";
+    public string Summary(Frame frame) => frame.Kind switch
+    {
+        FrameKinds.Ble => Dissect(frame).Summary,
+        FrameKinds.Xn => XnSummary(Dissect(frame)),
+        _ => "",
+    };
+
+    // The plain frame layer has no summary of its own: the list keeps its legacy text unless a device protocol was recognised.
+    private static string XnSummary(DissectedFrame d) => d.Protocol == XnFrameDissector.Protocol ? "" : d.Summary;
 
     /// <inheritdoc />
     public IReadOnlyList<ConnectionInfo> Connections() => _analyzer.Connections();

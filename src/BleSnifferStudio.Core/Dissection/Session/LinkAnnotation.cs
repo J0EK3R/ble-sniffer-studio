@@ -277,8 +277,9 @@ public sealed record AttRequest(byte Opcode, ushort Handle, ushort EndHandle, Uu
 /// <param name="PreviousUnanswered">For requests: the previous request got no response.</param>
 /// <param name="MatchUncertain">For responses: the request is the best candidate, but packets were missed in between, so the
 /// pairing (and everything derived from it: handle, UUID, device name) is not certain.</param>
+/// <param name="Stream">For writes and notifications of a framed characteristic: what the value completed in its stream.</param>
 public sealed record AttInfo(AttributeRef? Attribute, AttRequest? Request, long RequestSeq, bool Unmatched, bool PreviousUnanswered,
-    bool MatchUncertain = false);
+    bool MatchUncertain = false, StreamInfo? Stream = null);
 
 /// <summary>
 /// Result of the ingest analysis of one frame.

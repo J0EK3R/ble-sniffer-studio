@@ -143,6 +143,16 @@ internal sealed class Connection
 
     public DirectionState[] Dir { get; } = [new(), new()];
 
+    /// <summary>
+    /// Framing state per characteristic value handle (bounded; see <see cref="MaxStreams"/>).
+    /// </summary>
+    public Dictionary<ushort, IStreamFramer> Streams { get; } = [];
+
+    /// <summary>
+    /// Streams tracked per connection.
+    /// </summary>
+    public const int MaxStreams = 8;
+
     public bool IsEncrypted => Encryption is 2 or 3;
 
     /// <summary>
@@ -151,6 +161,11 @@ internal sealed class Connection
     /// </summary>
     public void BreakPending()
     {
+        foreach (var stream in Streams.Values)
+        {
+            stream.Reset(); // a gap: a half received message cannot be completed any more
+        }
+
         foreach (var d in Dir)
         {
             d.Pending?.Break();

@@ -39,12 +39,17 @@ public static class AdvPayloadCodec
     /// </summary>
     public const byte Ctx1 = 0x3F;
 
-    private static readonly byte[] Seed = [0xC1, 0xC2, 0xC3, 0xC4, 0xC5];
+    /// <summary>
+    /// Seed (remote address) of the MouldKing family; other protocols pass their own.
+    /// </summary>
+    public static readonly byte[] DefaultSeed = [0xC1, 0xC2, 0xC3, 0xC4, 0xC5];
 
     /// <summary>
     /// Bytes a payload occupies for a datagram of <paramref name="dataLength"/> bytes.
     /// </summary>
-    public static int PayloadLength(int dataLength) => HeaderLength + Seed.Length + dataLength + 2;
+    /// <param name="dataLength">Datagram length.</param>
+    /// <param name="seedLength">Length of the seed (remote address); the default seed has 5 bytes.</param>
+    public static int PayloadLength(int dataLength, int seedLength = 5) => HeaderLength + seedLength + dataLength + 2;
 
     /// <summary>
     /// Decodes <paramref name="payload"/>; returns null when it is shorter than the layout needs.
@@ -53,41 +58,44 @@ public static class AdvPayloadCodec
     /// <param name="headerOffset">Position of the header in the whitening sequence (differs per frame shape).</param>
     /// <param name="dataLength">Datagram length (8 or 10).</param>
     /// <param name="ctx2">Second whitening context value.</param>
-    public static DecodedPayload? Decode(ReadOnlySpan<byte> payload, int headerOffset, int dataLength, byte ctx2)
+    /// <param name="seed">Seed (remote address) of the protocol; the MouldKing seed when null.</param>
+    public static DecodedPayload? Decode(ReadOnlySpan<byte> payload, int headerOffset, int dataLength, byte ctx2, byte[]? seed = null)
     {
-        var length = PayloadLength(dataLength);
+        seed ??= DefaultSeed;
+        var length = PayloadLength(dataLength, seed.Length);
         if (payload.Length < length || headerOffset < 0)
         {
             return null;
         }
 
         var seedOffset = headerOffset + HeaderLength;
-        var dataOffset = seedOffset + Seed.Length;
+        var dataOffset = seedOffset + seed.Length;
         var crcOffset = dataOffset + dataLength;
         var buffer = new byte[crcOffset + 2];
         payload[..length].CopyTo(buffer.AsSpan(headerOffset));
         Whiten(buffer.AsSpan(), ctx2); // undo pass 2 (whole buffer)
-        Whiten(buffer.AsSpan(seedOffset, Seed.Length + dataLength + 2), Ctx1); // undo pass 1
+        Whiten(buffer.AsSpan(seedOffset, seed.Length + dataLength + 2), Ctx1); // undo pass 1
         var data = buffer.AsSpan(dataOffset, dataLength).ToArray();
         var seedOk = true;
-        for (var i = 0; i < Seed.Length; i++)
+        for (var i = 0; i < seed.Length; i++)
         {
-            seedOk &= buffer[seedOffset + i] == Invert8(Seed[Seed.Length - 1 - i]);
+            seedOk &= buffer[seedOffset + i] == Invert8(seed[seed.Length - 1 - i]);
         }
 
-        return new DecodedPayload(data, (ushort)(buffer[crcOffset] | (buffer[crcOffset + 1] << 8)), Crc16(data), seedOk);
+        return new DecodedPayload(data, (ushort)(buffer[crcOffset] | (buffer[crcOffset + 1] << 8)), Crc16(data, seed), seedOk);
     }
 
     /// <summary>
     /// CRC16 (polynomial 0x1021, start 0xFFFF): the seed in reverse order as it is, then every datagram byte bit-reversed;
     /// the result is bit-reversed and inverted.
     /// </summary>
-    public static ushort Crc16(ReadOnlySpan<byte> data)
+    public static ushort Crc16(ReadOnlySpan<byte> data, byte[]? seed = null)
     {
+        seed ??= DefaultSeed;
         var crc = 0xFFFF;
-        for (var i = Seed.Length - 1; i >= 0; i--)
+        for (var i = seed.Length - 1; i >= 0; i--)
         {
-            crc = Step(crc, Seed[i]);
+            crc = Step(crc, seed[i]);
         }
 
         foreach (var b in data)

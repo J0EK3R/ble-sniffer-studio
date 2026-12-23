@@ -35,8 +35,18 @@ public sealed record DissectorInfo(string Id, string Name, string Version = "1",
 /// <param name="Link">Result of the ingest analysis (null when there was none).</param>
 /// <param name="Event">Connection event counter of a data channel packet.</param>
 /// <param name="Anchor">True for the first packet of a connection event.</param>
+/// <param name="Xn">Decoded XN297L frame (null for BLE frames).</param>
 public sealed record DissectContext(string Kind, string Direction, int? Channel, int? Rssi, bool CrcOk, LinkAnnotation? Link,
-    int? Event = null, bool Anchor = false);
+    int? Event = null, bool Anchor = false, XnInfo? Xn = null);
+
+/// <summary>
+/// What the decoder found in an XN297L frame.
+/// </summary>
+/// <param name="Address">Address in TX_ADDR order (the order the transmitter writes it).</param>
+/// <param name="Payload">Payload bytes as written to the transmit FIFO.</param>
+/// <param name="CrcRx">CRC found in the frame.</param>
+/// <param name="CrcCalc">CRC calculated over address and payload.</param>
+public sealed record XnInfo(byte[] Address, byte[] Payload, int CrcRx, int CrcCalc);
 
 /// <summary>
 /// The bytes a dissector looks at.
@@ -144,6 +154,11 @@ public interface IDissectorRegistrar
     /// Registers a heuristic dissector for a table (lower priority numbers are tried first).
     /// </summary>
     void RegisterHeuristic(string table, IHeuristicDissector dissector, int priority = 100);
+
+    /// <summary>
+    /// Registers a framer that assembles messages from the values of a characteristic (see <see cref="IValueFramer"/>).
+    /// </summary>
+    void RegisterFramer(IValueFramer framer);
 }
 
 /// <summary>
@@ -170,6 +185,7 @@ public sealed class DissectorRegistry : IDissectorRegistrar
     private readonly Dictionary<(string Table, string Key), IDissector> _exact = [];
     private readonly Dictionary<string, List<(int Priority, IHeuristicDissector Dissector)>> _heuristics = [];
     private readonly Dictionary<(string Table, string Key), string> _overrides = [];
+    private readonly List<IValueFramer> _framers = [];
     private readonly Dictionary<string, IDissector> _byId = [];
 
     private static (string, string) K(string table, string key) => (table, key.ToUpperInvariant());
@@ -193,6 +209,14 @@ public sealed class DissectorRegistry : IDissectorRegistrar
         list.Sort((a, b) => a.Priority.CompareTo(b.Priority)); // stable for equal priorities (List.Sort is not; ids break ties)
         _byId[dissector.Info.Id] = dissector;
     }
+
+    /// <inheritdoc />
+    public void RegisterFramer(IValueFramer framer) => _framers.Add(framer);
+
+    /// <summary>
+    /// The registered value framers.
+    /// </summary>
+    public IReadOnlyList<IValueFramer> Framers => _framers;
 
     /// <summary>
     /// Adds the dissectors of a module.

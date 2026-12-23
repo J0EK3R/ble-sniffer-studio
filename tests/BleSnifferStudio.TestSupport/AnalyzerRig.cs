@@ -34,6 +34,11 @@ public sealed class AnalyzerRig
         Service = new DissectionService(seq => Frames.FirstOrDefault(f => f.Seq == seq), new TestClock(), NullLogger.Instance, modules, true);
 
     /// <summary>
+    /// Sets the decode context (XN297L tests: address length, scrambler, promiscuous capture).
+    /// </summary>
+    public void SetContext(DecodeContext context) => _decoder.SetContext(context);
+
+    /// <summary>
     /// Link analyzer of the service.
     /// </summary>
     public LinkAnalyzer Analyzer => Service.Analyzer;

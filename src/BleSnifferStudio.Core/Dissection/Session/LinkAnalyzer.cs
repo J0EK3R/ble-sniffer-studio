@@ -56,6 +56,12 @@ public sealed class LinkAnalyzer(ILogger log)
     private static readonly long FailureLogInterval = Stopwatch.Frequency * 60; // analysis failures are logged once a minute
 
     private readonly object _lock = new();
+    private IReadOnlyList<IValueFramer> _framers = [];
+
+    /// <summary>
+    /// Sets the framers that assemble messages from characteristic values (call before the first frame).
+    /// </summary>
+    public void SetFramers(IReadOnlyList<IValueFramer> framers) => _framers = framers;
 
     /// <summary>
     /// The analyzer lock (test hook: lets a test prove that no other component waits on it).
@@ -563,7 +569,7 @@ public sealed class LinkAnalyzer(ILogger log)
 
         state.Pending = null;
         sdu.Complete(frame);
-        var att = InspectSdu(c, dir, frame, sdu.Bytes, sdu.IsUncertain);
+        var att = InspectSdu(c, dir, frame, sdu.Bytes, sdu.IsUncertain, Doubtful(flags, missed));
         return Annotation(c.Id, sdu.IsUncertain ? flags | LinkFlags.Uncertain : flags, missed, new FragmentInfo(FragmentKind.Last, sdu.Fragments, sdu, false), att);
     }
 
@@ -590,7 +596,7 @@ public sealed class LinkAnalyzer(ILogger log)
         if (payload.Length >= total)
         {
             // complete in one packet
-            var att = payload.Length == total ? InspectSdu(c, dir, frame, payload[..total], false) : null;
+            var att = payload.Length == total ? InspectSdu(c, dir, frame, payload[..total], false, Doubtful(flags, missed)) : null;
             return Annotation(c.Id, flags, missed, abandoned ? new FragmentInfo(FragmentKind.Single, 1, null, true) : null, att);
         }
 
@@ -631,7 +637,7 @@ public sealed class LinkAnalyzer(ILogger log)
     // Looks at a complete L2CAP SDU; returns ATT facts when it is an ATT PDU (and notes SMP traffic).
     // With <paramref name="uncertain"/> (a fragment may be a repeat) the bytes are not trusted: nothing is learned and the
     // request / response pairing is only a candidate.
-    private AttInfo? InspectSdu(Connection c, int dir, Frame frame, ReadOnlySpan<byte> sdu, bool uncertain)
+    private AttInfo? InspectSdu(Connection c, int dir, Frame frame, ReadOnlySpan<byte> sdu, bool uncertain, bool doubt)
     {
         if (sdu.Length < 5)
         {
@@ -666,11 +672,13 @@ public sealed class LinkAnalyzer(ILogger log)
         {
             attribute = null; // the handle may be wrong
         }
+
+        var stream = Stream(c, op, pdu, attribute, uncertain, doubt);
         if (AttInspector.IsRequest(op))
         {
             var previous = own.OpenRequest is not null;
             own.OpenRequest = AttInspector.ParseRequest(op, pdu, frame) with { Uncertain = uncertain };
-            return new AttInfo(attribute, null, 0, false, previous);
+            return new AttInfo(attribute, null, 0, false, previous, false, stream);
         }
 
         if (op == AttInspector.Confirm)
@@ -691,7 +699,47 @@ public sealed class LinkAnalyzer(ILogger log)
             return OnResponse(c, dir, cache, other, op, pdu, attribute, uncertain);
         }
 
-        return new AttInfo(attribute, null, 0, false, false);
+        return new AttInfo(attribute, null, 0, false, false, false, stream);
+    }
+
+    // True when the packet may be a repetition or follows missed packets: data in it is not trusted to continue a stream.
+    private static bool Doubtful(LinkFlags flags, int missed) =>
+        missed > 0 || (flags & (LinkFlags.Uncertain | LinkFlags.PossibleRetransmission | LinkFlags.LikelyRetransmission)) != 0;
+
+    // Feeds the value of a write or notification to the framer of its characteristic (if any).
+    // A value whose handle is not certain (uncertain SDU) or that arrives after doubt resets the streams of the connection:
+    // a message is only assembled from values that follow each other without any doubt.
+    private StreamInfo? Stream(Connection c, byte op, ReadOnlySpan<byte> pdu, AttributeRef? attribute, bool uncertain, bool doubt)
+    {
+        if (_framers.Count == 0 || op is not (AttInspector.WriteReq or AttInspector.WriteCmd or AttInspector.Notify or AttInspector.Indicate) || pdu.Length < 3)
+        {
+            return null;
+        }
+
+        if (uncertain)
+        {
+            c.BreakPending();
+            return null;
+        }
+
+        if (attribute is not { Kind: AttrKind.CharacteristicValue, Uuid: { } uuid, Quality: not AttrQuality.Inferred })
+        {
+            return null; // no evidence which characteristic this is: nothing is assembled
+        }
+
+        var handle = BinaryPrimitives.ReadUInt16LittleEndian(pdu[1..]);
+        if (!c.Streams.TryGetValue(handle, out var framer))
+        {
+            var owner = _framers.FirstOrDefault(f => f.Accepts(uuid));
+            if (owner is null || c.Streams.Count >= Connection.MaxStreams)
+            {
+                return null;
+            }
+
+            framer = c.Streams[handle] = owner.Create(uuid);
+        }
+
+        return framer.Feed(pdu[3..], doubt);
     }
 
     // Matches a response with the open request of the other side; discovery responses teach the GATT cache.
