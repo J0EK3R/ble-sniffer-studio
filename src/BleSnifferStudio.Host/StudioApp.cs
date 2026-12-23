@@ -12,6 +12,7 @@ using BleSnifferStudio.Host.Composition;
 using BleSnifferStudio.Mcp;
 using BleSnifferStudio.Mqtt;
 using BleSnifferStudio.UI;
+using BleSnifferStudio.UI.SettingsPanel;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -178,10 +179,32 @@ public sealed class StudioApp : IAsyncDisposable
     {
         var services = new ServiceCollection();
         configure(services);
+        var scope = BeginDesktopScope(b => b.Populate(services));
+        return new AutofacServiceProvider(scope);
+    }
+
+    /// <summary>
+    /// For window hosts that own their service collection (Photino.Blazor builds its own provider): adds the services the
+    /// UI injects, taken from one desktop scope of the application container, to <paramref name="services"/>. The
+    /// <see cref="StudioContext"/> is the desktop one (no login, file manager, clipboard), the per-window edit state of
+    /// the Settings page is one instance, exactly like in the scope of <see cref="CreateDesktopServices"/>. The scope ends with the application.
+    /// </summary>
+    /// <param name="services">The collection of the window host.</param>
+    public void AddDesktopServices(IServiceCollection services)
+    {
+        var scope = BeginDesktopScope(_ => { });
+        services.AddSingleton(_ => scope.Resolve<StudioContext>());
+        services.AddSingleton(_ => scope.Resolve<SettingsDraft>());
+        services.AddSingleton(_ => scope.Resolve<SettingsViewState>());
+    }
+
+    // The scope of the one desktop window: the browser's context with the desktop capabilities, plus what the caller registers.
+    private ILifetimeScope BeginDesktopScope(Action<ContainerBuilder> register)
+    {
         var browserContext = Context;
         var scope = _container.BeginLifetimeScope(b =>
         {
-            b.Populate(services);
+            register(b);
             b.Register(c => browserContext with
             {
                 Info = browserContext.Info with { AuthRequired = false }, Files = _container.ResolveOptional<IFileActions>(),
@@ -190,7 +213,7 @@ public sealed class StudioApp : IAsyncDisposable
                 .AsSelf().SingleInstance();
         });
         _desktopScopes.Add(scope);
-        return new AutofacServiceProvider(scope);
+        return scope;
     }
 
     /// <summary>
