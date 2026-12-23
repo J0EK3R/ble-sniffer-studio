@@ -10,6 +10,9 @@ Die Seite Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei
 4. Klicke **Flash...** in der Zeile eines Dongles. Die Seite zeigt, was passieren wird. **Flash now** startet, **Cancel** bricht ab.
 5. Braucht der Dongle den Knopf (Firmware älter als 2.2.0, oder der Befehl hat nicht geklappt), bittet dich die Seite, einmal den Knopf am Dongle zu drücken: Die LED wird grün und ein Laufwerk namens UF2BOOT erscheint. Das Programm findet das Laufwerk, kopiert die Datei, wartet auf den Dongle und prüft die neue Version.
 
+6. Ist der Flash vorbei, steht direkt über den Schritten ein hervorgehobenes Ergebnis: grün „Update successful: dongle d2 now runs firmware 2.2.1 (was 2.2.0)“ oder eine rote Meldung mit dem nächsten Schritt. Es bleibt, bis du **Dismiss** klickst oder den nächsten Flash startest. Bei einer lokalen Datei zeigt die Karte die Version, die der Dongle meldet (ein Vergleich mit einer erwarteten Version ist nicht möglich).
+7. Ist das Laufwerk weg und der Dongle zeigt etwa 10 s keinen seriellen Port, steht in den Schritten, dass Abziehen und Einstecken jetzt gefahrlos ist. Meldet sich der Dongle nach dem 30-s-Limit doch noch, wird aus der roten Meldung das echte Ergebnis: grün bei der erwarteten Version, sonst eine klare Meldung.
+
 ## Was mit deiner Aufnahme passiert
 
 - Eine laufende Aufnahme wird zuerst beendet und gespeichert. Sie wird nicht neu gestartet.
@@ -34,7 +37,7 @@ Die Seite Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei
 | The drive is not the nRF52840 MDK USB Dongle | Andere Boards abziehen und erneut flashen. |
 | Copying to the drive failed | Der Dongle ist noch im Bootloader und kann nicht beschädigt werden. Erneut flashen oder die gespeicherte Datei von Hand kopieren. |
 | The drive disappeared during the copy | Dongle neu einstecken, Knopf drücken und erneut flashen. |
-| The dongle did not come back | Abziehen und neu einstecken. Erscheint ein UF2BOOT-Laufwerk, erneut flashen. |
+| The dongle did not come back | Abziehen und neu einstecken. Erscheint ein UF2BOOT-Laufwerk, erneut flashen. In einer virtuellen Maschine ist die wahrscheinliche Ursache eine USB-Weiterleitung per Hersteller-/Produkt-ID (der Bootloader nutzt eine andere ID als die Firmware): den Dongle per USB-Port weiterleiten. |
 | Der Dongle meldet eine andere Version | Erneut flashen; bleibt es dabei, die Datei von Hand kopieren und den Fehler melden. |
 
 ## Gut zu wissen

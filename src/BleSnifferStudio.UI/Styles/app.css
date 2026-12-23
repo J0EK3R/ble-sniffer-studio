@@ -44,6 +44,9 @@ input.w-sm { width: 80px; } input.w-md { width: 140px; } input.w-lg { width: 240
 button, .btn { font: inherit; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 6px; padding: 5px 12px; cursor: pointer; text-decoration: none; display: inline-block; }
 button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 button:disabled { opacity: .5; cursor: default; }
+.flash-banner { border: 2px solid var(--ok); border-radius: 6px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; }
+.flash-banner.bad { border-color: var(--bad); } .flash-banner.ok strong { color: var(--ok); } .flash-banner.bad strong { color: var(--bad); }
+.flash-banner p { margin: 4px 0 0; } .flash-banner .dismiss { float: right; margin-left: 10px; }
 .error { color: var(--bad); margin: 4px 0; } .info { color: var(--ok); margin: 4px 0; }
 table.grid { border-collapse: collapse; width: 100%; background: var(--panel); font-size: 12.5px; }
 table.grid th { position: sticky; top: 0; text-align: left; background: var(--panel); border-bottom: 2px solid var(--border); padding: 4px 8px; white-space: nowrap; }

@@ -186,6 +186,58 @@ public sealed class FirmwareServiceTests
         Assert.Contains(rig.App.Container.Resolve<ActivityLog>().Lines(), l => l.Contains("firmware:") && l.Contains("now runs 2.2.0"));
     }
 
+    // Flashes 2.2.0 onto the first dongle with a dongle that stays away; returns the finished run.
+    private static async Task<FirmwareRunView> NoReturnRunAsync(HostRig rig, IFirmwareAccess service, string? versionAfter = null)
+    {
+        rig.Dongle.NeverReturns = true;
+        rig.Dongle.VersionAfterFlash = versionAfter;
+        Drives(rig).AutoButton = TimeSpan.FromMilliseconds(150);
+        await service.CheckAsync();
+        await service.DownloadAsync("2.2.0");
+        Assert.True(service.StartFlash(service.View().Dongles[0].Id, "2.2.0").Ok);
+        return await FinishedRunAsync(service);
+    }
+
+    [Fact]
+    public async Task TheRunRemembersOldAndExpectedVersionAndTheLogNamesTheStepOfAFailure()
+    {
+        await using var rig = await RigAsync();
+        var run = await NoReturnRunAsync(rig, Service(rig));
+
+        Assert.Equal(FirmwareError.NoReturn, run.Failure!.Code);
+        Assert.Equal(("2.1.0", "2.2.0"), (run.OldVersion, run.ExpectedVersion));
+        Assert.Null(run.Late);
+        Assert.Contains(rig.App.Container.Resolve<ActivityLog>().Lines(), l => l.Contains("failed at step WaitingForDongle"));
+    }
+
+    [Fact]
+    public async Task ADongleThatComesBackLateWithTheExpectedVersionTurnsTheFailureIntoASuccess()
+    {
+        await using var rig = await RigAsync();
+        var service = Service(rig);
+        await NoReturnRunAsync(rig, service);
+
+        rig.Dongle.Replug(); // the user unplugs and plugs it in again
+
+        Assert.True(await Polling.UntilAsync(() => service.View().Run!.Late is not null, 15000), "the late return was not noticed");
+        var run = service.View().Run!;
+        Assert.Equal(new FirmwareLateView("2.2.0", true), run.Late);
+        Assert.Contains(rig.App.Container.Resolve<ActivityLog>().Lines(), l => l.Contains("came back late and runs 2.2.0"));
+    }
+
+    [Fact]
+    public async Task ADongleThatComesBackLateWithAnotherVersionIsReportedAsMismatch()
+    {
+        await using var rig = await RigAsync();
+        var service = Service(rig);
+        await NoReturnRunAsync(rig, service, versionAfter: "2.1.0"); // the dongle comes back, but not with the new image
+
+        rig.Dongle.Replug();
+
+        Assert.True(await Polling.UntilAsync(() => service.View().Run!.Late is not null, 15000));
+        Assert.Equal(new FirmwareLateView("2.1.0", false), service.View().Run!.Late);
+    }
+
     [Fact]
     public async Task OnlyOneOperationRunsAtATimeAndACancelFreesTheLock()
     {

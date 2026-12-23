@@ -390,6 +390,13 @@ public sealed record FirmwarePackageView(string Id, string? Version, string Sour
 public sealed record FirmwareFailureView(FirmwareError Code, string Message, string Hint);
 
 /// <summary>
+/// The late outcome of a flash that ended with "the dongle did not come back": the dongle of that run connected afterwards.
+/// </summary>
+/// <param name="NewVersion">The version the dongle reports now.</param>
+/// <param name="Matches">The version is the expected one (a local file has none: then it differs from the old version).</param>
+public sealed record FirmwareLateView(string? NewVersion, bool Matches);
+
+/// <summary>
 /// The running or last flash.
 /// </summary>
 /// <param name="DongleId">The dongle.</param>
@@ -399,8 +406,11 @@ public sealed record FirmwareFailureView(FirmwareError Code, string Message, str
 /// <param name="Current">The step that is active, null when not started or finished.</param>
 /// <param name="Failure">Why it failed, or null.</param>
 /// <param name="Result">The outcome of a success, or null.</param>
+/// <param name="OldVersion">The version the dongle ran before the flash.</param>
+/// <param name="ExpectedVersion">The version the file should bring, null for a local file.</param>
+/// <param name="Late">The dongle came back after the time limit (only after a "did not come back" failure), or null.</param>
 public sealed record FirmwareRunView(string DongleId, string PackageId, bool Running, IReadOnlyList<FlashProgress> Steps, FlashStep? Current,
-    FirmwareFailureView? Failure, FlashResult? Result);
+    FirmwareFailureView? Failure, FlashResult? Result, string? OldVersion = null, string? ExpectedVersion = null, FirmwareLateView? Late = null);
 
 /// <summary>
 /// Everything the Firmware card shows.

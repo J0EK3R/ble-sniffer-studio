@@ -114,10 +114,61 @@
     private string? _message;
     private string? _hint;
     private bool _ok;
+    private ResultBanner? _banner;
+    private string? _dismissedKey;
+    private string? _scrolledKey;
 
     protected override int RefreshMs => 400;
 
     protected override void OnInitialized() => Load();
+
+    // A new result is scrolled into view once, so the user sees it without searching for it.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_banner is { } banner && banner.Key != _dismissedKey && banner.Key != _scrolledKey)
+        {
+            _scrolledKey = banner.Key;
+            await JS.InvokeVoidAsync("studio.scrollToId", "firmware-result");
+        }
+    }
+
+    // What the banner above the steps says: Ok = success style (role status), else error style (role alert).
+    private sealed record ResultBanner(bool Ok, string Title, string Detail)
+    {
+        public string Key => (Ok ? "ok|" : "bad|") + Title;
+    }
+
+    // The outcome of a finished flash in plain words, or null while it runs. A late return of the dongle replaces the failure.
+    private static ResultBanner? BannerOf(FirmwareRunView run)
+    {
+        if (run.Running)
+        {
+            return null;
+        }
+
+        var was = run.OldVersion is null ? "" : $" (was {run.OldVersion})";
+        if (run.Result is { } result)
+        {
+            was = result.OldVersion is null ? "" : $" (was {result.OldVersion})";
+            var saved = result.RecordingStopped ? " The recording that was running has been saved and is not restarted." : "";
+            return result.VersionVerified
+                ? new(true, $"Update successful: dongle {run.DongleId} now runs firmware {result.NewVersion}{was}.", "The version was checked." + saved)
+                : new(true, $"Update finished: dongle {run.DongleId} reports firmware {result.NewVersion}{was}.", "The version of a local file cannot be compared with an expected one." + saved);
+        }
+
+        if (run.Late is { } late)
+        {
+            return late.Matches
+                ? new(true, $"Update successful: dongle {run.DongleId} came back after replugging and now runs firmware {late.NewVersion}{was}.",
+                    run.ExpectedVersion is null ? "The version of a local file cannot be compared with an expected one." : "The version was checked.")
+                : new(false, $"Dongle {run.DongleId} came back and runs firmware {late.NewVersion}, " + (run.ExpectedVersion is null ? "the same as before" : $"not the expected {run.ExpectedVersion}") + ": the update did not take effect.",
+                    "Flash again. If it persists, copy the file to the UF2BOOT drive by hand.");
+        }
+
+        return run.Failure is { } failure
+            ? new(false, "Update failed: " + failure.Message, failure.Hint + (failure.Code == FirmwareError.NoReturn ? " If the dongle shows up later, this result updates by itself." : ""))
+            : null;
+    }
 
     // Takes the new snapshot; true when something visible changed.
     protected override bool Refresh() => Load();
@@ -133,6 +184,12 @@
         var signature = Signature(_view);
         var changed = signature != _signature;
         _signature = signature;
+        _banner = _view.Run is { } run ? BannerOf(run) : null;
+        if (_banner is null)
+        {
+            (_dismissedKey, _scrolledKey) = (null, null); // the next flash gets a banner of its own, even with the same words
+        }
+
         if (_view.Packages.Count > 0 && (_packageId is null || _view.Packages.All(p => p.Id != _packageId)))
         {
             _packageId = _view.Packages[0].Id;
@@ -145,7 +202,8 @@
     private static string Signature(FirmwareView v) => string.Join('|',
         v.Busy, v.Prereleases, v.Check?.At, v.Check?.Message, string.Join(',', v.Check?.Releases.Select(r => r.Version + r.Downloaded) ?? []),
         string.Join(',', v.Dongles.Select(d => $"{d.Id}{d.Version}{d.Link}{d.SupportsCommand}")), string.Join(',', v.Packages.Select(p => p.Id)),
-        v.Run?.Running, v.Run?.Steps.Count, v.Run?.Failure?.Code, v.Run?.Result?.NewVersion);
+        v.Run?.Running, v.Run?.Steps.Count, v.Run?.Steps.LastOrDefault()?.Text, v.Run?.Failure?.Code, v.Run?.Failure?.Message, v.Run?.Result?.NewVersion,
+        v.Run?.Late?.NewVersion, v.Run?.Late?.Matches);
 
     private FirmwareReleaseView? Newest => _view?.Check?.Releases.FirstOrDefault();
 
@@ -253,8 +311,16 @@
         </div>
     </div>;
 
-    private RenderFragment Progress(FirmwareRunView run) => @<div class="card" id="firmware-run" role="status" aria-label="flash progress">
+    private RenderFragment Progress(FirmwareRunView run) => @<div class="card" id="firmware-run" role="group" aria-label="flash progress">
         <h4>@(run.Running ? "Flashing dongle " + run.DongleId + "..." : "Last flash of dongle " + run.DongleId)</h4>
+        @if (_banner is { } banner && banner.Key != _dismissedKey)
+        {
+            <div class="flash-banner @(banner.Ok ? "ok" : "bad")" id="firmware-result" role="@(banner.Ok ? "status" : "alert")">
+                <button type="button" class="dismiss" aria-label="dismiss the result" @onclick="() => _dismissedKey = banner.Key">Dismiss</button>
+                <strong>@banner.Title</strong>
+                <p>@banner.Detail</p>
+            </div>
+        }
         <ol>
             @foreach (var s in run.Steps)
             {
@@ -265,16 +331,6 @@
         {
             <p class="muted">Please wait. Do not unplug the dongle@(run.Current == FlashStep.WaitingForButton ? " except to press its button" : "").</p>
             <button type="button" @onclick="Studio.Firmware!.CancelFlash" disabled="@PastPointOfNoReturn(run)">Cancel</button>
-        }
-        @if (run.Result is { } result)
-        {
-            <p class="info">Done: the dongle now runs firmware @result.NewVersion@(result.OldVersion is null ? "" : $" (was {result.OldVersion})")@(result.VersionVerified ? ", the version was checked." : ". The version of a local file cannot be compared.")
-                @(result.RecordingStopped ? " The recording that was running has been saved and is not restarted." : "")</p>
-        }
-        @if (run.Failure is { } failure)
-        {
-            <p class="error">@failure.Message</p>
-            <p class="muted">@failure.Hint</p>
         }
     </div>;
 }
