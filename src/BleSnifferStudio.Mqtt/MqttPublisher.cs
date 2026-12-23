@@ -83,6 +83,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     private readonly HaBridge _ha; // Home Assistant discovery, state and commands
 
     private volatile IMqttConnection? _connection; // set while connected and announced
+    private volatile IMqttConnection? _session; // the established client from the start of the session (even while it is being announced) until the session disposed it
     private volatile bool _accepting; // a session is being announced or served: frames may be queued
     private volatile TaskCompletionSource? _announced; // completed when the session is announced (or over)
     private Task? _connectionTask;
@@ -181,10 +182,11 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         await _stop.CancelAsync();
         _queue.Writer.TryComplete();
         await Task.WhenAll(Quiet(_pumpTask), Quiet(_connectionTask)).ConfigureAwait(false);
-        var connection = _connection;
+        var connection = _session; // also a session that was cancelled while "online" was out but the status was not
+        _connection = null;
+        _session = null;
         if (connection is not null)
         {
-            _connection = null;
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -321,6 +323,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     private async Task ServeSessionAsync(IMqttConnection connection, Task<string> lost, TaskCompletionSource announced)
     {
         await using var ha = _ha.Begin(connection, lost, _stop.Token);
+        _session = connection; // from here on DisposeAsync is responsible for it (offline, disconnect, dispose) if the session is cancelled
         try
         {
             _lastStatusKey = null; // force a status publish
@@ -362,6 +365,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
 
         _log.LogWarning("MQTT disconnected: {Error}", _lastError);
         _connection = null;
+        _session = null; // disposed here: DisposeAsync must not use it again
         await connection.DisposeAsync();
     }
 

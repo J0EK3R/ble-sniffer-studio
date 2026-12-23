@@ -374,4 +374,22 @@ public class DecodedTopicTests
         Assert.Equal(0x0E, notification["att"]!["handle"]!.GetValue<long>());
         Assert.Contains("Notification", notification["summary"]!.GetValue<string>());
     }
+
+    /// <summary>
+    /// A shutdown while the session is announced ("online" is out, the status publish still waits) must still publish "offline",
+    /// disconnect and dispose the client once; otherwise the retained "online" stays and the connection leaks.
+    /// </summary>
+    [Fact]
+    public async Task ShutdownDuringTheAnnouncementPublishesOfflineAndDisposesTheClient()
+    {
+        var factory = new FakeFactory { StatusGate = new TaskCompletionSource() };
+        var publisher = new MqttPublisher(new MqttSettings { Enabled = true, Id = "testpc", Prefix = "ble-sniffer", Host = "fake", Port = 1883, ClientId = "c", HaDiscovery = false },
+            () => HaRig.StatusOf(), factory, new ManualClock(), HaRig.Fast);
+        publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => factory.Snapshot().Any(m => m is { Topic: "ble-sniffer/testpc/availability", Payload: "online" })));
+        Assert.False(publisher.Connected); // still being announced: the status publish is held
+        await publisher.DisposeAsync();
+        Assert.Contains(factory.Snapshot(), m => m is { Topic: "ble-sniffer/testpc/availability", Payload: "offline", Retain: true });
+        Assert.Equal((1, 1), (factory.Disconnects, factory.Disposals));
+    }
 }
