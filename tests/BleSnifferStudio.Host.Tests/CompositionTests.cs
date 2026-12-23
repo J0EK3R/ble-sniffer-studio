@@ -188,6 +188,50 @@ public class CompositionTests
     }
 
     /// <summary>
+    /// A component that fails while the constructor resolves it: the container and the ordered components created so far
+    /// are disposed before the exception reaches the caller.
+    /// </summary>
+    [Fact]
+    public void FailingConstructorDisposesTheContainer()
+    {
+        var counted = new Counted();
+        var ran = new List<string>();
+        var module = new FailingModule(counted, ran);
+        var settings = new Config.Settings { McpToken = "t", NoAuth = false };
+        settings.Mcp.Port = 0;
+        var error = Assert.ThrowsAny<Exception>(() => new StudioApp(settings, new StudioOptions { Modules = [module] })); // Autofac wraps the cause
+        Assert.Contains("broken component", error.ToString());
+        Assert.Equal(1, counted.Disposed); // container disposed
+        Assert.Contains("engine", ran); // and the engine that was already created got its shutdown step
+    }
+
+    /// <summary>
+    /// After the stop the port reads 0 instead of throwing from the disposed container.
+    /// </summary>
+    [Fact]
+    public async Task PortIsReadableAfterStop()
+    {
+        await using var rig = await HostRig.StartAsync();
+        Assert.NotEqual(0, rig.App.Port);
+        await rig.App.StopAsync();
+        Assert.Equal(0, rig.App.Port);
+    }
+
+    private sealed class FailingModule(Counted counted, List<string> ran) : Module
+    {
+        protected override void Load(ContainerBuilder builder)
+        {
+            builder.RegisterInstance(counted).AsSelf();
+            builder.RegisterInstance(new ShutdownStep("probe", ShutdownOrder.Engine + 1, () =>
+            {
+                ran.Add("engine"); // runs after the engine step: the engine existed and was disposed before it
+                return ValueTask.CompletedTask;
+            })).AsSelf();
+            builder.Register<McpDispatcher>(_ => throw new InvalidOperationException("broken component")).SingleInstance();
+        }
+    }
+
+    /// <summary>
     /// The CLI composition: a simulated run has the console logging module and the simulated dongle in the container.
     /// </summary>
     [Fact]
