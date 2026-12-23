@@ -17,6 +17,11 @@ sessions. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05.
 | `list_recordings`, `list_devices`, `clear_buffer` | housekeeping |
 | `disconnect`, `connect` | release / take the serial port (e.g. for Wireshark live capture) |
 
+With several dongles (see [multi-dongle.md](multi-dongle.md)) `status`, `configure`, `start`, `stop`, `follow_device`,
+`record_start`, `save_pcap`, `disconnect` and `connect` take an optional string `dongle` (without it: all enabled dongles, one
+result per dongle under `dongles`), `list_dongles` is appended as the last tool, and frames, connections and devices carry the
+dongle. The `tools/list` of a single dongle does not change.
+
 Dissection tools are appended when the dissection is on (see [dissectors.md](dissectors.md)):
 
 | Tool | Purpose |

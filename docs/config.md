@@ -57,6 +57,7 @@ which the variable can be removed. `ble-sniffer-studio --show-token` prints the 
 | `--no-mqtt` | `[mqtt] enabled` | disable MQTT (wins over `--mqtt-host`) |
 | `--log-level LEVEL` | `[log] level` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `--simulate` | | simulated dongle with synthetic traffic, no hardware needed |
+| `--simulate-dongles N` | | N simulated dongles (2 to 8, implies `--simulate`), see [multi-dongle.md](multi-dongle.md) |
 | `--startup-log PATH` | | Windows app only, for unattended runs (CI): milestones and startup errors go to the file, no error dialog, exit code 2 on a startup error |
 | `--init-token PATH` | | write a random 256 bit token file (never overwrites) and exit |
 | `--show-token` | | print the stored token (created on first use) and exit |
@@ -80,8 +81,9 @@ Secrets never belong into the file: a `token` or `password` key is rejected.
 ## Sections
 
 `[sniffer]`: `port`, `usb_ids` (default `["2FE3:0100"]`), `autostart` (true), `buffer_frames` (20000, 100..1000000),
-`record_dir` (`recordings`), and `[sniffer.initial]` with the keys of the `configure` tool, applied after every
-(re)connect.
+`record_dir` (`recordings`), `dedupe_window_ms` (5, 0..50, only used with several dongles), and `[sniffer.initial]` with the keys of
+the `configure` tool, applied after every (re)connect. `[[sniffer.dongle]]` entries (`id`, `label`, `serial`, `port`, `enabled`,
+`autostart`, `[sniffer.dongle.initial]`) switch to several dongles: see [multi-dongle.md](multi-dongle.md).
 
 `[mcp]`: `enabled`, `host`, `port` (8780), `token_file`, `max_wait_s` (120), `max_response_chars` (30000).
 

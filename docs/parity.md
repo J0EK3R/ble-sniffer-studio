@@ -36,6 +36,10 @@ generated from the Python code.
 | D25 | simulation | the simulated GATT session carries a hub text protocol session (handshake, version, speed, position) instead of neutral ASCII text |
 | D30 | Settings | The Settings page writes `[mqtt]` and the other sections into the config file (no `token`/`password` keys), stores the MQTT password in a separate secret store and applies MQTT and dongle changes without a restart; there is no counterpart in the Python bridge |
 | D29 | Token | The CLI creates and stores a token on the first start instead of exiting with code 2 (`--show-token`, `--regenerate-token`); a login link replaces typing the token in a browser. Without a token source the Python bridge still exits with 2 |
+| D31 | config | additive: `[[sniffer.dongle]]` entries and `[sniffer] dedupe_window_ms` (the Python bridge rejects them); without entries the configuration is unchanged |
+| D32 | MCP | additive and only with several dongles: optional `dongle` argument on nine tools, the `list_dongles` tool (last), `dongle` in frames, connections and devices; the single dongle `tools/list` is unchanged |
+| D33 | MQTT | additive and only with several dongles: `dongle` in payloads, retained `dongles/<id>/status` and `availability` topics, a `dongles` list in the status; topics of the frames are unchanged |
+| D34 | recording | with several dongles a pcapng file has one interface per dongle and link type; classic pcap needs one named dongle; single dongle files are byte-identical |
 
 ## Known limits (not fixed, reviewed)
 

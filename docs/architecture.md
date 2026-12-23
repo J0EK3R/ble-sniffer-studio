@@ -63,6 +63,14 @@ the port is opened, so the engine keeps the desired state and applies it again a
 `wait_for` is race free: waiters share a completion source that is captured under the same lock that scans the buffer,
 so a frame cannot slip in between the scan and the wait.
 
+### Several dongles
+
+`SnifferEngine` is the hub: it owns the shared ring buffer (one global `seq`), the device table, the recorder, the
+subscribers and the `wait_for` waiters. One `DongleUnit` per dongle owns the serial link, the decoder, the link analyzer,
+the capture settings, the desired state and the counters; units reach the hub through `IUnitHost`. `FrameDeduper` drops a
+frame that another dongle already delivered within the dedupe window, and `ClockAligner` maps the device clocks onto the host
+clock. With one dongle the hub holds one unit `d1` and behaves exactly as before. See [multi-dongle.md](multi-dongle.md).
+
 ## Threading
 
 - reader thread: decodes and ingests frames, never blocks (subscribers only enqueue);

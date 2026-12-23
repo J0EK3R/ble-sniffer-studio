@@ -13,6 +13,15 @@ autostart = true                 # start capturing as soon as the dongle is conn
 buffer_frames = 20000            # ring buffer size (100 .. 1000000)
 record_dir = "recordings"        # pcapng / pcap files are written here
 
+# Several dongles: one [[sniffer.dongle]] entry per dongle (two or more switch on multi mode, see docs/multi-dongle.md)
+# dedupe_window_ms = 5           # the same frame heard by two dongles within N ms counts once
+# [[sniffer.dongle]]
+# id = "d1"
+# serial = "ABC123"              # or port = "COM7"
+# [[sniffer.dongle]]
+# id = "d2"
+# serial = "DEF456"
+
 [sniffer.initial]                # applied on every (re)connect; same keys as the `configure` MCP tool
 mode = "ble"
 adv_channels = "37,38,39"
