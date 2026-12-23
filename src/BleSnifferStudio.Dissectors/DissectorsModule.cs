@@ -1,0 +1,24 @@
+// Registration of the vendor dissectors with the dissector registry.
+
+using BleSnifferStudio.Dissection;
+
+namespace BleSnifferStudio.Dissectors;
+
+/// <summary>
+/// The vendor protocol dissectors as a module: they claim advertising data (table <c>ble.adv</c>) by heuristic.
+/// </summary>
+public sealed class DissectorsModule : IDissectorModule, IFieldProvider
+{
+    private readonly MouldKingDissector _mouldKing = new();
+    private readonly PowerBoxDissector _powerBox = new();
+
+    /// <inheritdoc />
+    public void Register(IDissectorRegistrar registrar)
+    {
+        registrar.RegisterHeuristic("ble.adv", _mouldKing, 50);
+        registrar.RegisterHeuristic("ble.adv", _powerBox, 50);
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<string> FieldNames => _mouldKing.FieldNames().Concat(_powerBox.FieldNames());
+}

@@ -308,3 +308,70 @@ public class PublisherTests
         Assert.Equal(2, table.Count);
     }
 }
+
+/// <summary>
+/// The opt-in decoded topics.
+/// </summary>
+public class DecodedTopicTests
+{
+    // generous rate limits: the manual clock never refills a bucket
+    private static MqttSettings Settings() => new()
+    {
+        Enabled = true, Id = "testpc", Prefix = "ble-sniffer", Host = "fake", Port = 1883, ClientId = "c", MaxPerTopicPerS = 1000, MaxTotalPerS = 10000,
+    };
+
+    private static JsonObject Status() => JsonNode.Parse("{\"fw\":\"2.1.0\",\"link\":\"connected\",\"buffer\":{\"last_seq\":5,\"count\":5}}")!.AsObject();
+
+    // Publishes the simulated GATT session, with or without the decoded topics; returns everything that went out.
+    private static async Task<List<Published>> RunAsync(bool decoded)
+    {
+        var rig = new AnalyzerRig();
+        foreach (var line in BleSnifferStudio.Simulation.ConnectionScenario.Build(new BleSnifferStudio.Simulation.ConnectionScenarioOptions(), 1_000_000))
+        {
+            rig.Feed(line.Line);
+        }
+
+        var factory = new FakeFactory();
+        var publisher = new MqttPublisher(Settings(), Status, factory, new ManualClock(),
+            new MqttPublisherOptions { StatusCheck = TimeSpan.FromMilliseconds(20) }, null, decoded ? rig.Service : null);
+        publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => publisher.Connected));
+        var sent = 0; // frames offered
+        foreach (var frame in rig.Frames.Where(f => f.Kind == FrameKinds.Ble))
+        {
+            publisher.Offer(frame);
+            sent++;
+        }
+
+        Assert.True(await Polling.UntilAsync(() => publisher.Status()["published"]!.Num() + publisher.Status()["suppressed"]!.Num() >= 1));
+        await Task.Delay(300);
+        await publisher.DisposeAsync();
+        return factory.Snapshot().ToList();
+    }
+
+    [Fact]
+    public async Task OffByDefaultExistingTopicsStayTheSame()
+    {
+        var without = await RunAsync(false);
+        var with = await RunAsync(true);
+        Assert.DoesNotContain(without, m => m.Topic.Contains("/decoded/"));
+        Assert.Contains(with, m => m.Topic.Contains("/decoded/ble/conn/"));
+        // everything the publisher sent before is still sent, byte for byte
+        var plain = without.Where(m => m.Topic.Contains("/frames/")).Select(m => (m.Topic, m.Payload)).ToList();
+        var kept = with.Where(m => m.Topic.Contains("/frames/")).Select(m => (m.Topic, m.Payload)).ToList();
+        Assert.Equal(plain, kept);
+    }
+
+    [Fact]
+    public async Task DecodedPayloadsAreSmallAndCarryTheAttFacts()
+    {
+        var with = await RunAsync(true);
+        var decoded = with.Where(m => m.Topic.Contains("/decoded/")).ToList();
+        Assert.NotEmpty(decoded);
+        Assert.All(decoded, m => Assert.True(m.Payload.Length < 800, m.Payload.Length.ToString()));
+        Assert.All(decoded, m => Assert.Equal(0, m.Qos));
+        var notification = decoded.Select(m => JsonNode.Parse(m.Payload)!).First(j => j["att"]?["op"]?.GetValue<long>() == 0x1B);
+        Assert.Equal(0x0E, notification["att"]!["handle"]!.GetValue<long>());
+        Assert.Contains("Notification", notification["summary"]!.GetValue<string>());
+    }
+}

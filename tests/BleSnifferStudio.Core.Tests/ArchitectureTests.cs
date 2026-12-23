@@ -14,10 +14,11 @@ public class ArchitectureTests
     private static readonly Dictionary<string, string[]> Allowed = new()
     {
         ["BleSnifferStudio.Core"] = [],
+        ["BleSnifferStudio.Dissectors"] = ["BleSnifferStudio.Core"],
         ["BleSnifferStudio.Mcp"] = ["BleSnifferStudio.Core"],
         ["BleSnifferStudio.Mqtt"] = ["BleSnifferStudio.Core"],
         ["BleSnifferStudio.UI"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp"],
-        ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt", "BleSnifferStudio.UI"],
+        ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Dissectors", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt", "BleSnifferStudio.UI"],
         ["BleSnifferStudio.Cli"] = ["BleSnifferStudio.Host"],
         ["BleSnifferStudio.App.Windows"] = ["BleSnifferStudio.Host", "BleSnifferStudio.UI"],
     };

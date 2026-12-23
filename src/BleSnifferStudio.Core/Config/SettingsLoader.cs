@@ -121,7 +121,8 @@ public static class SettingsLoader
         .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>());
 
     private static readonly Section<DissectSettings> DissectSection = new Section<DissectSettings>("dissect")
-        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>());
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
+        .Add("mqtt_decoded", Kind.Bool, (s, v) => s.MqttDecoded = v.GetValue<bool>());
 
     private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web", "dissect"];
 

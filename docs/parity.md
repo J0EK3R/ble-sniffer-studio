@@ -25,11 +25,14 @@ generated from the Python code.
 | D14 | UI | web UI and desktop window are additions; the Live table shows the newest 100-500 matching frames instead of a virtualised view of the whole buffer |
 | D15 | Windows | the token file under `%APPDATA%` is created by the app on first start; no DPAPI encryption |
 | D16 | UI | the Live view reads the newest 20,000 buffer frames at most (no total match count), so a refresh costs the same for any buffer size |
-| D17 | MCP | three read-only tools (`dissect_frame`, `get_connections`, `get_gatt_map`) are appended after the 16 originals, which are unchanged |
+| D17 | MCP | five tools (`dissect_frame`, `get_connections`, `get_gatt_map`, `get_decoded_frames`, `export_decoded`; the last one writes a file into the recordings folder) are appended after the 16 originals, which are unchanged |
 | D18 | config | new `[dissect]` section (the Python bridge rejects unknown sections); `enabled = false` restores the exact 16-tool surface |
 | D19 | MCP | `status` gains an additive `dissect` object (counters); absent when the dissection is off |
-| D20 | MQTT | not built yet: dissected summaries as extra topics are planned as an additive, opt-in feature |
+| D20 | MQTT | additive and opt-in (`[dissect] mqtt_decoded`): `decoded/ble/...` topics next to the unchanged `frames/...` topics |
 | D21 | `decoded` | the legacy `ll` text and all `decoded` fields stay byte-identical; the new link layer is authoritative where they differ (the old text names garbage opcodes on encrypted links) |
+| D22 | dissection | advertising vendor protocols (MouldKing family, PowerBox) are decoded by a separate project; the legacy `decoded` fields are unchanged, the summary of a recognised frame names the vendor protocol ([vendor protocols](vendor-protocols.md)) |
+| D23 | simulation | the simulated dongle additionally sends four vendor sample frames (one per half second); the three existing advertisers are unchanged |
+| D24 | MQTT / export | decoded topics, `export_decoded` and `get_decoded_frames` add a `flags` list (warning, inferred, ...) whenever the content of a frame is not certain |
 
 ## Known limits (not fixed, reviewed)
 

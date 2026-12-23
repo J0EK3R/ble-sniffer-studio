@@ -98,4 +98,31 @@ public sealed class DissectionUiTests : BunitContext
         var cut = Render<Connections>();
         Assert.Contains("No connection seen yet", cut.Markup);
     }
+
+    [Fact]
+    public async Task DisplayFilterNarrowsTheRowsAndShowsErrorsWithThePosition()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var cut = Render<Live>();
+        var before = cut.FindAll("table.grid tbody tr").Count;
+        cut.Find("input[aria-label='display filter']").Input("att.opcode == 0x1B");
+        cut.FindAll("button").First(b => b.TextContent == "Apply display filter").Click();
+        var rows = cut.FindAll("table.grid tbody tr");
+        Assert.NotEmpty(rows);
+        Assert.True(rows.Count < before);
+        Assert.All(rows, r => Assert.Contains("Notification", r.TextContent));
+        cut.Find("input[aria-label='display filter']").Input("att.opcod == 1");
+        cut.FindAll("button").First(b => b.TextContent == "Apply display filter").Click();
+        Assert.Contains("did you mean 'att.opcode'", cut.Find("[role=alert]").TextContent);
+    }
+
+    [Fact]
+    public async Task ExportDecodedWritesAFileAndTellsWhere()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var cut = Render<Live>();
+        cut.FindAll("button").First(b => b.TextContent == "Export decoded").Click();
+        Assert.Contains("Exported", cut.Find(".info").TextContent);
+        Assert.Single(Directory.GetFiles(rig.Dir, "decoded-*.txt"));
+    }
 }

@@ -127,7 +127,7 @@ public sealed class PageTests : BunitContext
         Assert.True(await Polling.UntilAsync(() => !(bool)rig.Engine.Status()["running"]!.GetValue<bool>()));
         cut.Find("input[placeholder='label, Enter']").Input("hello");
         cut.FindAll("button").First(b => b.TextContent == "Mark").Click();
-        Assert.Equal(3, rig.Engine.LastSeq);
+        Assert.True(await Polling.UntilAsync(() => rig.Engine.LastSeq == 3)); // the mark is appended asynchronously
         cut.FindAll("button").First(b => b.TextContent == "Clear buffer").Click();
         Assert.Empty(cut.FindAll("table.grid tbody tr"));
     }

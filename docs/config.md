@@ -65,7 +65,8 @@ only while MCP is enabled.
 `filter`, `max_per_topic_per_s` (10), `max_total_per_s` (100), `adv_dedupe_ms` (1000), `queue_size` (2000).
 
 `[dissect]`: `enabled` (true). `false` switches the whole dissection off: no analysis on the reader path, no Info column
-summaries, no Connections page content, no `status.dissect` and only the 16 original MCP tools.
+summaries, no Connections page content, no `status.dissect` and only the 16 original MCP tools. `mqtt_decoded` (false) adds the
+`decoded/...` MQTT topics (see [dissectors.md](dissectors.md#mqtt)).
 
 `[log]`: `level`, `file` (rotating, 5 x 1 MB).
 

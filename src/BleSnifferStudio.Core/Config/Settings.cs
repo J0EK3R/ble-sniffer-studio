@@ -210,6 +210,12 @@ public sealed class DissectSettings
     /// 16 tool behaviour of the Python bridge.
     /// </summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Also publish dissected summaries of published frames under <c>&lt;base&gt;/decoded/...</c> (needs MQTT and Enabled).
+    /// The existing frame topics and payloads are unchanged.
+    /// </summary>
+    public bool MqttDecoded { get; set; }
 }
 
 /// <summary>

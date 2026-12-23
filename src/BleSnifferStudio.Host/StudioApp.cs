@@ -5,6 +5,7 @@
 
 using System.Net;
 using BleSnifferStudio.Config;
+using BleSnifferStudio.Dissectors;
 using BleSnifferStudio.Engine;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Mcp;
@@ -98,13 +99,14 @@ public sealed class StudioApp : IAsyncDisposable
         {
             BufferFrames = settings.Sniffer.BufferFrames, RecordDir = settings.Sniffer.RecordDir, Dissect = settings.Dissect.Enabled,
             RetryInitial = options.RetryInitial ?? TimeSpan.FromSeconds(2), RetryMax = options.RetryMax ?? TimeSpan.FromSeconds(10),
+            DissectorModules = [new DissectorsModule()], // vendor protocols that live in advertising data
         };
         Engine = new SnifferEngine(options.Opener ?? new SerialPortOpener(),
             () => PortSelection.Select(ports.List(), settings.Sniffer.Port, settings.Sniffer.UsbIds), engineOptions, null, _logs.CreateLogger("engine"));
         if (settings.Mqtt.Enabled)
         {
             _mqtt = new MqttPublisher(settings.Mqtt, Engine.Status, options.MqttConnections ?? new MqttNetConnectionFactory(settings.Mqtt),
-                null, null, _logs.CreateLogger("mqtt"));
+                null, null, _logs.CreateLogger("mqtt"), settings.Dissect.MqttDecoded ? Engine.Dissection : null);
             Engine.Subscribe(_mqtt);
         }
 

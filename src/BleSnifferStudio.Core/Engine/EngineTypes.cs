@@ -82,6 +82,11 @@ public sealed class EngineOptions
     /// Turns the dissection layer on (connection tracking, field trees, GATT map). Off restores the plain decoder behaviour.
     /// </summary>
     public bool Dissect { get; init; } = true;
+
+    /// <summary>
+    /// Extra dissector modules (for example the vendor protocols of the Dissectors project); ignored when <see cref="Dissect"/> is off.
+    /// </summary>
+    public IReadOnlyList<Dissection.IDissectorModule> DissectorModules { get; init; } = [];
 }
 
 /// <summary>
@@ -159,6 +164,12 @@ public interface ISnifferEngine
     /// <see cref="SnifferEngine.NewestScanWindow"/> frames: the work does not grow with the buffer size (live displays).
     /// </summary>
     NewestFrames GetNewestFrames(int limit, JsonNode? filter);
+
+    /// <summary>
+    /// At most <paramref name="max"/> frames after <paramref name="since"/>, oldest first (a bounded copy under the lock,
+    /// for scans that must not hold the reader up). <paramref name="lastSeq"/> is the newest sequence number.
+    /// </summary>
+    IReadOnlyList<Frame> GetFrameWindow(long since, int max, out long lastSeq);
 
     /// <summary>
     /// Waits until <paramref name="count"/> matching frames exist after <paramref name="since"/> (default: now).

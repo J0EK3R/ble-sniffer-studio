@@ -1,6 +1,7 @@
 // Tests of the session state of the analyzer: foreign CONNECT_INDs, stale ATT requests after missed packets, device name
 // learning, address types, log rate limit and the small display fixes.
 
+using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.Dissection;
 using BleSnifferStudio.Model;
 using Xunit;

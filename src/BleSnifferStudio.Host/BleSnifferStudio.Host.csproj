@@ -5,6 +5,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
+    <ProjectReference Include="..\BleSnifferStudio.Dissectors\BleSnifferStudio.Dissectors.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.Mcp\BleSnifferStudio.Mcp.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.Mqtt\BleSnifferStudio.Mqtt.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />

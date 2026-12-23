@@ -1,0 +1,629 @@
+{
+ "source": "Golden Info lines and frames of the team's own Wireshark dissector test captures (two capture sets, advertising packets of the supported controllers). The advertiser addresses are not part of the vectors. expected_info is the Info column of that independent dissector; its first element names the capture platform, which this project labels by frame shape.",
+ "frames": [
+  {
+   "id": "shape-capture-1-01",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47114865A138D17A65E6A136131415161718",
+   "expected_info": "Android - MouldKing - MK4.0/MK5.0 Connect - Cmd[ad] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-02",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47119865A120D972A23C6F56F82B15161718",
+   "expected_info": "Android - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[78 5f] 98 88 88 88 88 88"
+  },
+  {
+   "id": "shape-capture-1-03",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47119865A110D972A23C6F56B2FD15161718",
+   "expected_info": "Android - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[78 5f] a8 88 88 88 88 88"
+  },
+  {
+   "id": "shape-capture-1-04",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47119865A100D972A23C6F567B4815161718",
+   "expected_info": "Android - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[78 5f] b8 88 88 88 88 88"
+  },
+  {
+   "id": "shape-capture-1-05",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118865A138D17AAA26DC17131415161718",
+   "expected_info": "Android - MouldKing - MK6.0 Connect - Cmd[6d] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-06",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118465A130D17AAA34674A99D915161718",
+   "expected_info": "Android - MouldKing - MK6.0[1] Command - Cmd[61] ID[78 5f] 88 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-07",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118465A11ED17AAA34674A3B3C15161718",
+   "expected_info": "Android - MouldKing - MK6.0[1] Command - Cmd[61] ID[78 5f] a6 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-08",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118465A109D17AAA34674AEA4E15161718",
+   "expected_info": "Android - MouldKing - MK6.0[1] Command - Cmd[61] ID[78 5f] b1 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-09",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118465A17AD17AAA34674AC8F715161718",
+   "expected_info": "Android - MouldKing - MK6.0[1] Command - Cmd[61] ID[78 5f] c2 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-10",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47115465A138D17A6575A9F0131415161718",
+   "expected_info": "Android - MouldKing - MK3.8 Connect - Cmd[b1] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-11",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47116465FE01C863B32D7E16CB3B15161718",
+   "expected_info": "Android - MouldKing - MK3.8 Command - Cmd[81] ID[78 00] b9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-1-12",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47116465FE71C863B32D7E16872A15161718",
+   "expected_info": "Android - MouldKing - MK3.8 Command - Cmd[81] ID[78 00] c9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-1-13",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47116465FE61C863B32D7E164E9F15161718",
+   "expected_info": "Android - MouldKing - MK3.8 Command - Cmd[81] ID[78 00] d9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-1-14",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47116465FE51C863B32D7E16044915161718",
+   "expected_info": "Android - MouldKing - MK3.8 Command - Cmd[81] ID[78 00] e9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-1-15",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47119865A118517AAA3467565EB015161718",
+   "expected_info": "Android - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[78 5f] a0 00 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-16",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118765A12BD17AAA346749205C15161718",
+   "expected_info": "Android - MouldKing - MK6.0[2] Command - Cmd[62] ID[78 5f] 93 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-17",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118765A116D17AAA34674925A415161718",
+   "expected_info": "Android - MouldKing - MK6.0[2] Command - Cmd[62] ID[78 5f] ae 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-18",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118765A17DD17AAA346749227615161718",
+   "expected_info": "Android - MouldKing - MK6.0[2] Command - Cmd[62] ID[78 5f] c5 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-19",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118765A160D17AAA346749A4ED15161718",
+   "expected_info": "Android - MouldKing - MK6.0[2] Command - Cmd[62] ID[78 5f] d8 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-20",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118665A132D17AAA3467487E9515161718",
+   "expected_info": "Android - MouldKing - MK6.0[3] Command - Cmd[63] ID[78 5f] 8a 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-21",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118665A10DD17AAA346748C05A15161718",
+   "expected_info": "Android - MouldKing - MK6.0[3] Command - Cmd[63] ID[78 5f] b5 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-22",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118665A170D17AAA346748C36515161718",
+   "expected_info": "Android - MouldKing - MK6.0[3] Command - Cmd[63] ID[78 5f] c8 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-23",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47118665A156D17AAA3467488D5E15161718",
+   "expected_info": "Android - MouldKing - MK6.0[3] Command - Cmd[63] ID[78 5f] ee 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-1-24",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47114165A1B851FA2AEF1A69131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 8CH Connect - Cmd[a4] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-25",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A465A10851FA2A0B3619131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[78 5f] b0 00 00 00"
+  },
+  {
+   "id": "shape-capture-1-26",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A465A17851FA2A0BC50C131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[78 5f] c0 00 00 00"
+  },
+  {
+   "id": "shape-capture-1-27",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A465A16851FA2A0B85B8131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[78 5f] d0 00 00 00"
+  },
+  {
+   "id": "shape-capture-1-28",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A465A15851FA2A0B546C131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[78 5f] e0 00 00 00"
+  },
+  {
+   "id": "shape-capture-1-29",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F47114165A138D17AAAEF014E131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[1] Connect - Cmd[a4] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-30",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A565A118517AAA0BE9AC131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[78 5f] a0 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-31",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A565A108517AAA0BA918131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[78 5f] b0 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-32",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A565A178517AAA0B5A0D131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[78 5f] c0 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-33",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FF6DB643CF7E8F4711A565A168517AAA0B1AB9131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[78 5f] d0 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-34",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FFEE1BC8463E3DFBD25E52EB67548C3675C098131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[2] Connect - Cmd[a4] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-35",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FFEE1BC8463E3DFBD2BA52EB27D48C36919BDB131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[78 5f] c0 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-36",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FFEE1BC8463E3DFBD2BA52EB07D48C36910ABB131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[78 5f] e0 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-37",
+   "pdu_header": "60",
+   "ad": "0201021BFFF0FFEE1BC8463E3DFBD2BA52EBE7D48C3691EC90131415161718",
+   "expected_info": "Android - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[78 5f] 00 00 80 80"
+  },
+  {
+   "id": "shape-capture-1-38",
+   "pdu_header": "60",
+   "ad": "02010215FF00FF6DB643CF7E8F47114165A138D17A2AEFCDC2",
+   "expected_info": "Android - PowerBox - Connect Cmd[a4] ID[78 5f]"
+  },
+  {
+   "id": "shape-capture-1-39",
+   "pdu_header": "60",
+   "ad": "02010215FF00FF6DB643CF7E8F4711A565A12851FA2A0B18F8",
+   "expected_info": "Android - PowerBox - Command Cmd[40] ID[78 5f] 90 00 00 00"
+  },
+  {
+   "id": "shape-capture-1-40",
+   "pdu_header": "60",
+   "ad": "02010215FF00FF6DB643CF7E8F4711A565A17C95FA2A0B5FE9",
+   "expected_info": "Android - PowerBox - Command Cmd[40] ID[78 5f] c4 c4 00 00"
+  },
+  {
+   "id": "shape-capture-1-41",
+   "pdu_header": "60",
+   "ad": "02010215FF00FF6DB643CF7E8F4711A565A15EB7FA2A0B6329",
+   "expected_info": "Android - PowerBox - Command Cmd[40] ID[78 5f] e6 e6 00 00"
+  },
+  {
+   "id": "shape-capture-1-42",
+   "pdu_header": "60",
+   "ad": "02010215FF00FF6DB643CF7E8F4711A565A14FA6FA2A0B7D49",
+   "expected_info": "Android - PowerBox - Command Cmd[40] ID[78 5f] f7 f7 00 00"
+  },
+  {
+   "id": "shape-capture-2-01",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCCAAD918A6DB9B5D8998C1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[1] Connect - Cmd[a4] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-02",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2EAD919AEDB9B53CA0BA1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[39 2f] 90 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-03",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2EAD91AAEDB9B53C716E1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[39 2f] a0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-04",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2EAD91BAEDB9B53C31DA1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[39 2f] b0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-05",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2EAD910AEDB9B53CB5841213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[1] Command - Cmd[40] ID[39 2f] 00 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-06",
+   "pdu_header": "40",
+   "ad": "02011A1B03C03DCA8FCC33840E766E8EBD27E6302E05161213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[2] Connect - Cmd[a4] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-07",
+   "pdu_header": "40",
+   "ad": "02011A1B03C03DCA8FCC33840E926E8EADA7E630CA3C201213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[39 2f] 90 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-08",
+   "pdu_header": "40",
+   "ad": "02011A1B03C03DCA8FCC33840E926E8E9DA7E630CAEDF41213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[39 2f] a0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-09",
+   "pdu_header": "40",
+   "ad": "02011A1B03C03DCA8FCC33840E926E8EFDA7E630CA5E551213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[39 2f] c0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-10",
+   "pdu_header": "40",
+   "ad": "02011A1B03C03DCA8FCC33840E926E8EEDA7E630CA1EE11213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[2] Command - Cmd[40] ID[39 2f] d0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-11",
+   "pdu_header": "40",
+   "ad": "02011A1B03D72E4BEBB5B4BB60E2D084501ED3B3838E9F1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[3] Connect - Cmd[a4] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-12",
+   "pdu_header": "40",
+   "ad": "02011A1B03D72E4BEBB5B4BB6006D084409ED3B367B7A91213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[3] Command - Cmd[40] ID[39 2f] 90 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-13",
+   "pdu_header": "40",
+   "ad": "02011A1B03D72E4BEBB5B4BB6006D084609ED3B36726C91213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[3] Command - Cmd[40] ID[39 2f] b0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-14",
+   "pdu_header": "40",
+   "ad": "02011A1B03D72E4BEBB5B4BB6006D084109ED3B367D5DC1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[3] Command - Cmd[40] ID[39 2f] c0 00 80 80"
+  },
+  {
+   "id": "shape-capture-2-15",
+   "pdu_header": "40",
+   "ad": "02011A1B03D72E4BEBB5B4BB6006D084D086D3B367A2971213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 4CH[3] Command - Cmd[40] ID[39 2f] 00 18 80 80"
+  },
+  {
+   "id": "shape-capture-2-16",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCCAAD910AED3935D882AB1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH Connect - Cmd[a4] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-17",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2FAD919AED39353C3FBB1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[39 2f] 90 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-18",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2FAD91BAED39353CAEDB1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[39 2f] b0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-19",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2FAD91CAED39353C5DCE1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[39 2f] c0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-20",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2FAD91DAED39353C1D7A1213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[1] Command - Cmd[41] ID[39 2f] d0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-21",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2CAD919AED39353D66201213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[2] Command - Cmd[42] ID[39 2f] 90 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-22",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2CAD91BAED39353DF7401213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[2] Command - Cmd[42] ID[39 2f] b0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-23",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2CAD91CAED39353D04551213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[2] Command - Cmd[42] ID[39 2f] c0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-24",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2CAD91DAED39353D44E11213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[2] Command - Cmd[42] ID[39 2f] d0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-25",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2DAD919AED39353E42931213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[3] Command - Cmd[43] ID[39 2f] 90 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-26",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2DAD91BAED39353ED3F31213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[3] Command - Cmd[43] ID[39 2f] b0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-27",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2DAD91CAED39353E20E61213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[3] Command - Cmd[43] ID[39 2f] c0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-28",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC2DAD91DAED39353E60521213141516171819",
+   "expected_info": "iOS - JIE-STAR - JIE-STAR 8CH[3] Command - Cmd[43] ID[39 2f] d0 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-29",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCC4AD910AED3935D6F1721213141516171819",
+   "expected_info": "iOS - MouldKing - MK2.0/MK3.0/MK4.0D/MK8.0 Connect - Cmd[aa] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-30",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC08AD91896DB9B51A37D11213141516171819",
+   "expected_info": "iOS - MouldKing - MK2.0/MK3.0/MK4.0D/MK8.0 Command - Cmd[66] ID[39 2f] 83 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-31",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC08AD91C26DB9B51AF9571213141516171819",
+   "expected_info": "iOS - MouldKing - MK2.0/MK3.0/MK4.0D/MK8.0 Command - Cmd[66] ID[39 2f] c8 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-32",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC08AD91EA6DB9B51A486D1213141516171819",
+   "expected_info": "iOS - MouldKing - MK2.0/MK3.0/MK4.0D/MK8.0 Command - Cmd[66] ID[39 2f] e0 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-33",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC08AD91306DB9B51AD7DE1213141516171819",
+   "expected_info": "iOS - MouldKing - MK2.0/MK3.0/MK4.0D/MK8.0 Command - Cmd[66] ID[39 2f] 3a 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-34",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCDFADBE8A6DB97A42D88A1213141516171819",
+   "expected_info": "iOS - MouldKing - MK3.8 Connect - Cmd[b1] ID[39 00]"
+  },
+  {
+   "id": "shape-capture-2-35",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCDFAD8E8A6DB97A42D88A1213141516171819",
+   "expected_info": "iOS - MouldKing - MK3.8 Connect - Cmd[b1] ID[39 30]"
+  },
+  {
+   "id": "shape-capture-2-36",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCEFADBEA374A0AC1A344919D3121314151617",
+   "expected_info": "iOS - MouldKing - MK3.8 Command - Cmd[81] ID[39 00] a9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-2-37",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCEFADBEC374A0AC1A34499C77121314151617",
+   "expected_info": "iOS - MouldKing - MK3.8 Command - Cmd[81] ID[39 00] c9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-2-38",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCEFADBED374A0AC1A344955C2121314151617",
+   "expected_info": "iOS - MouldKing - MK3.8 Command - Cmd[81] ID[39 00] d9 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-2-39",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCEFADBE1374A0AC1A34494E83121314151617",
+   "expected_info": "iOS - MouldKing - MK3.8 Command - Cmd[81] ID[39 00] 19 99 99 99 99 99"
+  },
+  {
+   "id": "shape-capture-2-40",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BCC3AD918A6DB97AD139F41213141516171819",
+   "expected_info": "iOS - MouldKing - MK4.0/MK5.0 Connect - Cmd[ad] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-41",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC13AD919265B1BD0B25099AFE121314151617",
+   "expected_info": "iOS - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[39 2f] 98 88 88 88 88 88"
+  },
+  {
+   "id": "shape-capture-2-42",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC13AD918265A1BD0B250913FF121314151617",
+   "expected_info": "iOS - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[39 2f] 88 88 98 88 88 88"
+  },
+  {
+   "id": "shape-capture-2-43",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC13AD918265B1BD1B2509C6CE121314151617",
+   "expected_info": "iOS - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[39 2f] 88 88 88 88 98 88"
+  },
+  {
+   "id": "shape-capture-2-44",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC13AD91BAEDB9B5032D09F5D0121314151617",
+   "expected_info": "iOS - MouldKing - MK4.0/MK5.0 Command - Cmd[7d] ID[39 2f] b0 00 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-45",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC03AD918A6DB9B51144D51213141516171819",
+   "expected_info": "iOS - MouldKing - MK6.0 Connect - Cmd[6d] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-46",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0FAD918F6DB9B5032D15B422121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[1] Command - Cmd[61] ID[39 2f] 85 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-47",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0FAD91BB6DB9B5032D15889B121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[1] Command - Cmd[61] ID[39 2f] b1 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-48",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0FAD91DD6DB9B5032D15C067121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[1] Command - Cmd[61] ID[39 2f] d7 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-49",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0FAD91E16DB9B5032D151000121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[1] Command - Cmd[61] ID[39 2f] eb 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-50",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0CAD918F6DB9B5032D164664121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[2] Command - Cmd[62] ID[39 2f] 85 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-51",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0CAD91A66DB9B5032D16FC46121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[2] Command - Cmd[62] ID[39 2f] ac 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-52",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0CAD91DA6DB9B5032D162AE6121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[2] Command - Cmd[62] ID[39 2f] d0 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-53",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0CAD91E86DB9B5032D16DB07121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[2] Command - Cmd[62] ID[39 2f] e2 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-54",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0DAD918F6DB9B5032D17E859121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[3] Command - Cmd[63] ID[39 2f] 85 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-55",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0DAD91A16DB9B5032D174ABC121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[3] Command - Cmd[63] ID[39 2f] ab 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-56",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0DAD91D96DB9B5032D17EA73121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[3] Command - Cmd[63] ID[39 2f] d3 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-57",
+   "pdu_header": "40",
+   "ad": "02011A1B03F908492247BAC4BC0DAD91EC6DB9B5032D170355121314151617",
+   "expected_info": "iOS - MouldKing - MK6.0[3] Command - Cmd[63] ID[39 2f] e6 80 80 80 80 80"
+  },
+  {
+   "id": "shape-capture-2-58",
+   "pdu_header": "40",
+   "ad": "02011A020A0C1503F908492247BAC4BCCAAD918A6DB935D855001213",
+   "expected_info": "iOS - PowerBox - Connect Cmd[a4] ID[39 2f]"
+  },
+  {
+   "id": "shape-capture-2-59",
+   "pdu_header": "40",
+   "ad": "02011A020A0C1503F908492247BAC4BC2EAD919AED39353C803A1213",
+   "expected_info": "iOS - PowerBox - Command Cmd[40] ID[39 2f] 90 00 00 00"
+  },
+  {
+   "id": "shape-capture-2-60",
+   "pdu_header": "40",
+   "ad": "02011A020A0C1503F908492247BAC4BC2EAD91B95E39353C8C031213",
+   "expected_info": "iOS - PowerBox - Command Cmd[40] ID[39 2f] b3 b3 00 00"
+  },
+  {
+   "id": "shape-capture-2-61",
+   "pdu_header": "40",
+   "ad": "02011A020A0C1503F908492247BAC4BC2EAD91DF3839353CD94B1213",
+   "expected_info": "iOS - PowerBox - Command Cmd[40] ID[39 2f] d5 d5 00 00"
+  },
+  {
+   "id": "shape-capture-2-62",
+   "pdu_header": "40",
+   "ad": "02011A020A0C1503F908492247BAC4BC2EAD91EC0B39353CFBEB1213",
+   "expected_info": "iOS - PowerBox - Command Cmd[40] ID[39 2f] e6 e6 00 00"
+  }
+ ]
+}

@@ -43,15 +43,15 @@ public class DissectionToolTests
     }
 
     [Fact]
-    public async Task ToolListKeepsTheOriginalSixteenAndAppendsThree()
+    public async Task ToolListKeepsTheOriginalSixteenAndAppendsTheDissectionTools()
     {
         await using var rig = await EngineRig.CreateAsync();
         var d = Dispatcher(rig);
         var reply = await d.HandleMessageAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = "tools/list" }, CancellationToken.None);
         var names = reply!["result"]!["tools"]!.AsArray().Select(t => t!["name"]!.GetValue<string>()).ToList();
-        Assert.Equal(19, names.Count);
+        Assert.Equal(21, names.Count);
         Assert.Equal(Tools.Build().Select(t => t.Name), names.Take(16));
-        Assert.Equal(["dissect_frame", "get_connections", "get_gatt_map"], names.Skip(16));
+        Assert.Equal(["dissect_frame", "get_connections", "get_gatt_map", "get_decoded_frames", "export_decoded"], names.Skip(16));
     }
 
     [Fact]
@@ -130,5 +130,103 @@ public class DissectionToolTests
         await using var rig = await EngineRig.CreateAsync();
         var (status, _) = await Call(Dispatcher(rig), "status");
         Assert.NotNull(status["dissect"]);
+    }
+
+    [Fact]
+    public async Task GetDecodedFramesFiltersWithTheDisplayFilter()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var d = Dispatcher(rig);
+        var (answer, isError) = await Call(d, "get_decoded_frames", new JsonObject { ["dfilter"] = "att.opcode == 0x1B", ["limit"] = 100 });
+        Assert.False(isError, answer.ToJsonString());
+        var frames = answer["frames"]!.AsArray();
+        Assert.NotEmpty(frames);
+        Assert.All(frames, f => Assert.Contains("Notification", f!["summary"]!.GetValue<string>()));
+        Assert.False(answer["truncated"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task GetDecodedFramesBoundsTheScanAndContinuesWithNextSeq()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var d = Dispatcher(rig);
+        var (first, _) = await Call(d, "get_decoded_frames", new JsonObject { ["max_scan"] = 20, ["limit"] = 100 });
+        Assert.Equal(20, first["scanned"]!.GetValue<int>());
+        Assert.True(first["truncated"]!.GetValue<bool>());
+        var (second, _) = await Call(d, "get_decoded_frames", new JsonObject { ["max_scan"] = 20, ["limit"] = 100, ["since"] = first["next_seq"]!.GetValue<long>() });
+        Assert.True(second["frames"]![0]!["seq"]!.GetValue<long>() > first["next_seq"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public async Task GetDecodedFramesNewestOrderReturnsTheLastMatches()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var (answer, _) = await Call(Dispatcher(rig), "get_decoded_frames", new JsonObject { ["order"] = "desc", ["limit"] = 3, ["dfilter"] = "proto == \"att\"" });
+        var seqs = answer["frames"]!.AsArray().Select(f => f!["seq"]!.GetValue<long>()).ToList();
+        Assert.Equal(3, seqs.Count);
+        Assert.Equal(seqs.OrderByDescending(x => x), seqs);
+    }
+
+    [Fact]
+    public async Task BadDisplayFilterIsAToolErrorWithPositionAndHint()
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        var (answer, isError) = await Call(Dispatcher(rig), "get_decoded_frames", new JsonObject { ["dfilter"] = "att.opcod == 1" });
+        Assert.True(isError);
+        Assert.Contains("did you mean 'att.opcode'", answer["error"]!.GetValue<string>());
+        Assert.Contains("position 0", answer["error"]!.GetValue<string>());
+        Assert.NotNull(answer["hint"]);
+    }
+
+    [Theory]
+    [InlineData("jsonl", ".jsonl")]
+    [InlineData("text", ".txt")]
+    [InlineData("csv", ".csv")]
+    public async Task ExportDecodedWritesTheSummariesToTheRecordingsFolder(string format, string extension)
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var (answer, isError) = await Call(Dispatcher(rig), "export_decoded", new JsonObject { ["name"] = "dec", ["format"] = format, ["dfilter"] = "att.opcode == 0x1B" });
+        Assert.False(isError, answer.ToJsonString());
+        var file = answer["file"]!.GetValue<string>();
+        Assert.EndsWith(extension, file);
+        Assert.Equal(rig.Dir, Path.GetDirectoryName(answer["path"]!.GetValue<string>()));
+        var lines = File.ReadAllLines(answer["path"]!.GetValue<string>());
+        Assert.Equal(answer["frames"]!.GetValue<int>() + (format == "csv" ? 1 : 0), lines.Length);
+        Assert.All(lines.Skip(format == "csv" ? 1 : 0), l => Assert.Contains("Notification", l));
+    }
+
+    [Theory]
+    [InlineData("../evil")]
+    [InlineData("a/b")]
+    [InlineData("")]
+    public async Task ExportDecodedRejectsUnsafeNames(string name)
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        var (answer, isError) = await Call(Dispatcher(rig), "export_decoded", new JsonObject { ["name"] = name });
+        Assert.True(isError);
+        Assert.Contains("name must be", answer["error"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task ExportDecodedLeavesNoPartialFileWhenCancelled()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        Assert.ThrowsAny<OperationCanceledException>(() => BleSnifferStudio.Dissection.DecodedExport.Write(rig.Engine, rig.Engine.Dissection!,
+            BleSnifferStudio.SystemClock.Instance, "cut", "text", null, null, 0, 1000, 1000, cts.Token));
+        Assert.Empty(Directory.GetFiles(rig.Dir, "cut-*"));
+    }
+
+    [Fact]
+    public async Task ExportDecodedStopsAtTheFrameLimitAndSaysSo()
+    {
+        await using var rig = await RigWithConnectionAsync();
+        var (answer, isError) = await Call(Dispatcher(rig), "export_decoded", new JsonObject { ["name"] = "few", ["format"] = "text", ["limit"] = 3 });
+        Assert.False(isError, answer.ToJsonString());
+        Assert.Equal(3, File.ReadAllLines(answer["path"]!.GetValue<string>()).Length);
+        Assert.True(answer["truncated"]!.GetValue<bool>());
+        Assert.False(answer["byte_limit_reached"]!.GetValue<bool>());
+        Assert.Empty(Directory.GetFiles(rig.Dir, "*.part"));
     }
 }

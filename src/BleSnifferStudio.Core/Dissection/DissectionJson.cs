@@ -143,4 +143,13 @@ public static class DissectionJson
 
         return names;
     }
+
+    /// <summary>
+    /// The flags of a frame that say its content may not be certain (warning, inferred, malformed, truncated, encrypted).
+    /// Summaries that leave the tree (packet list, export, MQTT) carry them so a doubtful value is never shown as certain.
+    /// </summary>
+    public static string[] Doubts(NodeFlags flags) =>
+        [.. Enum.GetValues<NodeFlags>()
+            .Where(f => f is NodeFlags.Warning or NodeFlags.Inferred or NodeFlags.Malformed or NodeFlags.Truncated or NodeFlags.Encrypted && (flags & f) != 0)
+            .Select(f => f.ToString().ToLowerInvariant())];
 }

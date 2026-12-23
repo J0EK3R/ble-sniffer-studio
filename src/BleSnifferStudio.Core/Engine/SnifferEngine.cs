@@ -80,7 +80,7 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         _buffer = new FrameBuffer(options.BufferFrames);
         _recorder = new Recorder(options.RecordDir, _clock, options.Application);
         _startedUs = _clock.NowUs();
-        _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log) : null;
+        _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log, options.DissectorModules) : null;
         Link = new DongleLink(opener, portSelector, OnLine, _clock,
             new DongleLinkOptions { RetryInitial = options.RetryInitial, RetryMax = options.RetryMax }, _log)
         {
@@ -595,6 +595,16 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         var chosen = matches.Take(limit).ToList();
         var next = matches.Count > limit ? chosen[^1].Seq : lastSeq;
         return new FramesResult(chosen, next, lastSeq, oldestSeq, gap, matches.Count);
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<Frame> GetFrameWindow(long since, int max, out long lastSeq)
+    {
+        lock (_gate)
+        {
+            lastSeq = _buffer.LastSeq;
+            return _buffer.Since(since, max);
+        }
     }
 
     /// <summary>

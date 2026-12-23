@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Vendor protocol dissectors (advertising based controllers). Depends on Core only; the host plugs the module in. -->
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BleSnifferStudio.Dissectors.Tests" />
+  </ItemGroup>
+</Project>
