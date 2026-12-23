@@ -46,3 +46,38 @@ public sealed class FallbackTests
         Assert.Equal("boom", DesktopApp.Describe(new Exception("boom")));
     }
 }
+
+public sealed class WatchdogTests
+{
+    /// <summary>
+    /// Without the UI the message is written once, names the docs and the address, and carries no login code.
+    /// </summary>
+    [Fact]
+    public async Task SilentWindowGetsOneMessageWithoutLoginCode()
+    {
+        var lines = new List<string>();
+        await WindowWatchdog.Start(new WindowHealth(), StartupLog.None, "http://127.0.0.1:8780/", TimeSpan.FromMilliseconds(20), lines.Add, CancellationToken.None);
+        var message = Assert.Single(lines);
+        Assert.Contains("docs/linux.md", message);
+        Assert.Contains("http://127.0.0.1:8780/", message);
+        Assert.DoesNotContain("code=", message);
+        Assert.DoesNotContain("http://127.0.0.1:8780/login", message);
+    }
+
+    /// <summary>
+    /// A rendered UI or a closed window means silence; without a listener the message has no address.
+    /// </summary>
+    [Fact]
+    public async Task RenderedOrClosedMeansSilence()
+    {
+        var lines = new List<string>();
+        var health = new WindowHealth();
+        health.MarkRendered();
+        await WindowWatchdog.Start(health, StartupLog.None, null, TimeSpan.FromMilliseconds(20), lines.Add, CancellationToken.None);
+        using var closed = new CancellationTokenSource();
+        closed.Cancel();
+        await WindowWatchdog.Start(new WindowHealth(), StartupLog.None, null, TimeSpan.FromSeconds(30), lines.Add, closed.Token);
+        Assert.Empty(lines);
+        Assert.DoesNotContain("web UI is at", WindowWatchdog.Message(null));
+    }
+}

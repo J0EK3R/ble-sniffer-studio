@@ -40,10 +40,9 @@ public sealed class PackagingFileTests
         Assert.Equal(version, PlistValue(plist, "CFBundleShortVersionString"));
         Assert.Equal(version, PlistValue(plist, "CFBundleVersion"));
         Assert.Equal("true", PlistValue(plist, "NSHighResolutionCapable"));
-        // the bundle executable is the launcher, which starts the program the project builds
-        Assert.Equal("ble-sniffer-studio", PlistValue(plist, "CFBundleExecutable"));
+        // the bundle executable is the program the project builds (no launcher: the Dock needs a real bundle executable)
         var assembly = (string)XDocument.Load(Path.Combine(root, "src", "BleSnifferStudio.App.MacOS", "BleSnifferStudio.App.MacOS.csproj")).Descendants("AssemblyName").Single();
-        Assert.Contains("Resources/app/" + assembly, File.ReadAllText(Path.Combine(root, "packaging", "macos", "launcher.sh")));
+        Assert.Equal(assembly, PlistValue(plist, "CFBundleExecutable"));
     }
 
     /// <summary>

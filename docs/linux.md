@@ -36,8 +36,34 @@ can grab the port for a few seconds: the udev rule of the [headless package](ras
 | Copy to clipboard | `wl-copy` (Wayland), `xclip` or `xsel` (X11); install one of them. Without a tool the UI shows the text to copy by hand |
 | UF2 drive of the firmware update | found if your desktop mounts it below `/media/<user>` or `/run/media/<user>`; otherwise copy the file by hand ([firmware-update.md](firmware-update.md)) |
 
+## Blank window on Ubuntu 24.04 (AppArmor and user namespaces)
+
+**Symptom:** the window opens (white or empty) but the UI never appears; no error, so the browser fallback does not start either. After about 20 seconds the app
+prints a message that names this section (and the startup log gets a `watchdog:` line). The web view of WebKitGTK runs its pages in a sandbox (bubblewrap) that needs
+an unprivileged *user namespace*; Ubuntu 24.04 restricts that by default (`kernel.apparmor_restrict_unprivileged_userns=1`). Check with
+`sysctl kernel.apparmor_restrict_unprivileged_userns` and `journalctl -k | grep -i apparmor | grep -i userns`.
+
+**Remedies, best first. All of them are untested on a real Ubuntu desktop** (CI covers the sysctl route only):
+
+1. *AppArmor profile for the app* (keeps the restriction for everything else). Save as `/etc/apparmor.d/ble-sniffer-studio` and adjust the path, then
+   `sudo apparmor_parser -r /etc/apparmor.d/ble-sniffer-studio`:
+   ```
+   abi <abi/4.0>,
+   include <tunables/global>
+   profile ble-sniffer-studio /home/YOU/ble-sniffer-studio/ble-sniffer-studio-app flags=(unconfined) {
+     userns,
+   }
+   ```
+   If the page stays blank, the restriction may hit `/usr/bin/bwrap` itself; Ubuntu ships a profile for it in newer releases (`apparmor-profiles`), or add the same kind of profile for `/usr/bin/bwrap`.
+2. *Allow user namespaces system wide:* `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (persist in `/etc/sysctl.d/`). The sandbox stays on; every program may then create user namespaces.
+3. *Do not use the window:* run the headless program and a browser ([raspberry-pi.md](raspberry-pi.md), [lan-access.md](lan-access.md)); the app also keeps its web UI running after the message.
+
+`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` switches the sandbox off; the app never sets it and it is not recommended.
+
+**Finding in CI:** SEE_FINDING
+
 ## Troubleshooting
 
-- Blank or black window in a virtual machine or without GPU: `WEBKIT_DISABLE_COMPOSITING_MODE=1 ./ble-sniffer-studio-app`.
+- Blank window on Ubuntu 24.04: see the section above. Blank or black window in a virtual machine or without GPU: `WEBKIT_DISABLE_COMPOSITING_MODE=1 ./ble-sniffer-studio-app`.
 - `--startup-log /tmp/studio.log` writes the milestones (`window-shown`, `webview-initialized`, `ui-rendered`) and errors; send it with a bug report.
 - Menu entry: copy `ble-sniffer-studio.desktop` to `~/.local/share/applications/` and set `Exec=` to the full path (the icon is `app-icon.png`).

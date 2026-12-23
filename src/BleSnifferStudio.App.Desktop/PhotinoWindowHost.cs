@@ -26,7 +26,9 @@ public static class PhotinoWindowHost
     {
         var builder = PhotinoBlazorAppBuilder.CreateDefault();
         studio.AddDesktopServices(builder.Services); // StudioContext and the settings state of this window
+        var health = new WindowHealth();
         builder.Services.AddSingleton(log);
+        builder.Services.AddSingleton(health);
         builder.RootComponents.Add<DesktopRoot>("#app");
 
         var app = builder.Build(); // creates the native window object: a missing library fails here
@@ -40,7 +42,12 @@ public static class PhotinoWindowHost
         }
 
         dialogs.Attach(window);
-        window.WindowCreated += (_, _) => log.Write("window-shown");
+        using var windowOpen = CancellationTokenSource.CreateLinkedTokenSource(stop); // cancelled when the window is gone
+        window.WindowCreated += (_, _) =>
+        {
+            log.Write("window-shown");
+            _ = WindowWatchdog.Start(health, log, BrowserUrl(studio), WindowWatchdog.DefaultTimeout, Console.Error.WriteLine, windowOpen.Token);
+        };
         // the first message of the page is the Blazor start handshake: the web view is up and runs our script
         var first = 0;
         window.WebMessageReceived += (_, _) =>
@@ -56,5 +63,11 @@ public static class PhotinoWindowHost
         {
             app.Run(); // blocks until the window is closed
         }
+
+        windowOpen.Cancel();
     }
+
+    // The address of the web UI of this process without any login code; null without a listener.
+    private static string? BrowserUrl(StudioApp studio) =>
+        studio.Port == 0 || studio.Context.Info.McpUrl is not { } mcp ? null : new Uri(mcp).GetLeftPart(UriPartial.Authority) + "/";
 }

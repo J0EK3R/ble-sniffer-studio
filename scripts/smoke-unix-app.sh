@@ -4,13 +4,13 @@
 # Usage: smoke-unix-app.sh APP_BINARY [--xvfb] [--screenshot FILE.png]
 #   APP_BINARY          the ble-sniffer-studio-app executable (inside the unpacked tarball or the .app bundle)
 #   --xvfb              run it on a private virtual X display (Xvfb :NN); needs the programs Xvfb and, for --screenshot, import (ImageMagick)
-#   --content DIR       the folder with wwwroot (default: the folder of APP_BINARY; for the macOS bundle Contents/Resources/app)
+#   --content DIR       the folder with wwwroot (default: the folder of APP_BINARY)
 #   --screenshot FILE   save a screenshot of the display once the UI is rendered (an artifact for looking at, not a check)
 #
 # Waits for /healthz and for the startup-log milestones window-shown, webview-initialized and ui-rendered (see StartupLog: ui-rendered
 # means the navigation bar of the shared layout is in the page, so a white window cannot pass), then sends SIGTERM and expects exit code 0
 # within 20 s. Exit 1 on any failure, with the startup log and the output of the app printed. The settings of the run live in a throw-away
-# directory; port 8780 (the MCP default) must be free.
+# directory; SMOKE_TIMEOUT (seconds, default 90) limits the wait for the UI; port 8780 (the MCP default) must be free.
 
 set -eu
 
@@ -71,7 +71,7 @@ pids="$pids $app_pid"
 
 logged() { grep -q "$1" "$log"; }
 
-deadline=$(( $(date +%s) + 90 ))
+deadline=$(( $(date +%s) + ${SMOKE_TIMEOUT:-90} ))
 healthy=0
 while :; do
     kill -0 "$app_pid" 2>/dev/null || fail "app exited early"

@@ -15,5 +15,7 @@ For a Raspberry Pi without a screen use the headless package ble-sniffer-studio-
 Serial access:  the dongle needs your user in the group dialout (sudo usermod -aG dialout $USER, then log in again) or the udev rule
 from the headless package.  Blank window on a virtual machine: start with WEBKIT_DISABLE_COMPOSITING_MODE=1.
 
+Blank window on Ubuntu 24.04 (AppArmor restricts user namespaces, the web view sandbox cannot start): see docs/linux.md, section "Blank window".
+
 Menu entry (optional): copy ble-sniffer-studio.desktop to ~/.local/share/applications/ and set Exec= to the full path of ble-sniffer-studio-app.
 Documentation: https://github.com/J0EK3R/ble-sniffer-studio/blob/main/docs/linux.md
