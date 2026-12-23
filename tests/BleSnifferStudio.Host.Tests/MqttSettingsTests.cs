@@ -84,7 +84,8 @@ public sealed class MqttSettingsTests : IAsyncLifetime
         Assert.True(on.Ok, on.Message);
         Assert.Empty(on.Restart);
         Assert.True(await Polling.UntilAsync(() => Seen("two/live/availability", "online")));
-        Assert.True((await rig.CallAsync("status")).Payload["mqtt"]!["connected"]!.GetValue<bool>()); // MCP follows the new publisher
+        // MCP follows the new publisher (the broker sees the message slightly before the client reports itself connected)
+        Assert.True(await Polling.UntilAsync(() => rig.App.Context.MqttStatus!()?["connected"]?.GetValue<bool>() == true));
 
         var moved = await service.SaveAsync(Values(("mqtt.prefix", "three")), false);
         Assert.True(moved.Ok, moved.Message);
