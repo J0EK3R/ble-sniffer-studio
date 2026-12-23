@@ -99,7 +99,7 @@ internal sealed class HaBridge
         private readonly HaState _state;
         private HaIdentity _identity;
         private Task? _commandTask;
-        private long _lastBirthUs = long.MinValue;
+        private long _lastBirthUs = long.MinValue / 2; // far in the past, and subtracting from it cannot overflow
         private long _republishAtUs = long.MinValue;
 
         internal HaSession(HaBridge bridge, IMqttConnection connection, CancellationToken stop)
