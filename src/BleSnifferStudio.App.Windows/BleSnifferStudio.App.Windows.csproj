@@ -2,7 +2,7 @@
   <!-- Windows start project: a WPF window that shows the shared Razor UI in a BlazorWebView (WebView2) and runs the
        same application host as the CLI, so MCP stays available while the window is open. -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <RootNamespace>BleSnifferStudio.App.Windows</RootNamespace>
