@@ -83,9 +83,13 @@ window.studio = {
     if (input) { input.value = ''; }
   },
   // Moves the focus to an element by id and scrolls it into view (the settings page takes the operator to a faulty setting).
+  // Returns false when there is no such element (yet).
   focus: function (id) {
     var el = document.getElementById(id);
-    if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+    if (!el) { return false; }
+    el.scrollIntoView({ block: 'center' });
+    el.focus();
+    return true;
   },
   // Settings tree: catches the keys of an ARIA tree before the browser acts on them (scrolling, page keys) and hands them to the
   // component. Called once per tree element; other keys are left alone.

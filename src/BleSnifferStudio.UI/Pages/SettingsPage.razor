@@ -12,26 +12,36 @@
         <button type="button" class="topics-toggle" aria-expanded="@(_panelOpen ? "true" : "false")" aria-controls="settings-tree-panel" @onclick="() => _panelOpen = !_panelOpen">
             Topics: <b>@Breadcrumb</b>
         </button>
+        <SearchBox Query="@View.Query" OnlyChanged="View.OnlyChanged" Active="View.Filtering" QueryChanged="QueryChangedAsync" OnlyChangedChanged="OnlyChangedAsync" OnClear="ClearSearch" />
+        @if (View.Filtering)
+        {
+            <p class="found muted" id="search-count" role="status">@CountText</p>
+        }
         <div id="settings-tree-panel" class="tree-panel @(_panelOpen ? "open" : "")">
-            <SettingsTreeView Selected="@_node" HealthOf="HealthOf" />
+            <SettingsTreeView Selected="@_node" HealthOf="HealthOf" Hits="@_result?.CountsByNode" />
         </div>
     </aside>
     <div class="settings-content">
         <div class="settings-main">
-            @if (_node.IsLeaf)
+            @if (_result is { Count: 0 })
             {
-                <SettingsLeaf Node="@_node" HeadingLevel="2" @key="_node.Path" />
+                <p id="search-none">No settings found.</p>
+                <button type="button" id="search-clear-all" @onclick="ClearSearch">Clear search</button>
+            }
+            else if (_node.IsLeaf)
+            {
+                <SettingsLeaf Node="@_node" HeadingLevel="2" Filter="@_result?.For(_node)" @key="_node.Path" />
             }
             else
             {
                 <h2>@_node.Title <HelpLink Topic="@_node.HelpTopic" Caption="@_node.Title" /></h2>
-                @foreach (var leaf in SettingsTree.LeavesBelow(_node))
+                @foreach (var leaf in SettingsTree.LeavesBelow(_node).Where(l => _result is null || _result.For(l) is not null))
                 {
-                    <SettingsLeaf Node="@leaf" @key="leaf.Path" />
+                    <SettingsLeaf Node="@leaf" Filter="@_result?.For(leaf)" @key="leaf.Path" />
                 }
             }
         </div>
-        <SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="0" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
+        <SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="OutsideFilter" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
     </div>
 </div>
 
@@ -39,6 +49,16 @@
     private SettingsNode _node = SettingsTree.Default;
     private bool _panelOpen;
     private Dictionary<string, SettingsHealthMark?> _health = [];
+    private SearchResult? _result; // the matches of the active search, null = no search
+
+    private string CountText => _result is null ? "" : _result.Count == 0 ? "No settings found."
+        : $"{_result.Count} {(_result.Count == 1 ? "setting" : "settings")} found in {_result.TopicCount} {(_result.TopicCount == 1 ? "topic" : "topics")}";
+
+    // Changed settings, entries and password that the active filter hides (the bar counts them too).
+    private int OutsideFilter => _result is null ? 0
+        : SettingsCatalog.Fields.Count(f => Draft.IsDirty(f.Id) && !_result.Hits.Any(h => h.FieldId == f.Id))
+          + (Draft.EntriesDirty && !_result.Hits.Any(h => h.Card == SpecialCard.DongleList) ? 1 : 0)
+          + (Draft.PasswordDirty && !_result.Hits.Any(h => h.Card == SpecialCard.MqttPassword) ? 1 : 0);
     private string? _focusId;
 
     protected override int RefreshMs => 2000;
@@ -53,6 +73,10 @@
         Draft.EnsureLoaded();
         Draft.Changed += OnDraftChanged;
         LoadHealth();
+        if (View.Filtering)
+        {
+            RunSearch(); // the search of an earlier visit in this tab
+        }
     }
 
     // The address names the node; an unknown address goes back to /settings. The node and its parent are opened in the tree.
@@ -66,6 +90,14 @@
         }
 
         _node = node;
+        // a search shows only nodes with matches: a node without any leads to the first one that has
+        if (_result is { Count: > 0 } && !_result.CountsByNode.ContainsKey(node.Path))
+        {
+            var first = SettingsTree.All.First(n => _result.CountsByNode.ContainsKey(n.Path));
+            Nav.NavigateTo("settings/" + first.Path, replace: true);
+            _node = node = first;
+        }
+
         View.Expanded.Add((SettingsTree.Parent(node) ?? node).Path);
         _panelOpen = false; // choosing a topic closes the panel of a narrow window
     }
@@ -98,7 +130,10 @@
         if (_focusId is { } id)
         {
             _focusId = null;
-            await JS.InvokeVoidAsync("studio.focus", id);
+            if (!await JS.InvokeAsync<bool>("studio.focus", id))
+            {
+                _focusId = id; // the element is not there yet (the topic is still opening): try after the next render
+            }
         }
     }
 
@@ -127,13 +162,20 @@
         (View.Message, View.MessageOk) = (message, false);
         if (id is not null && Target(id) is { } target)
         {
+            var wasFiltering = View.Filtering;
+            if (wasFiltering)
+            {
+                ClearSearch(); // the setting must be visible
+                (View.Message, View.MessageOk) = (message + " The filter was cleared to show the setting.", false);
+            }
+
             if (target.Advanced)
             {
                 View.AdvancedOpen.Add(target.Leaf.Path);
             }
 
             _focusId = target.ElementId;
-            if (!SettingsTree.LeavesBelow(_node).Contains(target.Leaf))
+            if (wasFiltering || !SettingsTree.LeavesBelow(_node).Contains(target.Leaf))
             {
                 Nav.NavigateTo("settings/" + target.Leaf.Path); // the setting is on another topic: open it
             }
@@ -154,6 +196,56 @@
         }
 
         return SettingsTree.NodeOfField(id) is { } leaf ? (leaf, "f-" + id, SettingsCatalog.Fields.First(f => f.Id == id).Advanced) : null;
+    }
+
+    // The search text changed (after the pause).
+    private void QueryChangedAsync(string text)
+    {
+        BeginSearch();
+        View.Query = text;
+        EndOrRunSearch();
+    }
+
+    private void OnlyChangedAsync(bool on)
+    {
+        BeginSearch();
+        View.OnlyChanged = on;
+        EndOrRunSearch();
+    }
+
+    // Remembers the node that was open before the search started.
+    private void BeginSearch() => View.NodeBeforeSearch ??= _node.Path;
+
+    // Runs the search, or ends it when nothing is left to filter by.
+    private void EndOrRunSearch()
+    {
+        if (!View.Filtering)
+        {
+            ClearSearch();
+            return;
+        }
+
+        RunSearch();
+        if (_result is { Count: > 0 } && !_result.CountsByNode.ContainsKey(_node.Path))
+        {
+            Nav.NavigateTo("settings/" + SettingsTree.All.First(n => _result.CountsByNode.ContainsKey(n.Path)).Path, replace: true);
+        }
+    }
+
+    private void RunSearch() => _result = SettingsSearch.Run(View.Query, View.OnlyChanged, f => Draft.Get(f.Id), Draft.Entries.Count > 0);
+
+    // Ends the search and goes back to the node that was open before it.
+    private void ClearSearch()
+    {
+        (View.Query, View.OnlyChanged, _result) = ("", false, null);
+        if (View.NodeBeforeSearch is { } back)
+        {
+            View.NodeBeforeSearch = null;
+            if (back != _node.Path)
+            {
+                Nav.NavigateTo("settings/" + back);
+            }
+        }
     }
 
     private void DiscardAsync()
