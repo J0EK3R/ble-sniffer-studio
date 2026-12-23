@@ -93,3 +93,21 @@ In the config file set `[mqtt] enabled = true`, `host = "<broker>"` (credentials
 
 Configure, change the dwell time, "Save as startup configuration". Expected: `%APPDATA%\...\config.toml` (or the
 file in the working directory) contains `[sniffer.initial]`; an existing file is kept as `.bak`.
+
+## 11. Firmware update (real dongle)
+
+Needs a firmware release (or pre-release) of the firmware repository. Nothing of this has been run on hardware yet.
+
+1. Dongle with firmware 2.1.0 (no bootloader command): Settings, card Firmware, "Check for updates" (2.2.0 pre-release only with "Offer pre-releases"), Download,
+   Flash..., Flash now. Expected: the guided step appears, press the button, the drive is found by `INFO_UF2.TXT`, the copy works, the dongle returns, the table
+   shows the new version, the capture state is as before.
+2. Dongle with firmware 2.2.0: flash 2.2.0 again (or a later pre-release) without touching the button: the command path. Note the time of each phase. If the
+   dongle only restarts without a drive, the card must ask for the button.
+3. Windows reports an error at the end of the copy (the drive vanishes while the file is closed)? It must not show "interrupted" for a complete copy.
+4. Drive letter within 15 s (command) / 90 s (button); the COM port returns within 30 s; the same COM number or serial is picked up again.
+5. Two dongles, flash one: the other keeps capturing without lost frames, the drive is the right one; a second dongle in the bootloader is refused.
+6. Unplug during the copy, unplug while waiting for the drive, plug another UF2 board: every case ends in a message of the error table and the dongle is recoverable.
+7. A damaged file (hash, family id, address 0) is refused before any drive is touched; the local `.uf2` file path works (in the Windows window as well: the file
+   chooser is a plain HTML input).
+8. Remote browser on another PC: the card opens after login, check and flash work, the flash happens on the PC with the dongle.
+9. Defender / SmartScreen do not interfere with writing to the drive; listing drives does not hang with a card reader present.

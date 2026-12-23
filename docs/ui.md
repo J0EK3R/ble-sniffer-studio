@@ -54,6 +54,9 @@ desktop window uses the Windows clipboard directly.
 the browser's copy command instead (a selected hidden text field); if even that is refused the text is shown in a
 field for Ctrl+C.
 
+**Firmware card** (Settings, below the card "Firmware updates"): installed firmware per dongle, check for newer releases of the dongle firmware, download, a local
+`.uf2` file, and "Flash..." with a confirmation. The network is used only by the buttons. See [firmware-update.md](firmware-update.md).
+
 **Settings cards.** Every key of the config file is on the page (the file stays an equal alternative): listener
 (MCP, web UI, bind address, port), dongle and capture, MQTT, protocol dissection, logging. Common settings are visible, rare ones are
 under "Advanced". Each setting says whether a change **applies at once** (serial port, MQTT) or **needs a restart**;
