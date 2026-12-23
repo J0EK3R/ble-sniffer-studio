@@ -380,6 +380,11 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             case "max_total_per_s": to.MaxTotalPerS = from.MaxTotalPerS; break;
             case "adv_dedupe_ms": to.AdvDedupeMs = from.AdvDedupeMs; break;
             case "queue_size": to.QueueSize = from.QueueSize; break;
+            case "ha_discovery": to.HaDiscovery = from.HaDiscovery; break;
+            case "ha_control": to.HaControl = from.HaControl; break;
+            case "ha_discovery_prefix": to.HaDiscoveryPrefix = from.HaDiscoveryPrefix; break;
+            case "ha_state_interval_s": to.HaStateIntervalS = from.HaStateIntervalS; break;
+            case "ha_device_name": to.HaDeviceName = from.HaDeviceName; break;
             default: throw new ArgumentOutOfRangeException(nameof(key), key, "unknown MQTT key");
         }
     }

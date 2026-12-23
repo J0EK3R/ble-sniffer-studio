@@ -82,6 +82,9 @@ public static class SettingsCatalog
     /// <summary>Card: MQTT.</summary>
     public const string GroupMqtt = "MQTT";
 
+    /// <summary>Card: Home Assistant (keys of the <c>[mqtt]</c> section with the prefix <c>ha_</c>).</summary>
+    public const string GroupHomeAssistant = "Home Assistant";
+
     /// <summary>Card: logging.</summary>
     public const string GroupLog = "Logging";
 
@@ -137,6 +140,12 @@ public static class SettingsCatalog
         new("mqtt", "max_total_per_s", "Frames per second in total", "Rate limit over all frame topics.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.MaxTotalPerS, true),
         new("mqtt", "adv_dedupe_ms", "Advertising de-duplication (ms)", "Identical advertising frames of one device inside this time are suppressed; 0 = off.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.AdvDedupeMs, true),
         new("mqtt", "queue_size", "Publish queue size", "Frames waiting for the broker.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.QueueSize, true),
+
+        new("mqtt", "ha_discovery", "Show in Home Assistant", "Publish MQTT discovery and a slow state, so the sniffer appears in Home Assistant by itself (needs MQTT above). Off removes the device again.", FieldKind.Bool, ApplyMode.Immediate, GroupHomeAssistant, s => s.Mqtt.HaDiscovery),
+        new("mqtt", "ha_control", "Allow control from Home Assistant", "Home Assistant may start and stop the capture and the recording. Off by default: everybody who can write to the broker could then operate the dongle; protect the broker with a user and access rules.", FieldKind.Bool, ApplyMode.Immediate, GroupHomeAssistant, s => s.Mqtt.HaControl),
+        new("mqtt", "ha_discovery_prefix", "Discovery prefix", "Must match the discovery prefix of the Home Assistant MQTT integration (default homeassistant).", FieldKind.Text, ApplyMode.Immediate, GroupHomeAssistant, s => s.Mqtt.HaDiscoveryPrefix, true),
+        new("mqtt", "ha_state_interval_s", "State interval (s)", "Frames per second and CRC errors are sent at most this often (5 to 3600); changes of the mode or of a switch are sent at once.", FieldKind.Int, ApplyMode.Immediate, GroupHomeAssistant, s => s.Mqtt.HaStateIntervalS, true),
+        new("mqtt", "ha_device_name", "Device name", "Name of the device in Home Assistant; empty: BLE Sniffer <topic id>.", FieldKind.Text, ApplyMode.Immediate, GroupHomeAssistant, s => s.Mqtt.HaDeviceName, true),
 
         new("dissect", "enabled", "Protocol dissection", "Connection tracking, field trees and the dissection tools. Off = exactly the 16 original tools.", FieldKind.Bool, ApplyMode.Restart, GroupDissect, s => s.Dissect.Enabled),
         new("dissect", "mqtt_decoded", "Publish decoded summaries to MQTT", "Also publish <base>/decoded/... (needs MQTT and dissection).", FieldKind.Bool, ApplyMode.Immediate, GroupDissect, s => s.Dissect.MqttDecoded),
