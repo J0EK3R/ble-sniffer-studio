@@ -6,6 +6,48 @@ using BleSnifferStudio.Link;
 namespace BleSnifferStudio.Config;
 
 /// <summary>
+/// One <c>[[sniffer.dongle]]</c> entry: a dongle the application opens. Two or more entries switch the application into
+/// multi dongle mode; without entries one implicit dongle (<c>d1</c>) is built from the <c>[sniffer]</c> keys.
+/// </summary>
+public sealed class DongleSettings
+{
+    /// <summary>
+    /// Short identifier (<c>^[a-z0-9][a-z0-9_-]{0,15}$</c>) used in MCP, MQTT, the UI and recordings.
+    /// </summary>
+    public string Id { get; set; } = "";
+
+    /// <summary>
+    /// Free text shown in the UI.
+    /// </summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>
+    /// USB serial number of the dongle (see <c>--list-ports</c>); identifies it even when the port name changes. Excludes <see cref="Port"/>.
+    /// </summary>
+    public string? Serial { get; set; }
+
+    /// <summary>
+    /// Port name; excludes <see cref="Serial"/>. An entry with neither finds its dongle automatically (at most one entry may).
+    /// </summary>
+    public string? Port { get; set; }
+
+    /// <summary>
+    /// False: configured but not opened.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Start capturing when connected; null = the value of <c>[sniffer] autostart</c>.
+    /// </summary>
+    public bool? Autostart { get; set; }
+
+    /// <summary>
+    /// <c>[sniffer.dongle.initial]</c>: keys of the configure tool, merged over <c>[sniffer.initial]</c>.
+    /// </summary>
+    public JsonObject Initial { get; set; } = [];
+}
+
+/// <summary>
 /// <c>[sniffer]</c> section.
 /// </summary>
 public sealed class SnifferSettings
@@ -39,6 +81,21 @@ public sealed class SnifferSettings
     /// <c>[sniffer.initial]</c>: keys of the configure tool applied at startup.
     /// </summary>
     public JsonObject Initial { get; set; } = [];
+
+    /// <summary>
+    /// <c>[[sniffer.dongle]]</c> entries (empty = the classic single dongle described by the keys above).
+    /// </summary>
+    public List<DongleSettings> Dongles { get; set; } = [];
+
+    /// <summary>
+    /// Window in ms in which the same frame heard by two different dongles counts once (0 = off).
+    /// </summary>
+    public int DedupeWindowMs { get; set; } = 5;
+
+    /// <summary>
+    /// True when two or more dongles are configured (the multi dongle surface of MCP, MQTT and the UI).
+    /// </summary>
+    public bool IsMulti() => Dongles.Count >= 2;
 }
 
 /// <summary>

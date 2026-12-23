@@ -32,6 +32,11 @@ public sealed record DongleSpec(string Id, string Label, ISerialOpener Opener, F
     public JsonObject Initial { get; init; } = [];
 
     /// <summary>
+    /// The serial number of the port the selector chose last (null when unknown); informational.
+    /// </summary>
+    public Func<string?>? SerialProvider { get; init; }
+
+    /// <summary>
     /// The port named in the configuration (null when selected by serial number or automatically); informational.
     /// </summary>
     public string? ConfiguredPort { get; init; }

@@ -88,15 +88,15 @@ public static class CliRunner
             return ExitConfig;
         }
 
-        return await RunAppAsync(settings, options.Simulate, options.Config ?? SettingsLoader.DefaultConfigPath(env) ?? StudioPaths.ConfigFile(env), stderr, stop, started);
+        return await RunAppAsync(settings, options, options.Config ?? SettingsLoader.DefaultConfigPath(env) ?? StudioPaths.ConfigFile(env), stderr, stop, started);
     }
 
     // Starts the application and waits for the stop request.
-    private static async Task<int> RunAppAsync(Settings settings, bool simulate, string? configPath, TextWriter stderr, CancellationToken stop, Action<StudioApp>? started)
+    private static async Task<int> RunAppAsync(Settings settings, CliOptions options, string? configPath, TextWriter stderr, CancellationToken stop, Action<StudioApp>? started)
     {
-        SimulatedDongle? dongle = simulate ? new SimulatedDongle() : null;
-        var studioOptions = new StudioOptions { ConfigPath = configPath, Modules = CliModules(dongle) };
-        await using var traffic = dongle is null ? null : new SimulatedTraffic(dongle);
+        var simulated = options.Simulate ? SimulatedSetup.Create(settings, options.SimulateDongles) : null;
+        var studioOptions = new StudioOptions { ConfigPath = configPath, Modules = CliModules(simulated?.Module) };
+        await using var traffic = simulated;
         var app = new StudioApp(settings, studioOptions);
         try
         {
@@ -138,8 +138,8 @@ public static class CliRunner
     }
 
     // Platform modules of the CLI: log lines also go to stderr; --simulate swaps the real dongle for the simulated one.
-    private static IReadOnlyList<Module> CliModules(SimulatedDongle? dongle) =>
-        dongle is null ? [new CliModule()] : [new CliModule(), new SimulationModule(dongle)];
+    private static IReadOnlyList<Module> CliModules(SimulationModule? simulation) =>
+        simulation is null ? [new CliModule()] : [new CliModule(), simulation];
 
     // Creates a random token file for [mcp] token_file; refuses to overwrite an existing file.
     private static async Task<int> InitTokenAsync(string path, TextWriter stdout, TextWriter stderr)

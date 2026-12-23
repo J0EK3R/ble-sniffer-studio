@@ -58,6 +58,31 @@ public sealed class SimulatedDongle : ISerialOpener
     public string Follow { get; private set; } = "off";
 
     /// <summary>
+    /// Advertising channels the dongle listens on (value of the last accepted <c>bch</c> command; 37, 38, 39 by default).
+    /// </summary>
+    public IReadOnlyList<int> AdvChannels { get; private set; } = [37, 38, 39];
+
+    /// <summary>
+    /// USB serial number the simulated port reports (null = none).
+    /// </summary>
+    public string? Serial { get; init; }
+
+    /// <summary>
+    /// Offset of this dongle's free running clock against the air time, in microseconds (every real dongle has its own).
+    /// </summary>
+    public long ClockOffsetUs { get; init; }
+
+    /// <summary>
+    /// Speed error of this dongle's clock in parts per million (positive = runs fast).
+    /// </summary>
+    public double ClockPpm { get; init; }
+
+    /// <summary>
+    /// The 32 bit device time (wraps like the firmware's counter) this dongle shows at the air time <paramref name="airUs"/>.
+    /// </summary>
+    public long DeviceTime(long airUs) => (long)((airUs + ClockOffsetUs) * (1 + ClockPpm / 1_000_000)) & 0xFFFFFFFFL;
+
+    /// <summary>
     /// Number of successful opens.
     /// </summary>
     public int Opens { get; private set; }
@@ -89,6 +114,8 @@ public sealed class SimulatedDongle : ISerialOpener
             Opens++;
             Mode = "xn297l";
             Running = false;
+            AdvChannels = [37, 38, 39];
+            Follow = "off";
             _session = new SimSession(this);
             return _session;
         }
@@ -221,7 +248,7 @@ public sealed class SimulatedDongle : ISerialOpener
 
                 break;
             case "bch":
-                Xn297l.ParseAdvHop(arg);
+                AdvChannels = Xn297l.ParseAdvHop(arg);
                 break;
             case "brssi":
                 Xn297l.ParseRssi(arg);

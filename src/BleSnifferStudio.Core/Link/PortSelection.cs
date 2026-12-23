@@ -68,6 +68,65 @@ public static class PortSelection
                 + (p.Serial.Length > 0 ? $"  serial {p.Serial}" : "")));
 
     /// <summary>
+    /// True when the port looks like a sniffer dongle: its product string carries the marker or its VID:PID is in the list.
+    /// </summary>
+    public static bool LooksLikeDongle(PortInfo info, IEnumerable<string> usbIds) =>
+        info.Product.Contains(ProductMarker, StringComparison.OrdinalIgnoreCase) || usbIds.Any(i => string.Equals(i, info.UsbId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// What one dongle entry names: a port, a serial number, or neither (automatic).
+    /// </summary>
+    /// <param name="Port">Port name as typed, or null.</param>
+    /// <param name="Serial">USB serial number, or null.</param>
+    public readonly record struct Pin(string? Port, string? Serial);
+
+    /// <summary>
+    /// Port of one dongle of a multi dongle setup: 1. its <c>port</c> as typed, 2. the port whose serial number equals its
+    /// <c>serial</c>, 3. (entry without both) the usual automatic rules over the ports that no other dongle owns or names.
+    /// The result is claimed for <paramref name="dongleId"/>. Throws <see cref="PortException"/> with a text that names the problem.
+    /// </summary>
+    /// <param name="infos">Ports of the machine.</param>
+    /// <param name="own">What this dongle names.</param>
+    /// <param name="usbIds">VID:PID list of the automatic rules.</param>
+    /// <param name="dongleId">The dongle that selects.</param>
+    /// <param name="others">What all other dongles name (their ports and serials are not available to the automatic rules).</param>
+    /// <param name="claims">Port ownership.</param>
+    public static string SelectFor(IReadOnlyList<PortInfo> infos, Pin own, IEnumerable<string> usbIds, string dongleId, IEnumerable<Pin> others, PortClaims claims)
+    {
+        string port;
+        if (!string.IsNullOrEmpty(own.Port))
+        {
+            port = own.Port;
+        }
+        else if (!string.IsNullOrEmpty(own.Serial))
+        {
+            var match = infos.Where(p => string.Equals(p.Serial, own.Serial, StringComparison.OrdinalIgnoreCase)).ToList();
+            port = match.Count switch
+            {
+                1 => match[0].Device,
+                0 => throw new PortException($"no dongle with serial {own.Serial} (ports found: {Describe(infos).Replace("\n", "; ")})"),
+                _ => throw new PortException($"several ports report the serial {own.Serial}:\n{Describe(match)}"),
+            };
+        }
+        else
+        {
+            var reserved = others.ToList();
+            var free = infos.Where(p => !claims.IsClaimedByOther(p.Device, dongleId)
+                && !reserved.Any(o => string.Equals(o.Port, p.Device, StringComparison.OrdinalIgnoreCase)
+                    || (!string.IsNullOrEmpty(o.Serial) && string.Equals(o.Serial, p.Serial, StringComparison.OrdinalIgnoreCase)))).ToList();
+            port = Select(free, null, usbIds);
+        }
+
+        if (claims.IsClaimedByOther(port, dongleId))
+        {
+            throw new PortException($"port {port} is already used by dongle '{claims.OwnerOf(port)}'");
+        }
+
+        claims.Claim(dongleId, port);
+        return port;
+    }
+
+    /// <summary>
     /// Returns the device name of the dongle; throws <see cref="PortException"/> if it cannot be determined.
     /// </summary>
     public static string Select(IReadOnlyList<PortInfo> infos, string? configured, IEnumerable<string> usbIds)

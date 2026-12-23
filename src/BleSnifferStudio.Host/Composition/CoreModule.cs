@@ -16,7 +16,7 @@ namespace BleSnifferStudio.Host.Composition;
 public sealed class ConsoleLogging;
 
 /// <summary>
-/// Registers settings, logging, the activity feed, the default serial access and the single <see cref="SnifferEngine"/>.
+/// Registers settings, logging, the activity feed, the default serial access and the single <see cref="SnifferEngine"/> (which drives one or several dongles).
 /// Platform modules registered later replace <see cref="ISerialOpener"/> and <see cref="IPortEnumerator"/>.
 /// </summary>
 /// <param name="settings">Effective settings.</param>
@@ -38,8 +38,11 @@ public sealed class CoreModule(Settings settings, StudioOptions options) : Modul
         builder.RegisterInstance(new SerialPortOpener()).As<ISerialOpener>().ExternallyOwned();
         builder.RegisterInstance(new SystemPortEnumerator()).As<IPortEnumerator>().ExternallyOwned();
 
+        builder.RegisterType<PortClaims>().AsSelf().SingleInstance();
         builder.Register(c => new EngineOptions
         {
+            DedupeWindowMs = settings.Sniffer.DedupeWindowMs, Ports = c.Resolve<IPortEnumerator>(), UsbIds = settings.Sniffer.UsbIds,
+            Claims = c.Resolve<PortClaims>(),
             BufferFrames = settings.Sniffer.BufferFrames, RecordDir = settings.Sniffer.RecordDir, Dissect = settings.Dissect.Enabled,
             RetryInitial = options.RetryInitial ?? TimeSpan.FromSeconds(2), RetryMax = options.RetryMax ?? TimeSpan.FromSeconds(10),
             DissectorModules = c.Resolve<IEnumerable<Dissection.IDissectorModule>>().ToList(),
@@ -48,10 +51,8 @@ public sealed class CoreModule(Settings settings, StudioOptions options) : Modul
         // Externally owned: the shutdown step below disposes it at its place in the order, never the container.
         builder.Register(c =>
         {
-            var ports = c.Resolve<IPortEnumerator>();
-            return new SnifferEngine(c.Resolve<ISerialOpener>(),
-                () => PortSelection.Select(ports.List(), settings.Sniffer.Port, settings.Sniffer.UsbIds), c.Resolve<EngineOptions>(), null,
-                c.Resolve<ILoggerFactory>().CreateLogger("engine"));
+            var specs = DongleSpecBuilder.Build(settings, c.Resolve<ISerialOpener>(), c.Resolve<IPortEnumerator>(), c.Resolve<PortClaims>());
+            return new SnifferEngine(specs, c.Resolve<EngineOptions>(), null, c.Resolve<ILoggerFactory>().CreateLogger("engine"));
         }).AsSelf().As<ISnifferEngine>().SingleInstance().ExternallyOwned();
         builder.Register(c =>
         {

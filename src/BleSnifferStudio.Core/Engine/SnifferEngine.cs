@@ -39,6 +39,9 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     private readonly string _application;
     private readonly long _startedUs;
     private readonly List<DongleUnit> _units = [];
+    private readonly FrameDeduper? _deduper;
+    private readonly EngineOptions _options;
+    private long _duplicates; // frames dropped because another dongle delivered them first (guarded by _gate)
     private IFrameSubscriber[] _subscribers = [];
     private readonly HashSet<IFrameSubscriber> _failedSubscribers = []; // reader threads only (under the failure lock)
     private TaskCompletionSource _newFrames = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -64,6 +67,8 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
         }
 
         options ??= new EngineOptions();
+        _options = options;
+        Multi = dongles.Count >= 2;
         _clock = clock ?? SystemClock.Instance;
         _log = log ?? NullLogger.Instance;
         _application = options.Application;
@@ -71,9 +76,16 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
         _recorder = new Recorder(options.RecordDir, _clock, options.Application);
         _startedUs = _clock.NowUs();
         _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log, options.DissectorModules) : null;
-        foreach (var spec in dongles.Where(d => d.Enabled))
+        var enabled = dongles.Where(d => d.Enabled).ToList();
+        foreach (var spec in enabled)
         {
-            _units.Add(new DongleUnit(spec, this, options, _clock, _log, _dissection?.CreateAnalyzer(), new Decoder()));
+            // several dongles: each one gets its own analyzer (the "followed connection" is per dongle) and a drift tracking timebase
+            _units.Add(new DongleUnit(spec, this, options, _clock, _log, _dissection?.CreateAnalyzer(Multi ? spec.Id : null), new Decoder(align: enabled.Count >= 2)));
+        }
+
+        if (enabled.Count >= 2 && options.DedupeWindowMs > 0)
+        {
+            _deduper = new FrameDeduper(options.DedupeWindowMs);
         }
 
         Dongles = dongles;
@@ -83,6 +95,11 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     /// Id of the dongle of the classic single-dongle setup.
     /// </summary>
     public const string DefaultDongleId = "d1";
+
+    /// <summary>
+    /// True when two or more dongles are configured (enabled or not): the multi dongle surface is in use.
+    /// </summary>
+    public bool Multi { get; }
 
     /// <summary>
     /// All configured dongles, enabled or not, in configuration order.
@@ -122,17 +139,34 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     public DongleLink Link => Primary.Link;
 
     /// <summary>
-    /// True while the (primary) dongle is capturing.
+    /// True while any dongle is capturing.
     /// </summary>
-    public bool Running => Primary.Running;
+    public bool Running => _units.Any(u => u.Running);
 
     /// <summary>
-    /// True once the (primary) dongle is connected and the on-connect apply has finished (successfully or not).
+    /// True once every enabled dongle is connected and its on-connect apply has finished (successfully or not).
     /// </summary>
-    public bool Settled => Primary.Settled;
+    public bool Settled => _units.All(u => u.Settled);
 
-    /// <inheritdoc />
-    public string LinkState => Link.State;
+    /// <summary>
+    /// Link state of the application: that of the dongle with one dongle; with several <c>connected</c> (all), <c>partial</c>
+    /// (some), <c>released</c> (all released) or <c>disconnected</c> (none).
+    /// </summary>
+    public string LinkState => AggregateState(_units.Select(u => u.Link.State).ToList());
+
+    // The combined state of several links.
+    private static string AggregateState(IReadOnlyList<string> states)
+    {
+        if (states.Count == 1)
+        {
+            return states[0];
+        }
+
+        var connected = states.Count(s => s == LinkStates.Connected);
+        return connected == states.Count ? LinkStates.Connected
+            : connected > 0 ? "partial"
+            : states.All(s => s == LinkStates.Released) ? LinkStates.Released : LinkStates.Disconnected;
+    }
 
     /// <inheritdoc />
     public string RecordDir => _recorder.Directory;
@@ -158,9 +192,24 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
 
     object IUnitHost.Gate => _gate;
 
-    bool IUnitHost.Multi => false;
+    bool IUnitHost.Multi => Multi;
 
-    void IUnitHost.Ingest(DongleUnit unit, Frame frame, long rxUs) => Ingest(unit, frame);
+    void IUnitHost.Ingest(DongleUnit unit, Frame frame, long rxUs)
+    {
+        // a frame another dongle delivered a moment ago is dropped (its own analyzer has seen it already)
+        if (_deduper is not null && FrameDeduper.Applies(frame) && _deduper.IsDuplicate(unit.Id, frame, rxUs))
+        {
+            lock (_gate)
+            {
+                unit.CountDuplicate();
+                _duplicates++;
+            }
+
+            return;
+        }
+
+        Ingest(unit, frame);
+    }
 
     void IUnitHost.StateChanged(DongleUnit unit, string state)
     {
@@ -170,7 +219,8 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
         }
     }
 
-    JsonObject? IUnitHost.ModeChanging(DongleUnit unit) => _recorder.IsActive ? _recorder.Stop() : null; // a file holds one link type only
+    // a single dongle recording holds one link type only; with several dongles each (dongle, link type) is an interface of the file
+    JsonObject? IUnitHost.ModeChanging(DongleUnit unit) => !Multi && _recorder.IsActive ? _recorder.Stop() : null;
 
     // ------------------------------------------------------------ lifecycle
 
@@ -301,25 +351,177 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
 
     // ------------------------------------------------------------ control
 
+    // The unit of a dongle id; a clear error names the valid ids.
+    private DongleUnit UnitOf(string id)
+    {
+        if (_units.FirstOrDefault(u => u.Id == id) is { } unit)
+        {
+            return unit;
+        }
+
+        throw new ConfigException(Dongles.Any(d => d.Id == id)
+            ? $"dongle '{id}' is disabled"
+            : $"unknown dongle '{id}'; valid ids: {string.Join(", ", Dongles.Select(d => d.Id))}");
+    }
+
+    /// <summary>
+    /// Applies the startup configuration of every enabled dongle (its <c>initial</c> keys and autostart flag), all in parallel.
+    /// </summary>
+    public async Task StartupAsync(CancellationToken ct = default) =>
+        await Task.WhenAll(_units.Select(u => u.ConfigureAsync(u.Spec.Initial, u.Spec.Autostart, ct)));
+
+    // Runs a control operation on every enabled dongle in parallel and combines the answers: one failing dongle is reported
+    // under its id and does not fail the others; the call fails only when every dongle failed.
+    private async Task<JsonObject> OnAllAsync(Func<DongleUnit, Task<JsonObject>> operation)
+    {
+        var outcomes = await Task.WhenAll(_units.Select(async unit =>
+        {
+            try
+            {
+                return (unit.Id, Result: await operation(unit), Error: (Exception?)null);
+            }
+            catch (Exception ex) when (ex is ConfigException or DongleException)
+            {
+                return (unit.Id, Result: (JsonObject?)null, Error: ex);
+            }
+        }));
+        if (outcomes.All(o => o.Error is not null))
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(outcomes[0].Error!).Throw();
+        }
+
+        var dongles = new JsonObject();
+        foreach (var (id, result, error) in outcomes)
+        {
+            dongles[id] = result ?? new JsonObject { ["error"] = error!.Message };
+        }
+
+        var done = outcomes.Where(o => o.Result is not null).Select(o => o.Result!).ToList();
+        var applied = outcomes.All(o => o.Result?["applied"]?.GetValue<bool>() == true);
+        var answer = new JsonObject
+        {
+            ["config"] = Primary.Config.Effective(), ["applied"] = applied, ["pending"] = !applied,
+            ["running"] = _units.Any(u => u.Running), ["want_running"] = _units.Any(u => u.WantRunning),
+        };
+        if (done.Select(r => r["recording_stopped"]).FirstOrDefault(r => r is not null) is { } stopped)
+        {
+            answer["recording_stopped"] = stopped.DeepClone();
+        }
+
+        answer["dongles"] = dongles;
+        return answer;
+    }
+
+    // Single dongle: the unit's own answer, byte for byte; a named dongle: its answer plus its id; none named: all dongles.
+    private async Task<JsonObject> RouteAsync(string? dongle, Func<DongleUnit, Task<JsonObject>> operation)
+    {
+        if (dongle is null && !Multi)
+        {
+            return await operation(Primary);
+        }
+
+        if (dongle is null)
+        {
+            return await OnAllAsync(operation);
+        }
+
+        var unit = UnitOf(dongle);
+        var result = await operation(unit);
+        if (Multi)
+        {
+            result["dongle"] = unit.Id;
+        }
+
+        return result;
+    }
+
     /// <inheritdoc />
     public Task<JsonObject> ConfigureAsync(JsonObject updates, bool? start, CancellationToken ct = default) =>
-        Primary.ConfigureAsync(updates, start, ct);
+        ConfigureAsync(updates, start, null, ct);
 
     /// <inheritdoc />
-    public Task<JsonObject> StartAsync(CancellationToken ct = default) => Primary.StartAsync(ct);
+    public Task<JsonObject> ConfigureAsync(JsonObject updates, bool? start, string? dongle, CancellationToken ct = default) =>
+        RouteAsync(dongle, u => u.ConfigureAsync(updates, start, ct));
 
     /// <inheritdoc />
-    public Task<JsonObject> StopAsync(CancellationToken ct = default) => Primary.StopAsync(ct);
+    public Task<JsonObject> StartAsync(CancellationToken ct = default) => StartAsync(null, ct);
+
+    /// <inheritdoc />
+    public Task<JsonObject> StartAsync(string? dongle, CancellationToken ct = default) => RouteAsync(dongle, u => u.StartAsync(ct));
+
+    /// <inheritdoc />
+    public Task<JsonObject> StopAsync(CancellationToken ct = default) => StopAsync(null, ct);
+
+    /// <inheritdoc />
+    public Task<JsonObject> StopAsync(string? dongle, CancellationToken ct = default) => RouteAsync(dongle, u => u.StopAsync(ct));
 
     /// <inheritdoc />
     public Task<JsonObject> FollowDeviceAsync(string address, int? addrType, CancellationToken ct = default) =>
-        Primary.FollowDeviceAsync(address, addrType, ct);
+        FollowDeviceAsync(address, addrType, null, ct);
 
     /// <inheritdoc />
-    public Task DisconnectAsync() => Primary.DisconnectAsync();
+    public async Task<JsonObject> FollowDeviceAsync(string address, int? addrType, string? dongle, CancellationToken ct = default)
+    {
+        if (dongle is not null || !Multi)
+        {
+            return await RouteAsync(dongle, u => u.FollowDeviceAsync(address, addrType, ct));
+        }
+
+        var off = address.ToLowerInvariant() is "off" or "" or "all";
+        var ble = _units.Where(u => u.Config.Mode == SnifferConfig.ModeBle).ToList();
+        if (ble.Count == 0)
+        {
+            throw new ConfigException("'follow_device' is only valid in mode ble: no dongle is in mode ble");
+        }
+
+        if (off)
+        {
+            var following = ble.Where(u => u.Config.Follow != "off").ToList();
+            var stopped = new JsonObject();
+            foreach (var unit in following)
+            {
+                stopped[unit.Id] = await unit.FollowDeviceAsync("off", null, ct);
+            }
+
+            return new JsonObject { ["follow"] = "off", ["applied"] = true, ["pending"] = false, ["dongles"] = stopped };
+        }
+
+        string wanted;
+        try
+        {
+            wanted = Xn297l.ParseFollow(address).Split(',')[0]; // the stored form: 12 hex digits without colons
+        }
+        catch (ProtocolFormatException ex)
+        {
+            throw new ConfigException(ex.Message);
+        }
+
+        var chosen = ble.FirstOrDefault(u => u.Config.Follow.Split(',')[0] == wanted) // already followed: idempotent
+                     ?? (ble.Count == 1 ? ble[0] : ble.FirstOrDefault(u => u.Config.Follow == "off"))
+                     ?? throw new ConfigException($"every dongle in mode ble already follows a device: name one with the 'dongle' argument (ids: {string.Join(", ", ble.Select(u => u.Id))})");
+        var result = await chosen.FollowDeviceAsync(address, addrType, ct);
+        result["dongle"] = chosen.Id;
+        return result;
+    }
 
     /// <inheritdoc />
-    public void Connect() => Primary.Connect();
+    public Task DisconnectAsync() => DisconnectAsync(null);
+
+    /// <inheritdoc />
+    public Task DisconnectAsync(string? dongle) =>
+        dongle is null ? Task.WhenAll(_units.Select(u => u.DisconnectAsync())) : UnitOf(dongle).DisconnectAsync();
+
+    /// <inheritdoc />
+    public void Connect() => Connect(null);
+
+    /// <inheritdoc />
+    public void Connect(string? dongle)
+    {
+        foreach (var unit in dongle is null ? _units : [UnitOf(dongle)])
+        {
+            unit.Connect();
+        }
+    }
 
     // --------------------------------------------------------------- data
 
@@ -335,7 +537,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     /// <inheritdoc />
     public FramesResult GetFrames(long since, int limit, JsonNode? filter, string order)
     {
-        var flt = FrameFilter.Compile(filter);
+        var flt = CompileFilter(filter);
         List<Frame> frames;
         long lastSeq, oldestSeq;
         bool gap;
@@ -377,7 +579,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     /// <inheritdoc />
     public NewestFrames GetNewestFrames(int limit, JsonNode? filter)
     {
-        var flt = FrameFilter.Compile(filter);
+        var flt = CompileFilter(filter);
         List<Frame> window;
         long lastSeq;
         lock (_gate)
@@ -401,7 +603,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     /// <inheritdoc />
     public async Task<WaitResult> WaitForAsync(JsonNode? filter, long? since, double timeoutS, int count, CancellationToken ct = default)
     {
-        var flt = FrameFilter.Compile(filter);
+        var flt = CompileFilter(filter);
         var watch = Stopwatch.StartNew();
         var timeout = TimeSpan.FromSeconds(timeoutS);
         var matches = new List<Frame>();
@@ -471,7 +673,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
         var matched = matches.Count >= count;
         var chosen = matched ? matches.Take(count).ToList() : matches;
         return new WaitResult(matched, !matched && !linkDown, (long)watch.Elapsed.TotalMilliseconds, chosen,
-            matched ? chosen[^1].Seq : lastSeq, lastSeq, linkDown && !matched ? Link.State : null);
+            matched ? chosen[^1].Seq : lastSeq, lastSeq, linkDown && !matched ? LinkState : null);
     }
 
     /// <inheritdoc />
@@ -484,7 +686,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     /// <inheritdoc />
     public JsonObject SavePcap(string name, long since, long? until, JsonNode? filter, int limit, string format)
     {
-        var flt = FrameFilter.Compile(filter);
+        var flt = CompileFilter(filter);
         List<Frame> frames;
         lock (_gate)
         {
@@ -528,15 +730,22 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
         }
     }
 
+    // A frame filter; frames of the single dongle setup count as dongle d1 for the 'dongle' key.
+    private FrameFilter CompileFilter(JsonNode? filter) => FrameFilter.Compile(filter, Multi ? null : DefaultDongleId);
+
     // True while at least one dongle is connected.
     private bool AnyConnected => _units.Any(u => u.Link.State == LinkStates.Connected);
 
     /// <inheritdoc />
-    public JsonObject Status()
+    public JsonObject Status() => Status(null);
+
+    /// <inheritdoc />
+    public JsonObject Status(string? dongle)
     {
         var nowUs = _clock.NowUs();
-        var primary = Primary;
-        var counters = primary.CountersJson();
+        var unit = dongle is null ? Primary : UnitOf(dongle);
+        var perDongle = Multi && dongle is not null;
+        var counters = Multi && !perDongle ? SummedCounters() : unit.CountersJson();
         JsonObject buffer;
         lock (_gate)
         {
@@ -545,16 +754,139 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
                 ["count"] = _buffer.Count, ["capacity"] = _buffer.Capacity, ["oldest_seq"] = _buffer.OldestSeq,
                 ["last_seq"] = _buffer.LastSeq,
             };
+            if (perDongle)
+            {
+                counters["duplicates"] = unit.Duplicates;
+            }
         }
 
-        var link = primary.Link;
-        return new JsonObject
+        var link = unit.Link;
+        var status = new JsonObject
         {
-            ["fw"] = link.FwVersion, ["fw_ok"] = link.FwOk, ["port"] = link.Port, ["link"] = link.State, ["mode"] = primary.Config.Mode,
-            ["running"] = primary.Running, ["want_running"] = primary.WantRunning, ["config"] = primary.Config.Effective(),
-            ["recording"] = _recorder.Status(), ["follow"] = primary.FollowStatus(), ["buffer"] = buffer, ["counters"] = counters,
-            ["recording_error"] = _recorder.Failure, ["last_error"] = primary.LastError ?? _recorder.Failure ?? link.LastError,
-            ["uptime_s"] = (nowUs - _startedUs) / 1_000_000, ["now_ms"] = nowUs / 1000, ["diag"] = primary.DiagJson(),
+            ["fw"] = link.FwVersion, ["fw_ok"] = link.FwOk, ["port"] = link.Port, ["link"] = perDongle || !Multi ? link.State : LinkState,
+            ["mode"] = unit.Config.Mode, ["running"] = unit.Running, ["want_running"] = unit.WantRunning, ["config"] = unit.Config.Effective(),
+            ["recording"] = _recorder.Status(), ["follow"] = unit.FollowStatus(), ["buffer"] = buffer, ["counters"] = counters,
+            ["recording_error"] = _recorder.Failure, ["last_error"] = unit.LastError ?? _recorder.Failure ?? link.LastError,
+            ["uptime_s"] = (nowUs - _startedUs) / 1_000_000, ["now_ms"] = nowUs / 1000, ["diag"] = Diag(unit, perDongle),
         };
+        if (perDongle)
+        {
+            status["dongle"] = unit.Id;
+        }
+        else if (Multi)
+        {
+            status["dongles"] = DongleList();
+        }
+
+        return status;
+    }
+
+    // Counters of all dongles added up, plus the duplicates dropped between dongles.
+    private JsonObject SummedCounters()
+    {
+        var sum = new JsonObject();
+        foreach (var unit in _units)
+        {
+            foreach (var (key, value) in unit.CountersJson())
+            {
+                sum[key] = (sum[key] is { } so ? Json.AsLong(so) : 0) + Json.AsLong(value!);
+            }
+        }
+
+        lock (_gate)
+        {
+            sum["duplicates"] = _duplicates;
+        }
+
+        return sum;
+    }
+
+    // Unknown firmware lines: the dongle's own, or (several dongles, no dongle named) all of them prefixed with the dongle id.
+    private JsonArray Diag(DongleUnit unit, bool perDongle)
+    {
+        if (!Multi || perDongle)
+        {
+            return unit.DiagJson();
+        }
+
+        return new JsonArray(_units.SelectMany(u => u.DiagJson().Select(l => (JsonNode)JsonValue.Create($"{u.Id}: {l}")!)).ToArray());
+    }
+
+    /// <inheritdoc />
+    public bool IsMulti => Multi;
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> DongleIds => [.. Dongles.Select(d => d.Id)];
+
+    // The state of every configured dongle (see list_dongles).
+    private JsonArray DongleList() => new(Dongles.Select(spec => (JsonNode)DongleJson(spec)).ToArray());
+
+    // One dongle of the list: configured but disabled dongles only carry what the configuration says.
+    private JsonObject DongleJson(DongleSpec spec)
+    {
+        var unit = _units.FirstOrDefault(u => u.Id == spec.Id);
+        var json = new JsonObject { ["id"] = spec.Id, ["label"] = spec.Label, ["enabled"] = spec.Enabled };
+        if (unit is null)
+        {
+            json["port"] = spec.ConfiguredPort;
+            json["serial"] = spec.ConfiguredSerial;
+            json["link"] = "disabled";
+            return json;
+        }
+
+        var link = unit.Link;
+        var counters = unit.CountersJson();
+        counters["duplicates"] = unit.Duplicates;
+        json["port"] = link.Port ?? spec.ConfiguredPort;
+        json["serial"] = spec.SerialProvider?.Invoke() ?? spec.ConfiguredSerial;
+        json["link"] = link.State;
+        json["fw"] = link.FwVersion;
+        json["fw_ok"] = link.FwOk;
+        json["mode"] = unit.Config.Mode;
+        json["running"] = unit.Running;
+        json["want_running"] = unit.WantRunning;
+        json["follow"] = unit.FollowStatus();
+        json["config"] = unit.Config.Effective();
+        json["counters"] = counters;
+        json["last_error"] = unit.LastError ?? link.LastError;
+        return json;
+    }
+
+    /// <inheritdoc />
+    public JsonObject ListDongles() => new() { ["dongles"] = DongleList(), ["candidates"] = Candidates() };
+
+    // Serial ports that look like a dongle, with the dongle that owns or names them.
+    private JsonArray Candidates()
+    {
+        var result = new JsonArray();
+        if (_options.Ports is null)
+        {
+            return result;
+        }
+
+        IReadOnlyList<PortInfo> ports;
+        try
+        {
+            ports = _options.Ports.List();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "listing the serial ports failed");
+            return result;
+        }
+
+        foreach (var port in ports.Where(p => PortSelection.LooksLikeDongle(p, _options.UsbIds)))
+        {
+            var owner = _options.Claims?.OwnerOf(port.Device)
+                        ?? Dongles.FirstOrDefault(d => string.Equals(d.ConfiguredPort, port.Device, StringComparison.OrdinalIgnoreCase)
+                            || (port.Serial.Length > 0 && string.Equals(d.ConfiguredSerial, port.Serial, StringComparison.OrdinalIgnoreCase)))?.Id;
+            result.Add(new JsonObject
+            {
+                ["port"] = port.Device, ["serial"] = port.Serial.Length > 0 ? port.Serial : null, ["usb_id"] = port.UsbId.Length > 0 ? port.UsbId : null,
+                ["claimed_by"] = owner,
+            });
+        }
+
+        return result;
     }
 }

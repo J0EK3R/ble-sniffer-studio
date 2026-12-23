@@ -227,7 +227,7 @@ public sealed class StudioApp : IAsyncDisposable
         _started = true; // the UI context needs the bound port
         Engine.Open();
         // desired state: applied when the dongle is (or becomes) available
-        await Engine.ConfigureAsync(_settings.Sniffer.Initial, _settings.Sniffer.Autostart, ct);
+        await Engine.StartupAsync(ct);
         await _container.Resolve<MqttHost>().StartAsync(); // builds, subscribes and starts the publisher when MQTT is on
         if (web is not null)
         {

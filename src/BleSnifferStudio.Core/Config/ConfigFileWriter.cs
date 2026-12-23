@@ -201,9 +201,12 @@ public static class ConfigFileWriter
         return sb.ToString();
     }
 
+    // True for a non-empty array whose items are all tables: written as [[name]] entries, not as an inline value.
+    private static bool IsTableArray(JsonNode? node) => node is JsonArray { Count: > 0 } array && array.All(i => i is JsonObject);
+
     private static void WriteTable(StringBuilder sb, JsonObject table, string prefix)
     {
-        foreach (var (key, value) in table.Where(p => p.Value is not null and not JsonObject))
+        foreach (var (key, value) in table.Where(p => p.Value is not null and not JsonObject && !IsTableArray(p.Value)))
         {
             sb.Append(Key(key)).Append(" = ").Append(Value(value!)).Append('\n');
         }
@@ -214,6 +217,16 @@ public static class ConfigFileWriter
             var child = (JsonObject)value!;
             sb.Append("\n[").Append(name).Append("]\n");
             WriteTable(sb, child, name);
+        }
+
+        foreach (var (key, value) in table.Where(p => IsTableArray(p.Value)))
+        {
+            var name = prefix.Length == 0 ? Key(key) : prefix + "." + Key(key);
+            foreach (var item in (JsonArray)value!)
+            {
+                sb.Append("\n[[").Append(name).Append("]]\n");
+                WriteTable(sb, (JsonObject)item!, name);
+            }
         }
     }
 
