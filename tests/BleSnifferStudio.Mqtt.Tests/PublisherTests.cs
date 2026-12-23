@@ -112,6 +112,35 @@ public class PublisherTests
     }
 
     [Fact]
+    public async Task FramesOfferedWhileTheSessionIsBeingAnnouncedAreNotLost()
+    {
+        // A client that waits for the retained "online" message starts sending at once; the status publish may still be running.
+        var factory = new FakeFactory { StatusGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+        await using var publisher = new MqttPublisher(Settings(), () => EngineStatus(), factory, new ManualClock(), Fast);
+        publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => factory.Snapshot().Any(m => m.Payload == "online")));
+        Assert.False(publisher.Connected); // not announced yet
+        publisher.Offer(AdvFrame());
+        factory.StatusGate.SetResult();
+        Assert.True(await Polling.UntilAsync(() => factory.Snapshot().Any(m => m.Topic == "ble-sniffer/testpc/frames/ble/112233445566")));
+        Assert.Equal(0, publisher.Status()["dropped"]!.Num());
+    }
+
+    [Fact]
+    public async Task FramesQueuedDuringAFailedAnnouncementAreCountedAndTheLoopGoesOn()
+    {
+        var factory = new FakeFactory { StatusGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
+        await using var publisher = new MqttPublisher(Settings(), () => EngineStatus(), factory, new ManualClock(), Fast);
+        publisher.Start();
+        Assert.True(await Polling.UntilAsync(() => factory.Snapshot().Any(m => m.Payload == "online")));
+        publisher.Offer(AdvFrame());
+        factory.StatusGate.SetException(new IOException("link broke")); // the announcement fails: the session ends
+        Assert.True(await Polling.UntilAsync(() => publisher.Status()["dropped"]!.Num() == 1)); // counted, the pump is not stuck
+        factory.StatusGate = null;
+        Assert.True(await Polling.UntilAsync(() => publisher.Connected)); // reconnected
+    }
+
+    [Fact]
     public async Task MarkersAndEventsBypassFilterAndLimits()
     {
         var (publisher, factory, _) = await StartAsync(s =>
