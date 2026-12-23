@@ -88,6 +88,8 @@ done
 echo "app is up: healthz ok, UI rendered"
 
 if [ -n "$shot" ]; then
+    # the probe fires as soon as the page is in the DOM; give the web view a moment to paint it before the picture is taken
+    sleep 3
     # best effort: a missing tool must not fail the smoke test, the milestones above are the check
     if [ "$xvfb" = 1 ]; then
         import -window root "$shot" || echo "screenshot failed (not a test failure)" >&2
