@@ -1,0 +1,74 @@
+@page "/devices"
+@inherits StudioComponent
+<h2>Devices</h2>
+<div class="toolbar">
+    <label class="field">kind
+        <select @bind="_kind"><option value="all">all</option><option value="ble">ble</option><option value="xn">xn</option></select>
+    </label>
+    <label class="field">sort
+        <select @bind="_sort"><option value="last_seen">last seen</option><option value="rssi">RSSI</option><option value="count">count</option></select>
+    </label>
+    <span class="muted">@_total devices seen, @_devices.Count shown</span>
+</div>
+<div class="tablewrap" style="max-height:none;min-height:0">
+    <table class="grid">
+        <thead><tr><th>kind</th><th>id</th><th>name</th><th class="num">count</th><th class="num">crc bad</th><th class="num">rssi last</th>
+            <th class="num">best</th><th class="num">avg</th><th>last seen</th><th>pdus</th><th>channels</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var d in _devices)
+        {
+            <tr @key="@(d["kind"]?.ToString() + d["id"])">
+                <td>@d["kind"]</td><td class="mono">@d["id"]</td><td>@d["name"]</td><td class="num">@d["count"]</td><td class="num">@d["crc_bad"]</td>
+                <td class="num">@d["rssi_last"]</td><td class="num">@d["rssi_max"]</td><td class="num">@d["rssi_avg"]</td>
+                <td>@Ago(d)</td><td>@Join(d["pdus"])</td><td>@Join(d["channels"])</td>
+                <td>@if (d["kind"]?.ToString() == "ble")
+                    {
+                        <button @onclick="() => Follow(d)">Follow</button>
+                    }</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+@if (_error is not null) { <div class="error">@_error</div> }
+
+@code {
+    private List<JsonObject> _devices = [];
+    private string _kind = "all";
+    private string _sort = "last_seen";
+    private int _total;
+    private string? _error;
+
+    protected override void OnInitialized() => Refresh();
+
+    protected override bool Refresh()
+    {
+        var result = Studio.Engine.ListDevices(_kind, null, null, _sort, 200);
+        _devices = result["devices"]!.AsArray().Select(n => n!.AsObject()).ToList();
+        _total = (int)Json.AsLong(result["total"]!);
+        return true;
+    }
+
+    private static string Join(JsonNode? array) => array is JsonArray a ? string.Join(' ', a.Select(n => n?.ToString())) : "";
+
+    private string Ago(JsonObject d)
+    {
+        var now = Studio.Engine.Status()["now_ms"] is { } n ? Json.AsLong(n) : 0;
+        var seconds = Math.Max(0, (now - Json.AsLong(d["last_ms"]!)) / 1000);
+        return seconds < 90 ? $"{seconds} s ago" : $"{seconds / 60} min ago";
+    }
+
+    private async Task Follow(JsonObject device)
+    {
+        try
+        {
+            var id = device["id"]!.ToString().Split(',');
+            await Studio.Engine.FollowDeviceAsync(id[0], id.Length > 1 ? int.Parse(id[1]) : null);
+            _error = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = ex.Message;
+        }
+    }
+}

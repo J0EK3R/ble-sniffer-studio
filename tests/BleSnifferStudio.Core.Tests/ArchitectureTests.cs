@@ -1,0 +1,76 @@
+// Guards the layering of the solution: dependency directions must not be violated (plan section 4).
+
+using System.Xml.Linq;
+using Xunit;
+
+namespace BleSnifferStudio.Core.Tests;
+
+/// <summary>
+/// Reads the project files and checks the allowed project references.
+/// </summary>
+public class ArchitectureTests
+{
+    // Allowed project references per project (everything else is a violation).
+    private static readonly Dictionary<string, string[]> Allowed = new()
+    {
+        ["BleSnifferStudio.Core"] = [],
+        ["BleSnifferStudio.Mcp"] = ["BleSnifferStudio.Core"],
+        ["BleSnifferStudio.Mqtt"] = ["BleSnifferStudio.Core"],
+        ["BleSnifferStudio.UI"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp"],
+        ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt", "BleSnifferStudio.UI"],
+        ["BleSnifferStudio.Cli"] = ["BleSnifferStudio.Host"],
+        ["BleSnifferStudio.App.Windows"] = ["BleSnifferStudio.Host", "BleSnifferStudio.UI"],
+    };
+
+    /// <summary>
+    /// Finds the repository root by walking up to the solution file.
+    /// </summary>
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "BleSnifferStudio.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("solution file not found");
+    }
+
+    /// <summary>
+    /// Every source project references only the projects the layering allows.
+    /// </summary>
+    [Fact]
+    public void ProjectReferencesFollowTheLayering()
+    {
+        foreach (var (project, allowed) in Allowed)
+        {
+            var path = Path.Combine(RepoRoot(), "src", project, project + ".csproj");
+            var references = XDocument.Load(path).Descendants("ProjectReference")
+                .Select(e => Path.GetFileNameWithoutExtension(((string)e.Attribute("Include")!).Replace('\\', '/')))
+                .ToArray();
+            Assert.All(references, r => Assert.Contains(r, allowed));
+        }
+    }
+
+    /// <summary>
+    /// Core must stay free of ASP.NET and UI frameworks.
+    /// </summary>
+    [Fact]
+    public void CoreHasNoFrameworkReference()
+    {
+        var path = Path.Combine(RepoRoot(), "src", "BleSnifferStudio.Core", "BleSnifferStudio.Core.csproj");
+        var doc = XDocument.Load(path);
+        Assert.Empty(doc.Descendants("FrameworkReference"));
+        Assert.DoesNotContain("Sdk.Web", (string)doc.Root!.Attribute("Sdk")!);
+    }
+
+    /// <summary>
+    /// The product identity is wired up.
+    /// </summary>
+    [Fact]
+    public void StudioInfoHasNameAndVersion()
+    {
+        Assert.Equal("ble-sniffer-studio", StudioInfo.Name);
+        Assert.Matches(@"^\d+\.\d+\.\d+$", StudioInfo.Version);
+    }
+}

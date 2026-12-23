@@ -1,0 +1,20 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+.idea/
+
+# Runtime data and secrets must never be committed
+*.token
+mcp-token*.txt
+secrets*
+recordings/
+*.pcapng
+*.pcap
+appsettings.*.local.json
+ble-sniffer-studio.toml
+
+# Agent notes
+.claude/
+artifacts/

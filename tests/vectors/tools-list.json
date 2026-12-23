@@ -1,0 +1,465 @@
+[
+ {
+  "name": "status",
+  "description": "Dongle link, firmware, mode, running state, effective config, buffer seq range (use last_seq as `since`), counters, recording, MQTT state.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "configure",
+  "description": "Partially update the dongle configuration (BLE or XN297L keys, see properties) and apply it. Keys of the other mode are rejected. Applied again after every reconnect.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "mode": {
+     "type": "string",
+     "description": "ble or xn297l",
+     "enum": [
+      "ble",
+      "xn297l"
+     ]
+    },
+    "start": {
+     "type": "boolean",
+     "description": "Start (true) or stop (false) capturing after configuring; default: keep current state"
+    },
+    "adv_channels": {
+     "type": "string",
+     "description": "BLE advertising channels in hop order, e.g. 37,38,39"
+    },
+    "dwell_ms": {
+     "type": "integer",
+     "description": "BLE: ms per advertising channel, 0 = stay on the first",
+     "minimum": 0,
+     "maximum": 60000
+    },
+    "rssi_min": {
+     "type": "integer",
+     "description": "BLE: hide advertising packets weaker than this dBm (-127 = off)",
+     "minimum": -127,
+     "maximum": 0
+    },
+    "only_advertising": {
+     "type": "boolean",
+     "description": "BLE: never follow connections"
+    },
+    "follow_scan_rsp": {
+     "type": "boolean",
+     "description": "BLE: report SCAN_REQ/SCAN_RSP of the followed device"
+    },
+    "follow": {
+     "type": "string",
+     "description": "BLE: AA:BB:CC:DD:EE:FF[,0|1] or off"
+    },
+    "sync_mode": {
+     "type": "string",
+     "description": "XN297L: address, promiscuous or raw",
+     "enum": [
+      "address",
+      "promiscuous",
+      "raw"
+     ]
+    },
+    "address": {
+     "type": "string",
+     "description": "XN297L address mode: 3-5 hex bytes in TX_ADDR order, e.g. C1C2C3C4C5"
+    },
+    "address_length": {
+     "type": "integer",
+     "description": "XN297L promiscuous: address length",
+     "minimum": 3,
+     "maximum": 5
+    },
+    "payload_length": {
+     "type": "integer",
+     "description": "XN297L: payload length, 0 = find via CRC",
+     "minimum": 0,
+     "maximum": 64
+    },
+    "channels": {
+     "type": "string",
+     "description": "XN297L: RF channels (MHz-2400), e.g. 2,26,80 or 0-83 (max 84 entries)"
+    },
+    "xn_dwell_ms": {
+     "type": "integer",
+     "description": "XN297L: ms per channel, 0 = stay on the first",
+     "minimum": 0,
+     "maximum": 60000
+    },
+    "rate": {
+     "type": "string",
+     "description": "XN297L data rate",
+     "enum": [
+      "nrf1m",
+      "nrf2m",
+      "ble1m"
+     ]
+    },
+    "scrambled": {
+     "type": "boolean",
+     "description": "XN297L: scrambler on (default true)"
+    },
+    "extra_bytes": {
+     "type": "integer",
+     "description": "XN297L: extra bytes captured after the frame",
+     "minimum": 0,
+     "maximum": 200
+    },
+    "sync": {
+     "type": "string",
+     "description": "XN297L raw mode: sync word, 3-5 hex bytes"
+    },
+    "raw_length": {
+     "type": "integer",
+     "description": "XN297L raw mode: bytes captured after the sync word",
+     "minimum": 1,
+     "maximum": 250
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "start",
+  "description": "Start capturing with the current configuration (BLE advertising scan by default).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "stop",
+  "description": "Stop capturing; the ring buffer keeps its frames.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "follow_device",
+  "description": "BLE: follow a device's connection (catches its CONNECT_IND). address AA:BB:CC:DD:EE:FF or 'off'; type 0 public / 1 random (default either).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "address": {
+     "type": "string",
+     "description": "AA:BB:CC:DD:EE:FF or off"
+    },
+    "type": {
+     "type": "integer",
+     "description": "0 public, 1 random",
+     "enum": [
+      0,
+      1
+     ]
+    }
+   },
+   "required": [
+    "address"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "get_frames",
+  "description": "Read frames after `since` (default 0) that match `filter`. Answer has next_seq to continue, gap=true if older frames were overwritten. t = UTC epoch ms, d = device microseconds.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "since": {
+     "type": "integer",
+     "description": "Only frames with seq greater than this",
+     "minimum": 0
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Max frames (default 50)",
+     "minimum": 1,
+     "maximum": 500
+    },
+    "filter": {
+     "type": "object",
+     "description": "Frame filter, all keys ANDed (lists = OR): kind, mac, aa, address, name, channel, rssi_min, rssi_max, crc_ok, pdu, dir, hex (bytes with ?? wildcards), offset, where {decoded field: value}, label"
+    },
+    "detail": {
+     "type": "string",
+     "description": "compact (default), full or hex (only seq,t,d,hex)",
+     "enum": [
+      "compact",
+      "full",
+      "hex"
+     ]
+    },
+    "hex_bytes": {
+     "type": "integer",
+     "description": "Bytes of hex per frame (default 48)",
+     "minimum": 0,
+     "maximum": 300
+    },
+    "order": {
+     "type": "string",
+     "description": "asc (default) or desc (newest first)",
+     "enum": [
+      "asc",
+      "desc"
+     ]
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "wait_for",
+  "description": "Block until `count` frames matching `filter` exist after `since`. Race-free recipe: take status.buffer.last_seq (or mark.seq) BEFORE the stimulus, pass it as `since`. A timeout returns matched=false, not an error.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "filter": {
+     "type": "object",
+     "description": "Frame filter, all keys ANDed (lists = OR): kind, mac, aa, address, name, channel, rssi_min, rssi_max, crc_ok, pdu, dir, hex (bytes with ?? wildcards), offset, where {decoded field: value}, label"
+    },
+    "since": {
+     "type": "integer",
+     "description": "Only frames with seq greater than this",
+     "minimum": 0
+    },
+    "timeout_s": {
+     "type": "number",
+     "description": "Max wait, default 10",
+     "minimum": 0,
+     "maximum": 120
+    },
+    "count": {
+     "type": "integer",
+     "description": "Matches needed, default 1",
+     "minimum": 1,
+     "maximum": 20
+    },
+    "detail": {
+     "type": "string",
+     "description": "compact (default), full or hex (only seq,t,d,hex)",
+     "enum": [
+      "compact",
+      "full",
+      "hex"
+     ]
+    },
+    "hex_bytes": {
+     "type": "integer",
+     "description": "Bytes of hex per frame (default 48)",
+     "minimum": 0,
+     "maximum": 300
+    }
+   },
+   "required": [
+    "filter"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "mark",
+  "description": "Insert a labelled marker (host clock) into the stream, recordings (pcapng comment) and MQTT. Returns its seq for use as `since`.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "label": {
+     "type": "string",
+     "description": "Label",
+     "minLength": 1,
+     "maxLength": 120
+    }
+   },
+   "required": [
+    "label"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "record_start",
+  "description": "Start recording packets of the current mode to a pcapng/pcap file in the record directory. One recording at a time; a mode change stops it.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "File name stem [A-Za-z0-9._-]{1,64}"
+    },
+    "format": {
+     "type": "string",
+     "description": "pcapng (default) or pcap",
+     "enum": [
+      "pcapng",
+      "pcap"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "record_stop",
+  "description": "Finish the recording and return file path, frame count, size, markers.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "save_pcap",
+  "description": "Export frames still in the ring buffer (retroactive recording) to a file. One link type per file: add filter kind when both BLE and XN297L frames are buffered.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "File name stem"
+    },
+    "since": {
+     "type": "integer",
+     "description": "Only frames with seq greater than this",
+     "minimum": 0
+    },
+    "until": {
+     "type": "integer",
+     "description": "Only frames up to this seq",
+     "minimum": 0
+    },
+    "filter": {
+     "type": "object",
+     "description": "Frame filter, all keys ANDed (lists = OR): kind, mac, aa, address, name, channel, rssi_min, rssi_max, crc_ok, pdu, dir, hex (bytes with ?? wildcards), offset, where {decoded field: value}, label"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Max frames (default 20000)",
+     "minimum": 1,
+     "maximum": 1000000
+    },
+    "format": {
+     "type": "string",
+     "description": "pcapng (default) or pcap",
+     "enum": [
+      "pcapng",
+      "pcap"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "list_recordings",
+  "description": "Newest capture files in the record directory.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "limit": {
+     "type": "integer",
+     "description": "Default 20",
+     "minimum": 1,
+     "maximum": 200
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "list_devices",
+  "description": "Devices seen on the air with counters and RSSI statistics.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "description": "ble, xn or all",
+     "enum": [
+      "ble",
+      "xn",
+      "all"
+     ]
+    },
+    "min_rssi": {
+     "type": "integer",
+     "description": "Best RSSI at least this dBm"
+    },
+    "seen_within_s": {
+     "type": "number",
+     "description": "Seen within the last N seconds",
+     "minimum": 0
+    },
+    "sort": {
+     "type": "string",
+     "description": "last_seen (default), rssi or count",
+     "enum": [
+      "last_seen",
+      "rssi",
+      "count"
+     ]
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Default 30",
+     "minimum": 1,
+     "maximum": 200
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "clear_buffer",
+  "description": "Empty the ring buffer (sequence numbers continue) and, by default, the device table.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "devices": {
+     "type": "boolean",
+     "description": "Also clear the device table (default true)"
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "disconnect",
+  "description": "Release the serial port (e.g. for Wireshark live capture); no auto-reconnect.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "connect",
+  "description": "Take the serial port again after disconnect.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  }
+ }
+]

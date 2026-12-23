@@ -1,0 +1,247 @@
+// Application settings: the typed form of the TOML configuration file (same sections as the Python bridge plus [web]).
+
+using System.Text.Json.Nodes;
+using BleSnifferStudio.Link;
+
+namespace BleSnifferStudio.Config;
+
+/// <summary>
+/// <c>[sniffer]</c> section.
+/// </summary>
+public sealed class SnifferSettings
+{
+    /// <summary>
+    /// Serial port of the dongle; null = auto-detect.
+    /// </summary>
+    public string? Port { get; set; }
+
+    /// <summary>
+    /// VID:PID list used by the auto-detection.
+    /// </summary>
+    public List<string> UsbIds { get; set; } = [.. PortSelection.DefaultUsbIds];
+
+    /// <summary>
+    /// Start capturing as soon as the dongle is connected.
+    /// </summary>
+    public bool Autostart { get; set; } = true;
+
+    /// <summary>
+    /// Ring buffer size in frames.
+    /// </summary>
+    public int BufferFrames { get; set; } = 20000;
+
+    /// <summary>
+    /// Directory for recordings.
+    /// </summary>
+    public string RecordDir { get; set; } = "recordings";
+
+    /// <summary>
+    /// <c>[sniffer.initial]</c>: keys of the configure tool applied at startup.
+    /// </summary>
+    public JsonObject Initial { get; set; } = [];
+}
+
+/// <summary>
+/// <c>[mcp]</c> section (also the listener of the web UI).
+/// </summary>
+public sealed class McpSettings
+{
+    /// <summary>
+    /// Serve MCP.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Bind address.
+    /// </summary>
+    public string Host { get; set; } = "127.0.0.1";
+
+    /// <summary>
+    /// Port; 0 lets the OS choose.
+    /// </summary>
+    public int Port { get; set; } = SettingsLoader.DefaultMcpPort;
+
+    /// <summary>
+    /// File holding the bearer token.
+    /// </summary>
+    public string? TokenFile { get; set; }
+
+    /// <summary>
+    /// Upper limit of wait_for in seconds.
+    /// </summary>
+    public double MaxWaitS { get; set; } = 120;
+
+    /// <summary>
+    /// Hard cap of one tool answer in characters.
+    /// </summary>
+    public int MaxResponseChars { get; set; } = 30000;
+}
+
+/// <summary>
+/// <c>[mqtt]</c> section; the keys of <c>[mqtt.limits]</c> are flattened into it.
+/// </summary>
+public sealed class MqttSettings
+{
+    /// <summary>
+    /// Publish to MQTT.
+    /// </summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>
+    /// Broker host.
+    /// </summary>
+    public string Host { get; set; } = "localhost";
+
+    /// <summary>
+    /// Broker port; 0 = 1883, or 8883 with TLS.
+    /// </summary>
+    public int Port { get; set; }
+
+    /// <summary>
+    /// User name.
+    /// </summary>
+    public string? Username { get; set; }
+
+    /// <summary>
+    /// Password (environment only, never in the file).
+    /// </summary>
+    public string? Password { get; set; }
+
+    /// <summary>
+    /// Use TLS.
+    /// </summary>
+    public bool Tls { get; set; }
+
+    /// <summary>
+    /// CA certificate file for TLS.
+    /// </summary>
+    public string Cafile { get; set; } = "";
+
+    /// <summary>
+    /// Skip the TLS certificate host name check.
+    /// </summary>
+    public bool Insecure { get; set; }
+
+    /// <summary>
+    /// MQTT client id; default <c>ble-sniffer-&lt;id&gt;</c>.
+    /// </summary>
+    public string ClientId { get; set; } = "";
+
+    /// <summary>
+    /// Topic id; default the machine name.
+    /// </summary>
+    public string Id { get; set; } = "";
+
+    /// <summary>
+    /// Topic prefix.
+    /// </summary>
+    public string Prefix { get; set; } = "ble-sniffer";
+
+    /// <summary>
+    /// Keep-alive in seconds.
+    /// </summary>
+    public int Keepalive { get; set; } = 30;
+
+    /// <summary>
+    /// Interval of the periodic status publication.
+    /// </summary>
+    public int StatusIntervalS { get; set; } = 30;
+
+    /// <summary>
+    /// Frame filter for the published frames.
+    /// </summary>
+    public JsonObject Filter { get; set; } = [];
+
+    /// <summary>
+    /// Rate limit per topic.
+    /// </summary>
+    public int MaxPerTopicPerS { get; set; } = 10;
+
+    /// <summary>
+    /// Rate limit over all frame topics.
+    /// </summary>
+    public int MaxTotalPerS { get; set; } = 100;
+
+    /// <summary>
+    /// De-duplication window of identical advertising frames in ms (0 = off).
+    /// </summary>
+    public int AdvDedupeMs { get; set; } = 1000;
+
+    /// <summary>
+    /// Size of the publish queue.
+    /// </summary>
+    public int QueueSize { get; set; } = 2000;
+}
+
+/// <summary>
+/// <c>[log]</c> section.
+/// </summary>
+public sealed class LogSettings
+{
+    /// <summary>
+    /// DEBUG, INFO, WARNING or ERROR.
+    /// </summary>
+    public string Level { get; set; } = "INFO";
+
+    /// <summary>
+    /// Log file (rotating, 5 x 1 MB); empty = console only.
+    /// </summary>
+    public string File { get; set; } = "";
+}
+
+/// <summary>
+/// <c>[web]</c> section (new in Studio).
+/// </summary>
+public sealed class WebSettings
+{
+    /// <summary>
+    /// Serve the web UI on the listener of <c>[mcp]</c>.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+}
+
+/// <summary>
+/// Everything the application needs.
+/// </summary>
+public sealed class Settings
+{
+    /// <summary>
+    /// <c>[sniffer]</c>.
+    /// </summary>
+    public SnifferSettings Sniffer { get; set; } = new();
+
+    /// <summary>
+    /// <c>[mcp]</c>.
+    /// </summary>
+    public McpSettings Mcp { get; set; } = new();
+
+    /// <summary>
+    /// <c>[mqtt]</c>.
+    /// </summary>
+    public MqttSettings Mqtt { get; set; } = new();
+
+    /// <summary>
+    /// <c>[log]</c>.
+    /// </summary>
+    public LogSettings Log { get; set; } = new();
+
+    /// <summary>
+    /// <c>[web]</c>.
+    /// </summary>
+    public WebSettings Web { get; set; } = new();
+
+    /// <summary>
+    /// The resolved MCP bearer token (null = authentication disabled or MCP off).
+    /// </summary>
+    public string? McpToken { get; set; }
+
+    /// <summary>
+    /// <c>--no-auth</c>: serve MCP without a token (loopback only).
+    /// </summary>
+    public bool NoAuth { get; set; }
+
+    /// <summary>
+    /// Directory of the config file (base of relative paths).
+    /// </summary>
+    public string ConfigDir { get; set; } = ".";
+}

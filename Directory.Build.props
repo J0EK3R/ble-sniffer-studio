@@ -1,0 +1,16 @@
+<Project>
+  <!-- Settings shared by every project of the solution. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Warnings are errors for our code; the XML documentation file is generated so missing docs are flagged. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <RootNamespace>BleSnifferStudio</RootNamespace>
+    <Version>0.1.0</Version>
+    <Authors>J0EK3R</Authors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

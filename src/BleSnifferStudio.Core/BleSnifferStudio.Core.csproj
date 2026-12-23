@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain model, protocol, engine, recording, simulated dongle. No UI and no ASP.NET dependency. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="System.IO.Ports" />
+    <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BleSnifferStudio.Core.Tests" />
+    <InternalsVisibleTo Include="BleSnifferStudio.UI.Tests" />
+  </ItemGroup>
+</Project>

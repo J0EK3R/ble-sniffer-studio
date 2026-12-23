@@ -1,0 +1,65 @@
+# Development
+
+## Build and test
+
+The .NET SDK 10 is required (`global.json` pins 10.0.x with roll forward). On a machine where `dotnet` is not on the
+`PATH` set `DOTNET_ROOT` and `PATH` first.
+
+```
+dotnet build BleSnifferStudio.sln -c Release
+dotnet test BleSnifferStudio.sln -c Release
+```
+
+No hardware is needed: every test runs against the simulated dongle (`BleSnifferStudio.Core.Simulation`). The CI
+workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `windows-latest`.
+
+## Solution layout
+
+| Project | Role |
+|---|---|
+| `src/BleSnifferStudio.Core` | protocol, decoder, ring buffer, filters, configuration, dongle link, engine, recording, simulated dongle |
+| `src/BleSnifferStudio.Mcp` | MCP (JSON-RPC) dispatcher and the 16 tools, transport neutral |
+| `src/BleSnifferStudio.Mqtt` | MQTT publisher |
+| `src/BleSnifferStudio.UI` | Razor class library: pages, components, stylesheet (embedded); shared by browser and desktop |
+| `src/BleSnifferStudio.App.Windows` | start project Windows: WPF window with BlazorWebView, WMI port enumerator |
+| `src/BleSnifferStudio.Host` | composition root (`StudioApp`): ASP.NET Core / Kestrel, `/mcp`, `/healthz`, logging |
+| `src/BleSnifferStudio.Cli` | start project for the headless command line (`ble-sniffer-studio`) |
+| `tests/*` | unit and end-to-end tests, `tests/vectors` golden data generated from the Python bridge |
+
+Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows -> Host -> {Mcp, Mqtt, UI} -> Core`. Core depends on no
+other project and has no ASP.NET or UI reference.
+
+## Golden vectors
+
+`tools/export-vectors.py` imports the Python bridge from a checkout (read only) and writes JSON files into
+`tests/vectors`. The generated files are committed, so building and testing never needs Python. The manifest
+records the Python package version and git commit.
+
+```
+python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
+```
+
+## Packages
+
+| Package | Version | Licence | Use |
+|---|---|---|---|
+| MQTTnet | 5.2.0.1603 | MIT | MQTT client |
+| Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | MIT | `_framework/blazor.web.js` for the browser UI |
+| Microsoft.AspNetCore.Components.WebView.Wpf | 10.0.130 | MIT | BlazorWebView in the Windows app |
+| Microsoft.Web.WebView2 (transitive) | 1.0.4314.35 | Microsoft licence file (BSD style, redistributable) | WebView2 control |
+| System.Management | 10.0.16 | MIT | WMI port enumeration (Windows app) |
+| bunit (tests only) | 2.15.2 | MIT | Razor component tests |
+| Microsoft.Extensions.Validation (tests only) | 10.0.16 | MIT | pin of a bunit dependency with a known vulnerability in 10.0.13 |
+| MQTTnet.Server (tests only) | 5.2.0.1603 | MIT | in-process broker for tests |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | logging interfaces in Core |
+| System.IO.Ports | 10.0.16 | MIT | serial port |
+| Tomlyn | 2.11.6 | BSD-2-Clause | TOML configuration files |
+| Microsoft.NET.Test.Sdk (tests only) | 18.11.0 | MIT | test host |
+| xunit.v3 (tests only) | 3.2.2 | Apache-2.0 | test framework |
+| xunit.v3.assert (tests only) | 3.2.2 | Apache-2.0 | assertions in the shared test support library |
+| xunit.runner.visualstudio (tests only) | 3.1.5 | Apache-2.0 | test adapter |
+
+## Looking at the UI
+
+`dotnet run --project src/BleSnifferStudio.Cli -- --simulate --no-auth` and open the page; the screenshots in
+`docs/images` were taken with headless Chromium (Playwright) against the simulated dongle at device scale factor 2.

@@ -1,1 +1,38 @@
 # ble-sniffer-studio
+
+C# / .NET 10 application for the nRF52840 BLE / XN297L sniffer dongle: live capture, device table, MCP server for
+Claude, MQTT publisher and pcapng recording. It runs as a Windows desktop app, as a headless command line program
+(Windows and Linux) and serves the same UI to a web browser.
+
+![Live view](docs/images/live-light.png)
+
+## Features
+
+- Live frame table with filters, marks, detail view and hex dump; device table; configuration of both radio modes
+- Recording (pcapng / pcap) and export of the ring buffer, openable in Wireshark
+- MCP server (16 tools) on `127.0.0.1:8780` with bearer token
+- MQTT publisher with retained status and last will ([topics](docs/config.md#mqtt-topics))
+- Same behaviour as the Python `ble-sniffer-bridge` ([parity](docs/parity.md))
+- Works without hardware: `--simulate` runs a simulated dongle
+
+## Quick start
+
+```
+dotnet run --project src/BleSnifferStudio.Cli -- --simulate --no-auth
+```
+
+then open <http://127.0.0.1:8780/>. Windows users take the app from the CI artifacts and follow
+[docs/windows-checklist.md](docs/windows-checklist.md).
+
+## Documentation
+
+- [Windows checklist (real dongle)](docs/windows-checklist.md)
+- [UI guide](docs/ui.md)
+- [Configuration](docs/config.md)
+- [MCP tools](docs/mcp-tools.md)
+- [Architecture](docs/architecture.md)
+- [Platforms and packaging](docs/platforms.md)
+- [Development, build and test](docs/development.md)
+- [Parity with the Python bridge](docs/parity.md)
+
+MIT licence, see [LICENSE](LICENSE).

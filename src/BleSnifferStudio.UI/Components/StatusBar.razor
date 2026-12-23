@@ -1,0 +1,41 @@
+@inherits StudioComponent
+<footer class="statusbar">
+    <span class="chip @LinkClass" title="link state">link: @Text("link")</span>
+    <span>port <b>@Text("port")</b></span>
+    <span>fw <b>@Text("fw")</b></span>
+    <span>mode <b>@Text("mode")</b></span>
+    <span class="chip @(Running ? "ok" : "warn")">@(Running ? "running" : "stopped")</span>
+    <span>buffer <b>@(_status?["buffer"]?["count"])</b> / seq <b>@(_status?["buffer"]?["last_seq"])</b></span>
+    <span>rx <b>@(_status?["counters"]?["rx_rate_per_s"])</b>/s</span>
+    <span class="chip @MqttClass">mqtt: @MqttText</span>
+    @if (Text("last_error") is { Length: > 0 } error)
+    {
+        <span class="chip bad" title="last error">@error</span>
+    }
+</footer>
+
+@code {
+    private JsonObject? _status;
+    private JsonObject? _mqtt;
+
+    private bool Running => _status?["running"]?.GetValue<bool>() == true;
+    private string LinkClass => Text("link") switch { "connected" => "ok", "released" => "warn", _ => "bad" };
+    private string MqttText => _mqtt is null ? "off" : _mqtt["connected"]?.GetValue<bool>() == true ? "connected" : "disconnected";
+    private string MqttClass => _mqtt is null ? "" : _mqtt["connected"]?.GetValue<bool>() == true ? "ok" : "bad";
+
+    protected override void OnInitialized() => Load();
+
+    protected override bool Refresh()
+    {
+        Load();
+        return true;
+    }
+
+    private void Load()
+    {
+        _status = Studio.Engine.Status();
+        _mqtt = Studio.MqttStatus?.Invoke();
+    }
+
+    private string Text(string key) => _status?[key]?.ToString() ?? "";
+}

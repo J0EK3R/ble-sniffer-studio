@@ -1,0 +1,51 @@
+{
+ "buffer": {
+  "after130": {
+   "oldest": 31,
+   "last": 130,
+   "len": 100,
+   "gap0": true,
+   "gap30": false,
+   "gap29": true,
+   "since125": [
+    126,
+    127,
+    128,
+    129,
+    130
+   ],
+   "since0_first": 31,
+   "latest3": [
+    128,
+    129,
+    130
+   ]
+  },
+  "afterClear": {
+   "oldest": 131,
+   "last": 130,
+   "len": 0,
+   "gap0": false
+  },
+  "afterMore": {
+   "oldest": 131,
+   "last": 133,
+   "gap0": false,
+   "gap100": false,
+   "since130": [
+    131,
+    132,
+    133
+   ]
+  }
+ },
+ "lru": {
+  "limit": 3,
+  "ids": [
+   "00:00:00:00:00:04,0",
+   "00:00:00:00:00:03,0",
+   "00:00:00:00:00:02,0"
+  ],
+  "total": 3
+ }
+}

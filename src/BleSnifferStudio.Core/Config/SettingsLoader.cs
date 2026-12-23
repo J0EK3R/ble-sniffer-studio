@@ -1,0 +1,395 @@
+// Configuration loader: TOML file + environment + command line, validated before anything starts (port of config.py).
+//
+// Precedence (highest first): command line, environment, TOML file, defaults. Unknown keys are an error (typo guard).
+// Secrets never live in the file: the MCP token comes from the environment (BLE_SNIFFER_MCP_TOKEN) or a token_file,
+// the MQTT password only from BLE_SNIFFER_MQTT_PASSWORD; a token / password key in the TOML is rejected.
+//
+// File lookup when no path is given: $BLE_SNIFFER_CONFIG, ./ble-sniffer-studio.toml,
+// %APPDATA%\ble-sniffer-studio\config.toml (Linux/macOS: ~/.config/ble-sniffer-studio/config.toml).
+
+using System.Text.Json.Nodes;
+using BleSnifferStudio.Model;
+using BleSnifferStudio.Storage;
+using Tomlyn;
+using Tomlyn.Model;
+
+namespace BleSnifferStudio.Config;
+
+/// <summary>
+/// The configuration is invalid (exit code 2).
+/// </summary>
+public sealed class ConfigFileException(string message) : Exception(message);
+
+/// <summary>
+/// Loads and validates <see cref="Settings"/>.
+/// </summary>
+public static class SettingsLoader
+{
+    /// <summary>
+    /// Default MCP / web port (8765 belongs to the BrickController2 MCP server).
+    /// </summary>
+    public const int DefaultMcpPort = 8780;
+
+    /// <summary>
+    /// Environment variable naming the config file.
+    /// </summary>
+    public const string EnvConfig = "BLE_SNIFFER_CONFIG";
+
+    /// <summary>
+    /// Environment variable holding the MCP bearer token.
+    /// </summary>
+    public const string EnvMcpToken = "BLE_SNIFFER_MCP_TOKEN";
+
+    /// <summary>
+    /// Environment variable holding the MQTT user name.
+    /// </summary>
+    public const string EnvMqttUser = "BLE_SNIFFER_MQTT_USER";
+
+    /// <summary>
+    /// Environment variable holding the MQTT password.
+    /// </summary>
+    public const string EnvMqttPassword = "BLE_SNIFFER_MQTT_PASSWORD";
+
+    /// <summary>
+    /// File name looked up in the working directory.
+    /// </summary>
+    public const string ConfigFileName = "ble-sniffer-studio.toml";
+
+    private static readonly string[] LogLevels = ["DEBUG", "INFO", "WARNING", "ERROR"];
+    private static readonly string[] LoopbackHosts = ["127.0.0.1", "localhost", "::1"];
+
+    // Value kinds of the file; names are the Python type names used in error messages.
+    private enum Kind { Str, Int, Float, Bool, List, Dict }
+
+    private static string KindName(Kind kind) => kind.ToString().ToLowerInvariant();
+
+    // One section: key -> (kind, setter).
+    private sealed class Section<T>(string name)
+    {
+        public string Name { get; } = name;
+        public Dictionary<string, (Kind Kind, Action<T, JsonNode> Set)> Keys { get; } = [];
+
+        public Section<T> Add(string key, Kind kind, Action<T, JsonNode> set)
+        {
+            Keys[key] = (kind, set);
+            return this;
+        }
+    }
+
+    private static string Text(JsonNode n) => n.GetValue<string>();
+
+    private static readonly Section<SnifferSettings> SnifferSection = new Section<SnifferSettings>("sniffer")
+        .Add("port", Kind.Str, (s, v) => s.Port = Text(v))
+        .Add("usb_ids", Kind.List, (s, v) => s.UsbIds = v.AsArray().Select(i => i?.ToString() ?? "").ToList())
+        .Add("autostart", Kind.Bool, (s, v) => s.Autostart = v.GetValue<bool>())
+        .Add("buffer_frames", Kind.Int, (s, v) => s.BufferFrames = (int)Json.AsLong(v))
+        .Add("record_dir", Kind.Str, (s, v) => s.RecordDir = Text(v))
+        .Add("initial", Kind.Dict, (s, v) => s.Initial = v.AsObject());
+
+    private static readonly Section<McpSettings> McpSection = new Section<McpSettings>("mcp")
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
+        .Add("host", Kind.Str, (s, v) => s.Host = Text(v))
+        .Add("port", Kind.Int, (s, v) => s.Port = (int)Json.AsLong(v))
+        .Add("token_file", Kind.Str, (s, v) => s.TokenFile = Text(v))
+        .Add("max_wait_s", Kind.Float, (s, v) => s.MaxWaitS = Json.AsDouble(v))
+        .Add("max_response_chars", Kind.Int, (s, v) => s.MaxResponseChars = (int)Json.AsLong(v));
+
+    private static readonly Section<MqttSettings> MqttSection = new Section<MqttSettings>("mqtt")
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
+        .Add("host", Kind.Str, (s, v) => s.Host = Text(v))
+        .Add("port", Kind.Int, (s, v) => s.Port = (int)Json.AsLong(v))
+        .Add("username", Kind.Str, (s, v) => s.Username = Text(v))
+        .Add("tls", Kind.Bool, (s, v) => s.Tls = v.GetValue<bool>())
+        .Add("cafile", Kind.Str, (s, v) => s.Cafile = Text(v))
+        .Add("insecure", Kind.Bool, (s, v) => s.Insecure = v.GetValue<bool>())
+        .Add("client_id", Kind.Str, (s, v) => s.ClientId = Text(v))
+        .Add("id", Kind.Str, (s, v) => s.Id = Text(v))
+        .Add("prefix", Kind.Str, (s, v) => s.Prefix = Text(v))
+        .Add("keepalive", Kind.Int, (s, v) => s.Keepalive = (int)Json.AsLong(v))
+        .Add("status_interval_s", Kind.Int, (s, v) => s.StatusIntervalS = (int)Json.AsLong(v))
+        .Add("filter", Kind.Dict, (s, v) => s.Filter = v.AsObject())
+        .Add("max_per_topic_per_s", Kind.Int, (s, v) => s.MaxPerTopicPerS = (int)Json.AsLong(v))
+        .Add("max_total_per_s", Kind.Int, (s, v) => s.MaxTotalPerS = (int)Json.AsLong(v))
+        .Add("adv_dedupe_ms", Kind.Int, (s, v) => s.AdvDedupeMs = (int)Json.AsLong(v))
+        .Add("queue_size", Kind.Int, (s, v) => s.QueueSize = (int)Json.AsLong(v));
+
+    private static readonly Section<LogSettings> LogSection = new Section<LogSettings>("log")
+        .Add("level", Kind.Str, (s, v) => s.Level = Text(v))
+        .Add("file", Kind.Str, (s, v) => s.File = Text(v));
+
+    private static readonly Section<WebSettings> WebSection = new Section<WebSettings>("web")
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>());
+
+    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web"];
+
+    /// <summary>
+    /// First existing config file of the lookup chain, or null.
+    /// </summary>
+    public static string? DefaultConfigPath(IReadOnlyDictionary<string, string> env, string? workingDir = null)
+    {
+        var appData = env.TryGetValue("APPDATA", out var a) && a.Length > 0
+            ? a
+            : Path.Combine(env.TryGetValue("HOME", out var h) ? h : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+        var candidates = new List<string?>
+        {
+            env.GetValueOrDefault(EnvConfig), Path.Combine(workingDir ?? ".", ConfigFileName), Path.Combine(appData, "ble-sniffer-studio", "config.toml"),
+        };
+        return candidates.FirstOrDefault(c => !string.IsNullOrEmpty(c) && File.Exists(c));
+    }
+
+    // Converts a parsed TOML value into a JSON node (tables keep their order).
+    private static JsonNode? ToJson(object? value) => value switch
+    {
+        null => null,
+        TomlTable table => new JsonObject(table.Select(p => KeyValuePair.Create(p.Key, ToJson(p.Value)))),
+        TomlArray array => new JsonArray(array.Select(ToJson).ToArray()),
+        string s => JsonValue.Create(s),
+        bool b => JsonValue.Create(b),
+        long l => JsonValue.Create(l),
+        double d => JsonValue.Create(d),
+        _ => JsonValue.Create(value.ToString()),
+    };
+
+    // Type check of a file value against the expected kind (bool is not an int; int is accepted for float).
+    private static void CheckType(string section, string key, JsonNode value, Kind kind)
+    {
+        var ok = kind switch
+        {
+            Kind.Str => value is JsonValue v && v.TryGetValue<string>(out _),
+            Kind.Bool => value is JsonValue b && b.TryGetValue<bool>(out _),
+            Kind.Int => FrameFilter.IsInteger(value),
+            Kind.Float => value is JsonValue n && n.GetValueKind() == System.Text.Json.JsonValueKind.Number,
+            Kind.List => value is JsonArray,
+            _ => value is JsonObject,
+        };
+        if (!ok)
+        {
+            throw new ConfigFileException($"[{section}] {key}: expected {KindName(kind)}");
+        }
+    }
+
+    // Builds a section object from a TOML table (unknown / secret keys are errors).
+    private static T Apply<T>(Section<T> section, JsonObject table, Dictionary<string, string> secretEnv) where T : new()
+    {
+        var obj = new T();
+        foreach (var (key, value) in table)
+        {
+            if (secretEnv.TryGetValue(key, out var env))
+            {
+                throw new ConfigFileException($"[{section.Name}] {key}: secrets must not be stored in the config file; use the environment variable {env}"
+                    + (section.Name == "mcp" ? " or token_file" : ""));
+            }
+
+            if (!section.Keys.TryGetValue(key, out var entry))
+            {
+                throw new ConfigFileException(
+                    $"[{section.Name}] unknown key '{key}'; valid keys: {string.Join(", ", section.Keys.Keys.OrderBy(k => k, StringComparer.Ordinal))}");
+            }
+
+            CheckType(section.Name, key, value!, entry.Kind);
+            entry.Set(obj, value!);
+        }
+
+        return obj;
+    }
+
+    // Lower-case, only [a-z0-9_-] (valid inside MQTT topics and client ids).
+    internal static string SanitizeId(string text)
+    {
+        var chars = text.ToLowerInvariant().Select(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-' ? c : '-').ToArray();
+        return chars.Length == 0 ? "sniffer" : new string(chars);
+    }
+
+    // Range and consistency checks.
+    private static void Validate(Settings settings)
+    {
+        var (sniffer, mcp, mqtt, log) = (settings.Sniffer, settings.Mcp, settings.Mqtt, settings.Log);
+        if (sniffer.BufferFrames is < 100 or > 1_000_000)
+        {
+            throw new ConfigFileException("[sniffer] buffer_frames must be 100..1000000");
+        }
+
+        if (mcp.Port is not 0 and (< 1 or > 65535))
+        {
+            throw new ConfigFileException("[mcp] port must be 1..65535");
+        }
+
+        if (mqtt.Port is < 0 or > 65535)
+        {
+            throw new ConfigFileException("[mqtt] port must be 0..65535");
+        }
+
+        if (mqtt is { Tls: true, Insecure: false } && !string.IsNullOrEmpty(mqtt.Cafile))
+        {
+            // relative to the config file like token_file; a missing file is reported at startup, not at the first connect
+            mqtt.Cafile = Path.IsPathRooted(mqtt.Cafile) ? mqtt.Cafile : Path.Combine(settings.ConfigDir, mqtt.Cafile);
+            if (!File.Exists(mqtt.Cafile))
+            {
+                throw new ConfigFileException($"[mqtt] cafile {mqtt.Cafile} does not exist");
+            }
+        }
+
+        if (!LogLevels.Contains(log.Level.ToUpperInvariant()))
+        {
+            throw new ConfigFileException($"[log] level must be one of {string.Join(", ", LogLevels)}");
+        }
+
+        foreach (var (name, value) in new[]
+                 {
+                     ("max_per_topic_per_s", mqtt.MaxPerTopicPerS), ("max_total_per_s", mqtt.MaxTotalPerS),
+                     ("queue_size", mqtt.QueueSize), ("keepalive", mqtt.Keepalive),
+                 })
+        {
+            if (value < 1)
+            {
+                throw new ConfigFileException($"[mqtt] {name} must be >= 1");
+            }
+        }
+
+        try
+        {
+            new SnifferConfig().Merge(sniffer.Initial);
+            FrameFilter.Compile(mqtt.Filter);
+        }
+        catch (Exception ex) when (ex is ConfigException or FilterException)
+        {
+            throw new ConfigFileException(ex.Message);
+        }
+
+        mqtt.Port = mqtt.Port != 0 ? mqtt.Port : mqtt.Tls ? 8883 : 1883;
+        mqtt.Id = SanitizeId(mqtt.Id.Length > 0 ? mqtt.Id : Environment.MachineName);
+        mqtt.ClientId = mqtt.ClientId.Length > 0 ? mqtt.ClientId : $"ble-sniffer-{mqtt.Id}";
+        mqtt.Prefix = mqtt.Prefix.Trim('/');
+    }
+
+    // Token from the environment, else from token_file; enforces the "no token" rule.
+    private static void ResolveToken(Settings settings, IReadOnlyDictionary<string, string> env, Func<string>? defaultToken)
+    {
+        var token = env.GetValueOrDefault(EnvMcpToken);
+        if (string.IsNullOrEmpty(token) && !string.IsNullOrEmpty(settings.Mcp.TokenFile))
+        {
+            var path = Path.IsPathRooted(settings.Mcp.TokenFile) ? settings.Mcp.TokenFile : Path.Combine(settings.ConfigDir, settings.Mcp.TokenFile);
+            try
+            {
+                token = File.ReadAllText(path).Trim();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new ConfigFileException($"[mcp] token_file {path}: {ex.Message}");
+            }
+        }
+
+        if (string.IsNullOrEmpty(token) && settings.Mcp.Enabled && defaultToken is not null)
+        {
+            token = defaultToken(); // last resort: neither the environment nor token_file gave a token
+        }
+
+        settings.McpToken = string.IsNullOrEmpty(token) ? null : token;
+        var loopback = LoopbackHosts.Contains(settings.Mcp.Host);
+        if (settings.Mcp.Enabled && settings.McpToken is null && !(settings.NoAuth && loopback))
+        {
+            throw new ConfigFileException($"no MCP token: set the environment variable {EnvMcpToken} or [mcp] token_file " +
+                                          "(--no-auth is only allowed together with a loopback host)");
+        }
+
+        if (settings.NoAuth && !loopback)
+        {
+            throw new ConfigFileException("--no-auth is only allowed with a loopback MCP host");
+        }
+    }
+
+    /// <summary>
+    /// Reads the TOML file into a JSON object, or an empty object when no file is used.
+    /// </summary>
+    public static JsonObject ReadFile(string? path)
+    {
+        if (path is null)
+        {
+            return [];
+        }
+
+        try
+        {
+            return (JsonObject)ToJson(TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path)))!;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ConfigFileException($"cannot read {path}: {ex.Message}");
+        }
+        catch (TomlException ex)
+        {
+            throw new ConfigFileException($"{path}: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Loads, merges and validates the configuration.
+    /// </summary>
+    /// <param name="configPath">Explicit file, or null to use the lookup chain (which may find none).</param>
+    /// <param name="env">Environment variables (injected for tests).</param>
+    /// <param name="overrides">Command line overrides, applied after the environment.</param>
+    /// <param name="noAuth">The <c>--no-auth</c> flag.</param>
+    /// <param name="workingDir">Directory searched for the default file name (default: the current directory).</param>
+    /// <param name="defaultToken">Supplies a token when neither the environment nor <c>token_file</c> has one (desktop app).</param>
+    public static Settings Load(string? configPath, IReadOnlyDictionary<string, string> env, Action<Settings>? overrides = null, bool noAuth = false,
+        string? workingDir = null, Func<string>? defaultToken = null)
+    {
+        var path = configPath ?? DefaultConfigPath(env, workingDir);
+        var data = ReadFile(path);
+        var unknown = data.Select(p => p.Key).Where(k => !SectionNames.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        if (unknown.Count > 0)
+        {
+            throw new ConfigFileException($"unknown section(s) [{string.Join(", ", unknown.Select(u => "'" + u + "'"))}]; valid: {string.Join(", ", SectionNames)}");
+        }
+
+        JsonObject Table(string name) => data[name] is JsonObject o ? (JsonObject)o.DeepClone() : [];
+        var mqttTable = Table("mqtt");
+        if (mqttTable.Remove("limits", out var limits))
+        {
+            if (limits is not JsonObject limitTable)
+            {
+                throw new ConfigFileException("[mqtt.limits] must be a table");
+            }
+
+            foreach (var (key, value) in limitTable.ToList())
+            {
+                mqttTable[key] = value?.DeepClone();
+            }
+        }
+
+        var settings = new Settings
+        {
+            Sniffer = Apply(SnifferSection, Table("sniffer"), []),
+            Mcp = Apply(McpSection, Table("mcp"), new() { ["token"] = EnvMcpToken }),
+            Mqtt = Apply(MqttSection, mqttTable, new() { ["password"] = EnvMqttPassword }),
+            Log = Apply(LogSection, Table("log"), []),
+            Web = Apply(WebSection, Table("web"), []),
+            NoAuth = noAuth,
+            ConfigDir = path is null ? "." : Path.GetDirectoryName(Path.GetFullPath(path))!,
+        };
+        if (path is not null)
+        {
+            // paths in the file are relative to the file
+            if (settings.Sniffer.RecordDir.Length > 0 && !Path.IsPathRooted(settings.Sniffer.RecordDir))
+            {
+                settings.Sniffer.RecordDir = Path.Combine(settings.ConfigDir, settings.Sniffer.RecordDir);
+            }
+
+            if (settings.Log.File.Length > 0 && !Path.IsPathRooted(settings.Log.File))
+            {
+                settings.Log.File = Path.Combine(settings.ConfigDir, settings.Log.File);
+            }
+        }
+
+        if (!string.IsNullOrEmpty(env.GetValueOrDefault(EnvMqttUser)))
+        {
+            settings.Mqtt.Username = env[EnvMqttUser];
+        }
+
+        settings.Mqtt.Password = env.GetValueOrDefault(EnvMqttPassword) is { Length: > 0 } pw ? pw : null;
+        overrides?.Invoke(settings);
+        Validate(settings);
+        ResolveToken(settings, env, defaultToken);
+        return settings;
+    }
+}
