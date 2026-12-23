@@ -74,6 +74,7 @@ public sealed class CaDADissector : IHeuristicDissector
 
         if (!check.Strong)
         {
+            tree.SetSummary($"{tree.Summary} ({check.Doubt})"); // text-only views must show the doubt as well
             tree.Note(check.Problem, NodeFlags.Warning);
         }
 
@@ -124,15 +125,15 @@ public sealed class CaDADissector : IHeuristicDissector
         {
             case Kind.Rev1:
                 var decoded = AdvPayloadCodec.Decode(ad[shape.PayloadOffset..], shape.HeaderOffset, 16, Ctx2, Seed)!;
-                return new Verdict(decoded.SeedOk && decoded.CrcOk, decoded, "The decoded payload does not check out (" + (decoded.SeedOk ? "CRC16 mismatch" : "seed bytes differ") + "): damaged, or not this protocol");
+                return new Verdict(decoded.SeedOk && decoded.CrcOk, decoded, decoded.SeedOk ? "CRC16 mismatch" : "seed bytes differ", "The decoded payload does not check out (" + (decoded.SeedOk ? "CRC16 mismatch" : "seed bytes differ") + "): damaged, or not this protocol");
             case Kind.Rev2:
                 var telegram = ad.Slice(shape.PayloadOffset, 16);
                 var ok = Rev2Checksum(telegram) == telegram[10] && telegram[15] == (telegram[0] & 0xF0);
-                return new Verdict(ok, null, "The checksum or the last footer byte of the telegram is wrong: damaged, or not this protocol");
+                return new Verdict(ok, null, "checksum mismatch", "The checksum or the last footer byte of the telegram is wrong: damaged, or not this protocol");
             case Kind.Rev1Car:
-                return new Verdict((ad[8] & 0x40) != 0, null, "Bit 6 of the status byte is not set, as the documentation requires for an answer of the car");
+                return new Verdict((ad[8] & 0x40) != 0, null, "status bit 6 not set", "Bit 6 of the status byte is not set, as the documentation requires for an answer of the car");
             default:
-                return new Verdict(true, null, "");
+                return new Verdict(true, null, "", "");
         }
     }
 
@@ -312,5 +313,5 @@ public sealed class CaDADissector : IHeuristicDissector
 
     private sealed record Shape(string Name, Kind Kind, int AdLength, Seg[] Segments, int PayloadOffset, int HeaderOffset);
 
-    private sealed record Verdict(bool Strong, DecodedPayload? Decoded, string Problem);
+    private sealed record Verdict(bool Strong, DecodedPayload? Decoded, string Doubt, string Problem);
 }

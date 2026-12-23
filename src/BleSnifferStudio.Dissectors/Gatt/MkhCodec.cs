@@ -38,6 +38,9 @@ public static class MkhCodec
     private const string Ports = "ABCDEF";
 
     // Commands (controller) and answers (hub) whose layout the documentation derived without a hub capture.
+    // The limits answer is documented for the 6 port hub (108 characters); the 4 port layout (72 characters) is derived from it.
+    private static bool IsHub4Limits(string command, int payloadLength) => command == "7B" && payloadLength == 72;
+
     private static readonly HashSet<string> DerivedCommands = ["2", "5", "9", "a", "b", "D", "72", "75", "79", "7a", "7b", "7D"];
 
     private static readonly Dictionary<string, string> RequestNames = new()
@@ -75,7 +78,7 @@ public static class MkhCodec
             summary = detail is null ? name : $"{name}: {detail}";
         }
 
-        return new MkhMessage(name, summary, command, payload, fields, problem, DerivedCommands.Contains(command));
+        return new MkhMessage(name, summary, command, payload, fields, problem, DerivedCommands.Contains(command) || IsHub4Limits(command, payload.Length));
     }
 
     private static string AnswerName(string command) =>

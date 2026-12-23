@@ -206,6 +206,8 @@ public class MkhTests
         Assert.Equal("x", unknown.Payload); // raw, no guess
         Assert.True(MkhCodec.Decode("T02b32W", false).Derived);
         Assert.False(MkhCodec.Decode("T00EW", false).Derived);
+        Assert.True(MkhCodec.Decode("T487B" + new string('0', 72) + "W", true).Derived); // limits of a 4 port hub: layout derived from the 6 port one
+        Assert.False(MkhCodec.Decode("T6C7B" + new string('0', 108) + "W", true).Derived); // documented 6 port layout
         Assert.NotNull(MkhCodec.Decode("T00720W", true).Problem);
     }
 

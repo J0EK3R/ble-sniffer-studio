@@ -30,10 +30,19 @@ public sealed class HubGattDissector : IDissector
         if (!fromHub && DiyFrame.HasMagic(input.Span))
         {
             DiyFrame.Write(input, tree);
-            return DissectResult.Done;
+        }
+        else
+        {
+            WriteText(input, tree, fromHub, attr);
         }
 
-        WriteText(input, tree, fromHub, attr);
+        if (attr?.Quality == AttrQuality.Cached)
+        {
+            // the characteristic of the handle comes from an earlier connection: a changed GATT table would be misread, so say so
+            tree.Note("the handle mapping was cached from an earlier connection to this device and was not discovered in this one", NodeFlags.Info);
+            tree.SetSummary(tree.Summary + " (cached handle)");
+        }
+
         return DissectResult.Done;
     }
 
@@ -132,7 +141,7 @@ public sealed class HubGattDissector : IDissector
         }
 
         tree.End();
-        return (message.Uncertain ? "(uncertain) " : "") + decoded.Summary;
+        return (message.Uncertain ? "(uncertain) " : "") + decoded.Summary + (decoded.Derived ? " (derived, not verified)" : "");
     }
 
     /// <summary>

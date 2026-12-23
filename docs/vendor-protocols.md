@@ -83,8 +83,8 @@ encrypted with a cipher keyed by the 16 bit random value that is its first two b
 
 Revision 2 sends the telegram plain: command (`AA` connect, `BB` control), constant `11 11`, device id, app id,
 throttle and steering XORed with the checksum, lights, checksum (sum of the clear bytes), sequence, footer `CC B8 92`
-and a last footer byte (high nibble of the command). A wrong checksum gives a weak match (inferred, warning). On iOS
-the telegram is followed by 8 session bytes that are shown raw.
+and a last footer byte (high nibble of the command). A wrong checksum gives a weak match (inferred, warning). In the
+16-bit UUID list shape the telegram is followed by 8 session bytes that are shown raw.
 The answers of the car (manufacturer data 0xFFF0 for revision 1, 0x11AA for revision 2) are shown field by field;
 bytes the documentation does not explain are shown raw.
 
@@ -92,6 +92,15 @@ Vectors: `tests/vectors/dissect/cada-documented.json` (cipher pairs, six encoded
 telegrams of the public documentation; the two car answers are built from the documented layouts). The documentation
 and the team's Wireshark dissector agree except for one step of the Lua inverse cipher (swap 0x08 reads a wrong byte
 there); the documented cipher is used. The simulated dongle sends three CaDA frames.
+
+## Known limits of GATT framing
+
+- Prepare Write / Execute Write (long writes) are not framed; such values are shown as "not assembled".
+- A handle mapping cached from an earlier connection also selects the protocol. Its summary ends with "(cached handle)"
+  and a note says so; a device whose GATT table changed would be misread until a new discovery is captured.
+- Derived commands show "(derived, not verified)" in the summary; weak advertising matches show the failed check
+  ("(CRC16 mismatch)", "(seed bytes differ)", "(checksum mismatch)").
+- At most 8 characteristic streams are followed per connection.
 
 ## XN297L handsets (MK4.0, SCM8)
 

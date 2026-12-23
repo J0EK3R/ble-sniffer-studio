@@ -57,12 +57,12 @@ public class CaDATests
     // Advertising data of an encoded revision 1 vector.
     private static byte[] Rev1Ad(JsonNode row)
     {
-        var android = row["platform"]!.GetValue<string>() == "Android";
-        byte[] head = android ? [0x02, 0x01, 0x06, 0x1B, 0xFF, 0x00, 0xC2] : [0x02, 0x01, 0x1A, 0x1B, 0x03];
+        var unpadded = row["shape"]!.GetValue<string>() == "without padding";
+        byte[] head = unpadded ? [0x02, 0x01, 0x06, 0x1B, 0xFF, 0x00, 0xC2] : [0x02, 0x01, 0x1A, 0x1B, 0x03];
         return [.. head, .. Bytes(row["encoded"]!.GetValue<string>()), .. Bytes(row["padding"]!.GetValue<string>())];
     }
 
-    // Advertising data of a revision 2 telegram (Android shape).
+    // Advertising data of a revision 2 telegram (shape without padding).
     private static byte[] Rev2Ad(byte[] telegram) => [0x02, 0x01, 0x06, 0x13, 0xFF, 0x00, 0xC2, .. telegram];
 
     [Theory]
@@ -115,6 +115,7 @@ public class CaDATests
         Assert.Equal("cada", result.Protocol);
         Assert.NotEqual(0, (int)(result.Flags & NodeFlags.Inferred));
         Assert.NotEqual(0, (int)(result.Flags & NodeFlags.Warning));
+        Assert.EndsWith("(CRC16 mismatch)", result.Summary, StringComparison.Ordinal); // the doubt is visible in text-only views
     }
 
     [Theory]
@@ -156,6 +157,7 @@ public class CaDATests
         Assert.Equal("cada", result.Protocol);
         Assert.NotEqual(0, (int)(result.Flags & NodeFlags.Warning));
         Assert.NotEqual(0, (int)(result.Flags & NodeFlags.Inferred));
+        Assert.EndsWith("(checksum mismatch)", result.Summary, StringComparison.Ordinal);
     }
 
     [Fact]
