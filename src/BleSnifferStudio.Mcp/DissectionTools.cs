@@ -230,7 +230,18 @@ public static class DissectionTools
         return Task.FromResult<JsonNode>(new JsonObject { ["connections"] = list, ["count"] = connections.Count });
     }
 
-    private static JsonObject ConnectionJson(ConnectionInfo c) => new()
+    private static JsonObject ConnectionJson(ConnectionInfo c)
+    {
+        var json = ConnectionFields(c);
+        if (c.Dongle is not null)
+        {
+            json["dongle"] = c.Dongle; // several dongles: the dongle that follows the connection
+        }
+
+        return json;
+    }
+
+    private static JsonObject ConnectionFields(ConnectionInfo c) => new()
     {
         ["id"] = c.Id, ["aa"] = c.AccessAddress, ["initiator"] = c.Initiator, ["advertiser"] = c.Advertiser, ["state"] = c.State,
         ["reason"] = c.Reason, ["interval_ms"] = c.IntervalMs, ["latency"] = c.Latency, ["timeout_ms"] = c.TimeoutMs, ["hop"] = c.Hop,

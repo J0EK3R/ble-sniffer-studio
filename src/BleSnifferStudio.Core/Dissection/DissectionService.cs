@@ -173,6 +173,13 @@ public sealed class DissectionService : IDissectionSource
     /// <inheritdoc />
     public DissectedFrame Dissect(Frame frame)
     {
+        var result = DissectFrame(frame);
+        result.Dongle = frame.Dongle;
+        return result;
+    }
+
+    private DissectedFrame DissectFrame(Frame frame)
+    {
         if (frame.Kind == FrameKinds.Ble)
         {
             var data = frame.Decoded.Str("dir");

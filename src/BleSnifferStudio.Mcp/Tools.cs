@@ -141,9 +141,18 @@ public static class Tools
 
     // ----------------------------------------------------------------- handlers
 
+    // The optional 'dongle' argument (present in the schema only when several dongles are configured).
+    private static string? DongleArg(JsonObject args) => args["dongle"]?.GetValue<string>();
+
     private static Task<JsonNode> Status(ToolContext ctx, JsonObject args, CancellationToken ct)
     {
-        var status = ctx.Engine.Status();
+        var status = Guard(() => ctx.Engine.Status(DongleArg(args)));
+        return StatusAnswer(ctx, status);
+    }
+
+    private static async Task<JsonNode> StatusAnswer(ToolContext ctx, Task<JsonNode> pending)
+    {
+        var status = (JsonObject)await pending;
         status["version"] = StudioInfo.Version;
         status["impl"] = StudioInfo.Name; // additive deviation D3: tells clients which implementation answers
         status["mqtt"] = ctx.MqttStatus?.Invoke() ?? new JsonObject { ["enabled"] = false };
@@ -157,29 +166,32 @@ public static class Tools
                 ["disabled"] = new JsonArray(stats.Disabled.Select(d => (JsonNode)JsonValue.Create(d)!).ToArray()),
             };
         }
-        return Task.FromResult<JsonNode>(status);
+        return status;
     }
+
+    private static Task<JsonNode> ListDongles(ToolContext ctx, JsonObject args, CancellationToken ct) =>
+        Task.FromResult<JsonNode>(ctx.Engine.ListDongles());
 
     private static Task<JsonNode> Configure(ToolContext ctx, JsonObject args, CancellationToken ct)
     {
         var updates = new JsonObject();
-        foreach (var (key, value) in args.Where(p => p.Key != "start"))
+        foreach (var (key, value) in args.Where(p => p.Key is not ("start" or "dongle")))
         {
             updates[key] = value?.DeepClone();
         }
 
         bool? start = args["start"] is { } s ? s.GetValue<bool>() : null;
-        return Guard(async () => await ctx.Engine.ConfigureAsync(updates, start, ct));
+        return Guard(async () => await ctx.Engine.ConfigureAsync(updates, start, DongleArg(args), ct));
     }
 
     private static Task<JsonNode> Start(ToolContext ctx, JsonObject args, CancellationToken ct) =>
-        Guard(async () => await ctx.Engine.StartAsync(ct));
+        Guard(async () => await ctx.Engine.StartAsync(DongleArg(args), ct));
 
     private static Task<JsonNode> Stop(ToolContext ctx, JsonObject args, CancellationToken ct) =>
-        Guard(async () => await ctx.Engine.StopAsync(ct));
+        Guard(async () => await ctx.Engine.StopAsync(DongleArg(args), ct));
 
     private static Task<JsonNode> FollowDevice(ToolContext ctx, JsonObject args, CancellationToken ct) =>
-        Guard(async () => await ctx.Engine.FollowDeviceAsync(args["address"]!.GetValue<string>(), args["type"] is { } t ? (int)Json.AsLong(t) : null, ct));
+        Guard(async () => await ctx.Engine.FollowDeviceAsync(args["address"]!.GetValue<string>(), args["type"] is { } t ? (int)Json.AsLong(t) : null, DongleArg(args), ct));
 
     private static Task<JsonNode> GetFrames(ToolContext ctx, JsonObject args, CancellationToken ct) => Guard(() =>
     {
@@ -215,14 +227,32 @@ public static class Tools
     }
 
     private static Task<JsonNode> RecordStart(ToolContext ctx, JsonObject args, CancellationToken ct) =>
-        Guard(() => ctx.Engine.RecordStart(args["name"]!.GetValue<string>(), Str(args, "format", RecordingFiles.FormatPcapng)));
+        Guard(() => ctx.Engine.RecordStart(args["name"]!.GetValue<string>(), Str(args, "format", RecordingFiles.FormatPcapng), DongleArg(args)));
 
     private static Task<JsonNode> RecordStop(ToolContext ctx, JsonObject args, CancellationToken ct) =>
         Guard(() => ctx.Engine.RecordStop());
 
     private static Task<JsonNode> SavePcap(ToolContext ctx, JsonObject args, CancellationToken ct) => Guard(() =>
         ctx.Engine.SavePcap(args["name"]!.GetValue<string>(), Long(args, "since", 0), args["until"] is { } u ? Json.AsLong(u) : null,
-            Take(args, "filter"), Int(args, "limit", 20000), Str(args, "format", RecordingFiles.FormatPcapng)));
+            WithDongle(Take(args, "filter"), DongleArg(args)), Int(args, "limit", 20000), Str(args, "format", RecordingFiles.FormatPcapng)));
+
+    // The 'dongle' argument of save_pcap is a shortcut for the filter key of the same name.
+    private static JsonNode? WithDongle(JsonNode? filter, string? dongle)
+    {
+        if (dongle is null)
+        {
+            return filter;
+        }
+
+        var merged = filter as JsonObject ?? [];
+        if (merged.ContainsKey(FrameFilter.DongleKey))
+        {
+            throw new ToolException("name the dongle either as argument or in the filter, not both");
+        }
+
+        merged[FrameFilter.DongleKey] = dongle;
+        return merged;
+    }
 
     private static Task<JsonNode> ListRecordings(ToolContext ctx, JsonObject args, CancellationToken ct) =>
         Task.FromResult<JsonNode>(new JsonObject { ["recordings"] = ctx.Engine.ListRecordings(Int(args, "limit", 20)) });
@@ -244,22 +274,36 @@ public static class Tools
     private static Task<JsonNode> ClearBuffer(ToolContext ctx, JsonObject args, CancellationToken ct) =>
         Task.FromResult<JsonNode>(ctx.Engine.ClearBuffer(args["devices"]?.GetValue<bool>() ?? true));
 
+    // Link state in the answers of connect / disconnect: the named dongle's, otherwise the aggregate.
+    private static string LinkOf(ToolContext ctx, string? dongle) =>
+        dongle is null ? ctx.Engine.LinkState : ctx.Engine.Status(dongle)["link"]!.GetValue<string>();
+
     private static async Task<JsonNode> Disconnect(ToolContext ctx, JsonObject args, CancellationToken ct)
     {
-        await ctx.Engine.DisconnectAsync();
-        return new JsonObject { ["link"] = ctx.Engine.LinkState };
+        var dongle = DongleArg(args);
+        await Guard(async () =>
+        {
+            await ctx.Engine.DisconnectAsync(dongle);
+            return new JsonObject();
+        });
+        return new JsonObject { ["link"] = LinkOf(ctx, dongle) };
     }
 
     private static async Task<JsonNode> Connect(ToolContext ctx, JsonObject args, CancellationToken ct)
     {
-        ctx.Engine.Connect();
+        var dongle = DongleArg(args);
+        await Guard(() =>
+        {
+            ctx.Engine.Connect(dongle);
+            return new JsonObject();
+        });
         var deadline = DateTime.UtcNow.AddSeconds(3); // a short wait makes the answer meaningful
-        while (ctx.Engine.LinkState != LinkStates.Connected && DateTime.UtcNow < deadline)
+        while (LinkOf(ctx, dongle) != LinkStates.Connected && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50, ct);
         }
 
-        return new JsonObject { ["link"] = ctx.Engine.LinkState };
+        return new JsonObject { ["link"] = LinkOf(ctx, dongle) };
     }
 
     // ----------------------------------------------------------------- registry
@@ -284,6 +328,49 @@ public static class Tools
         ("extra_bytes", P("integer", "XN297L: extra bytes captured after the frame", Min(0), Max(200))),
         ("sync", P("string", "XN297L raw mode: sync word, 3-5 hex bytes")),
         ("raw_length", P("integer", "XN297L raw mode: bytes captured after the sync word", Min(1), Max(250))));
+
+    // Tools that take the optional 'dongle' argument when several dongles are configured, with what a call without it does.
+    private static readonly Dictionary<string, string> DongleTools = new()
+    {
+        ["status"] = "Without it: the classic keys describe the first dongle, link and counters are summed, `dongles` lists all.",
+        ["configure"] = "Without it: all enabled dongles are configured.",
+        ["start"] = "Without it: all enabled dongles start.",
+        ["stop"] = "Without it: all enabled dongles stop.",
+        ["follow_device"] = "Without it: an idle BLE dongle is chosen (an error if none is idle).",
+        ["record_start"] = "Without it: all dongles are recorded into one file (pcapng: one interface per dongle).",
+        ["save_pcap"] = "Without it: the frames of all dongles are exported.",
+        ["disconnect"] = "Without it: all dongles are released.",
+        ["connect"] = "Without it: all dongles are taken again.",
+    };
+
+    /// <summary>
+    /// The tool list of the multi dongle setup: the classic tools with an optional <c>dongle</c> argument where it makes sense, plus
+    /// <c>list_dongles</c> (appended by <see cref="McpDispatcher"/> after the other tools).
+    /// </summary>
+    /// <param name="classic">The tool list of the single dongle setup.</param>
+    /// <param name="dongleIds">Ids of the configured dongles (named in the description).</param>
+    public static IReadOnlyList<ToolDefinition> ForSeveralDongles(IReadOnlyList<ToolDefinition> classic, IReadOnlyList<string> dongleIds) =>
+    [
+        .. classic.Select(tool =>
+        {
+            if (!DongleTools.TryGetValue(tool.Name, out var effect))
+            {
+                return tool.Name is "get_frames" or "wait_for" ? tool with { Description = tool.Description + " Filter key `dongle` narrows to one or several dongles." } : tool;
+            }
+
+            var schema = (JsonObject)tool.Schema.DeepClone();
+            schema["properties"]!.AsObject()["dongle"] = P("string", "Dongle id (one of: " + string.Join(", ", dongleIds) + ")");
+            return tool with { Schema = schema, Description = tool.Description + " Optional `dongle` selects one dongle. " + effect };
+        }),
+    ];
+
+    /// <summary>
+    /// The <c>list_dongles</c> tool.
+    /// </summary>
+    public static ToolDefinition ListDonglesTool() => new("list_dongles",
+        "Several dongles: every configured dongle with id, label, port, USB serial, link, firmware, mode, running state, follow state, " +
+        "counters and last error, plus `candidates`: serial ports that look like a dongle (and which dongle uses them).",
+        Schema([]), ListDongles);
 
     /// <summary>
     /// All tools in the order they are listed.

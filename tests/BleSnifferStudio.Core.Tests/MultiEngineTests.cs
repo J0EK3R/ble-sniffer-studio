@@ -219,6 +219,24 @@ public sealed class MultiEngineTests
     }
 
     /// <summary>
+    /// The display filter field frame.dongle selects the frames of one dongle.
+    /// </summary>
+    [Fact]
+    public async Task TheDisplayFilterKnowsFrameDongle()
+    {
+        await using var rig = await MultiRig.CreateAsync(2);
+        await rig.StartBleAsync(37, 38);
+        rig.Air.EmitBle(1_000, 37, -50, Adv);
+        Assert.True(await rig.WaitHeardAsync(1));
+        rig.Air.EmitBle(2_000, 38, -50, Adv);
+        Assert.True(await rig.WaitHeardAsync(2));
+        var source = rig.Engine.Dissection!;
+        var filter = source.CompileFilter("frame.dongle == \"d2\"");
+        var matching = Ble(rig.Engine).Where(f => filter.Match(source.Dissect(f))).Select(f => f.Dongle);
+        Assert.Equal(["d2"], matching);
+    }
+
+    /// <summary>
     /// A dongle that comes back under another port name is found again by its serial number.
     /// </summary>
     [Fact]

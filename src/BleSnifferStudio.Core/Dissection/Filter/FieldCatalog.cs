@@ -23,7 +23,7 @@ public sealed class FieldCatalog
     /// Pseudo fields that are computed from the whole frame instead of a tree node.
     /// </summary>
     public static readonly string[] Pseudo =
-        ["proto", "dir", "seq", "summary", "len", "malformed", "inferred", "encrypted", "truncated", "warning", "error"];
+        ["proto", "dir", "seq", "summary", "len", "malformed", "inferred", "encrypted", "truncated", "warning", "error", "frame.dongle"];
 
     private readonly HashSet<string> _names = new(StringComparer.Ordinal);
     private readonly List<string> _families = [];
