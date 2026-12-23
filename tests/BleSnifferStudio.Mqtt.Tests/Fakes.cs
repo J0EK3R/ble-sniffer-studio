@@ -46,6 +46,11 @@ public sealed class FakeConnection(FakeFactory owner, string willTopic) : IMqttC
 
     public async Task PublishAsync(string topic, string payload, int qos, bool retain, CancellationToken ct)
     {
+        if (topic.EndsWith("/status", StringComparison.Ordinal) && owner.StatusGate is { } gate)
+        {
+            await gate.Task.WaitAsync(ct); // the announcement is held up after "online" was published
+        }
+
         if (owner.Stalled)
         {
             await Task.Delay(Timeout.Infinite, ct); // a broker that never acknowledges
@@ -73,6 +78,9 @@ public sealed class FakeFactory : IMqttConnectionFactory
     public volatile int RefuseNext;
 
     public volatile bool Stalled;
+
+    // When set, publishing the status waits for it (the session stays "being announced").
+    public volatile TaskCompletionSource? StatusGate;
 
     public volatile FakeConnection? Current;
 
