@@ -122,3 +122,17 @@ details.advanced { margin: 10px 0; } details.advanced summary { cursor: pointer;
 .help th, .help td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
 .help th { background: var(--row-alt); }
 .help .help-broken { color: var(--bad); text-decoration: underline wavy; }
+
+/* Dongles card: one block per entry, the labelled fields wrap inside the card. */
+.dongle-entries { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.dongle-entry { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--row-alt); }
+.entry-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 4px; }
+.entry-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 12px; }
+.entry-fields input { width: 100%; box-sizing: border-box; min-width: 0; }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; }
+.icon-btn.danger:hover, .icon-btn.danger:focus-visible { color: var(--bad); border-color: var(--bad); }
+.warn-text { color: var(--warn); margin: 4px 0; }
+.card ul li { overflow-wrap: anywhere; }
+/* Firmware card: the cells wrap so the Flash button stays inside the card on a narrow window. */
+#card-firmware table.grid th, #card-firmware table.grid td { white-space: normal; overflow-wrap: anywhere; max-width: none; }
+#card-firmware table.grid td.actions { white-space: nowrap; }

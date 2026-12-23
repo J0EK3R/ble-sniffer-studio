@@ -8,7 +8,7 @@ The Dongles card lists the dongles the program should use. Two or more entries s
 2. **Add** next to a port, or **Add all detected**. **Add** at the top creates an empty entry.
 3. Fill in a **label** if you like (free text, for example "Left").
 4. Name each dongle by **serial** (survives a replug on another port) or by **port**, not both.
-5. Untick **enabled** to keep an entry without opening the dongle. **Remove** deletes an entry.
+5. Untick **enabled** to keep an entry without opening the dongle. The **trash can** icon in front of an entry removes it from the card; the card shows "Not saved yet" until you press **Save**.
 6. Press **Save**. The card shows the result.
 
 ## What applies when
@@ -18,7 +18,7 @@ The Dongles card lists the dongles the program should use. Two or more entries s
 
 ## Rules
 
-At most 8 entries; ids, serials and ports must be different; at most one entry may name neither port nor serial (it then takes a free dongle); at least one entry must be enabled.
+At most 8 entries; ids, serials and ports must be different; at most one entry may name neither port nor serial (it then takes a free dongle; with two or more entries the card warns about such an entry, because it finds nothing useful: fill it in or remove it); the serial field refuses port names such as `COM8` or `/dev/ttyACM0` (use the port field); at least one entry must be enabled.
 
 ## Related
 
