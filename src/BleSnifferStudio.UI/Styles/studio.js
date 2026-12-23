@@ -3,6 +3,7 @@
 // copy:     clipboard that also works over plain HTTP from another PC, where navigator.clipboard does not exist
 // setTheme: dark / light / system, remembered in localStorage (the head script of every page applies it before painting)
 // help:     language choice (getHelpLang / setHelpLang, localStorage "bss-help-lang"), browserLanguage, history back / forward, scroll to top
+// pickFile / readChunk / clearFile: reading a chosen file piece by piece (the firmware card's local file)
 // post:     submits a hidden form (the token regenerate needs a real HTTP response that can set the session cookie)
 window.studio = {
   copy: async function (text) {
@@ -55,6 +56,31 @@ window.studio = {
   },
   browserLanguage: function () {
     return ((navigator.language || 'en') + '').toLowerCase().indexOf('de') === 0 ? 'de' : 'en';
+  },
+  // File pick without the framework's file stream: pickFile remembers the first chosen file of an <input type=file> and
+  // returns its name and size, readChunk returns a piece of it as base64 text, clearFile forgets it.
+  pickFile: function (id) {
+    var input = document.getElementById(id);
+    var file = input && input.files && input.files[0];
+    if (!file) { return null; }
+    window.studio._picked = window.studio._picked || {};
+    window.studio._picked[id] = file;
+    return { name: file.name, size: file.size };
+  },
+  readChunk: async function (id, offset, length) {
+    var file = window.studio._picked && window.studio._picked[id];
+    if (!file) { return ''; }
+    var bytes = new Uint8Array(await file.slice(offset, offset + length).arrayBuffer());
+    var text = '';
+    for (var i = 0; i < bytes.length; i += 4096) {
+      text += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096));
+    }
+    return btoa(text);
+  },
+  clearFile: function (id) {
+    if (window.studio._picked) { delete window.studio._picked[id]; }
+    var input = document.getElementById(id);
+    if (input) { input.value = ''; }
   },
   historyBack: function () { history.back(); },
   historyForward: function () { history.forward(); },

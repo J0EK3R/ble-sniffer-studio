@@ -101,6 +101,10 @@ at most 64 characters). They apply at once from the Settings page (card "Home As
 summaries, no Connections page content, no `status.dissect` and only the 16 original MCP tools. `mqtt_decoded` (false) adds the
 `decoded/...` MQTT topics (see [dissectors.md](dissectors.md#mqtt)).
 
+`[firmware]`: `prereleases` (false) also offers pre-releases of the dongle firmware, `check_on_start` (false) asks GitHub once at start whether
+a newer firmware exists (it never flashes). Both apply at once from the Settings page (card "Firmware updates"); see
+[firmware-update.md](firmware-update.md). Without them the network is used only when you press "Check for updates".
+
 `[log]`: `level`, `file` (rotating, 5 x 1 MB).
 
 ## MQTT topics

@@ -1,0 +1,187 @@
+// Finds mounted UF2 bootloader drives and writes the image to one of them.
+//
+// A drive counts as a UF2 drive only if its root holds INFO_UF2.TXT; the volume label (UF2BOOT) is not trusted, because
+// operating systems report labels unreliably. Whether it is the drive of OUR dongle is decided by the caller from the Model and
+// Board-ID lines. Looking at a drive can block for seconds (a sleeping card reader), so every probe runs on the thread pool
+// with a time limit.
+//
+// The studio never mounts anything: on Linux and macOS only drives that the desktop has mounted are seen.
+
+namespace BleSnifferStudio.Firmware;
+
+/// <summary>
+/// The real locator: scans the drives of this computer.
+/// </summary>
+public sealed class Uf2BootDrives : IBootDriveLocator
+{
+    /// <summary>
+    /// Name of the identification file in the root of every UF2 bootloader drive.
+    /// </summary>
+    public const string InfoFile = "INFO_UF2.TXT";
+
+    private readonly Func<IEnumerable<string>> _roots;
+    private readonly TimeSpan _probeLimit;
+
+    /// <summary>
+    /// Creates the locator.
+    /// </summary>
+    /// <param name="roots">The directories to look at (a test passes temporary directories); null = the drives of this computer.</param>
+    /// <param name="probeLimit">Longest time one directory may take; null = 3 seconds.</param>
+    public Uf2BootDrives(Func<IEnumerable<string>>? roots = null, TimeSpan? probeLimit = null)
+    {
+        _roots = roots ?? DefaultRoots;
+        _probeLimit = probeLimit ?? TimeSpan.FromSeconds(3);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<IBootDrive>> FindAsync(CancellationToken ct)
+    {
+        var probes = _roots().Distinct(StringComparer.Ordinal).Select(root => ProbeAsync(root, ct)).ToList();
+        var drives = await Task.WhenAll(probes);
+        return [.. drives.OfType<IBootDrive>()];
+    }
+
+    /// <summary>
+    /// Reads the <c>Model:</c> and <c>Board-ID:</c> lines of an <c>INFO_UF2.TXT</c>; null when either is missing.
+    /// </summary>
+    /// <param name="text">The content of the file.</param>
+    public static (string Model, string BoardId)? ParseInfo(string text)
+    {
+        string? model = null, board = null;
+        foreach (var raw in text.Split('\n'))
+        {
+            var line = raw.Trim();
+            if (line.StartsWith("Model:", StringComparison.Ordinal))
+            {
+                model = line["Model:".Length..].Trim();
+            }
+            else if (line.StartsWith("Board-ID:", StringComparison.Ordinal))
+            {
+                board = line["Board-ID:".Length..].Trim();
+            }
+        }
+
+        return model is { Length: > 0 } && board is { Length: > 0 } ? (model, board) : null;
+    }
+
+    // The places a bootloader drive can be: every drive letter, and the usual mount directories of Linux and macOS.
+    private static IEnumerable<string> DefaultRoots()
+    {
+        var roots = new List<string>();
+        try
+        {
+            roots.AddRange(DriveInfo.GetDrives().Select(d => d.Name));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the list is not available: the mount directories below may still work
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            roots.AddRange(MountDirectories("/media", 2)); // /media/<user>/<volume>
+            roots.AddRange(MountDirectories("/run/media", 2));
+            roots.AddRange(MountDirectories("/Volumes", 1)); // macOS: /Volumes/<volume>
+        }
+
+        return roots;
+    }
+
+    // The directories <paramref name="levels"/> levels below <paramref name="parent"/> (the volumes themselves).
+    private static IEnumerable<string> MountDirectories(string parent, int levels)
+    {
+        try
+        {
+            var level = Directory.EnumerateDirectories(parent);
+            return levels <= 1 ? level.ToList() : level.SelectMany(d => MountDirectories(d, levels - 1)).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    // Looks at one root with a time limit; a hanging probe is abandoned (it ends by itself later).
+    private async Task<IBootDrive?> ProbeAsync(string root, CancellationToken ct)
+    {
+        var probe = Task.Run(() => Probe(root), CancellationToken.None);
+        var finished = await Task.WhenAny(probe, Task.Delay(_probeLimit, ct));
+        ct.ThrowIfCancellationRequested();
+        return finished == probe ? await probe : null;
+    }
+
+    private static IBootDrive? Probe(string root)
+    {
+        try
+        {
+            var info = Path.Combine(root, InfoFile);
+            if (!File.Exists(info))
+            {
+                return null;
+            }
+
+            using var stream = File.OpenRead(info);
+            var buffer = new byte[4096]; // the real file is about 200 bytes
+            var n = stream.Read(buffer, 0, buffer.Length);
+            return ParseInfo(System.Text.Encoding.UTF8.GetString(buffer, 0, n)) is { } id ? new DirectoryBootDrive(root, id.Model, id.BoardId) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null; // not ready, not readable: not a drive we can use
+        }
+    }
+}
+
+/// <summary>
+/// A UF2 bootloader drive that is a directory of the file system.
+/// </summary>
+public sealed class DirectoryBootDrive(string root, string model, string boardId) : IBootDrive
+{
+    /// <inheritdoc />
+    public string Path => root;
+
+    /// <inheritdoc />
+    public string Model => model;
+
+    /// <inheritdoc />
+    public string BoardId => boardId;
+
+    /// <inheritdoc />
+    public bool IsPresent()
+    {
+        try
+        {
+            return File.Exists(System.IO.Path.Combine(root, Uf2BootDrives.InfoFile));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task CopyAsync(string fileName, byte[] image, CancellationToken ct)
+    {
+        // never a path from outside: the file lands in the root of this drive and nowhere else
+        if (fileName.Length == 0 || fileName != System.IO.Path.GetFileName(fileName))
+        {
+            throw new ArgumentException("the file name must be a plain name", nameof(fileName));
+        }
+
+        ct.ThrowIfCancellationRequested(); // the last point where a cancel is honoured: after this the file is written completely
+        var written = false; // every byte handed to the stream (what is left is the flush)
+        try
+        {
+            await using var stream = new FileStream(System.IO.Path.Combine(root, fileName), FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
+            await stream.WriteAsync(image, CancellationToken.None);
+            written = true;
+            await stream.FlushAsync(CancellationToken.None);
+            stream.Flush(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // the bootloader reboots as soon as the last block is in: an error at the very end may just be the vanished drive
+            throw new BootDriveCopyException(ex.Message, written, ex);
+        }
+    }
+}

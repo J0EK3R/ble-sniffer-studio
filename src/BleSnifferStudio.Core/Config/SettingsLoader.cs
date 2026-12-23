@@ -166,7 +166,11 @@ public static class SettingsLoader
         .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
         .Add("mqtt_decoded", Kind.Bool, (s, v) => s.MqttDecoded = v.GetValue<bool>());
 
-    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web", "dissect"];
+    private static readonly Section<FirmwareSettings> FirmwareSection = new Section<FirmwareSettings>("firmware")
+        .Add("prereleases", Kind.Bool, (s, v) => s.Prereleases = v.GetValue<bool>())
+        .Add("check_on_start", Kind.Bool, (s, v) => s.CheckOnStart = v.GetValue<bool>());
+
+    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web", "dissect", "firmware"];
 
     /// <summary>
     /// First existing config file of the lookup chain, or null.
@@ -549,6 +553,7 @@ public static class SettingsLoader
             Log = Apply(LogSection, Table("log"), []),
             Web = Apply(WebSection, Table("web"), []),
             Dissect = Apply(DissectSection, Table("dissect"), []),
+            Firmware = Apply(FirmwareSection, Table("firmware"), []),
             DataDir = dataDir,
             ConfigFile = path is null ? null : Path.GetFullPath(path),
         };
@@ -580,6 +585,7 @@ public static class SettingsLoader
     {
         ["sniffer"] = SnifferSection.Keys.Keys, ["mcp"] = McpSection.Keys.Keys, ["mqtt"] = MqttSection.Keys.Keys,
         ["log"] = LogSection.Keys.Keys, ["web"] = WebSection.Keys.Keys, ["dissect"] = DissectSection.Keys.Keys,
+        ["firmware"] = FirmwareSection.Keys.Keys,
     };
 
     /// <summary>

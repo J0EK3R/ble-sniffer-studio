@@ -229,6 +229,7 @@ public sealed class StudioApp : IAsyncDisposable
         // desired state: applied when the dongle is (or becomes) available
         await Engine.StartupAsync(ct);
         await _container.Resolve<MqttHost>().StartAsync(); // builds, subscribes and starts the publisher when MQTT is on
+        _container.Resolve<FirmwareService>().CheckAtStart(); // only when the user opted in; it never flashes
         if (web is not null)
         {
             _log.LogInformation("MCP endpoint: http://{Host}:{Port}/mcp", _settings.Mcp.Host, Port);

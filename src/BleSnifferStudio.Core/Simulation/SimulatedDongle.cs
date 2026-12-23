@@ -16,7 +16,7 @@ namespace BleSnifferStudio.Simulation;
 /// <summary>
 /// The simulated device.
 /// </summary>
-public sealed class SimulatedDongle : ISerialOpener
+public sealed partial class SimulatedDongle : ISerialOpener
 {
     private readonly object _lock = new();
     private readonly List<string> _sent = [];
@@ -63,6 +63,11 @@ public sealed class SimulatedDongle : ISerialOpener
     public IReadOnlyList<int> AdvChannels { get; private set; } = [37, 38, 39];
 
     /// <summary>
+    /// Capability tokens the <c>info</c> line reports (<c>caps=</c>); <c>uf2boot</c> makes <c>bootloader uf2</c> work.
+    /// </summary>
+    public string Caps { get; set; } = "ble";
+
+    /// <summary>
     /// USB serial number the simulated port reports (null = none).
     /// </summary>
     public string? Serial { get; init; }
@@ -106,7 +111,7 @@ public sealed class SimulatedDongle : ISerialOpener
     {
         lock (_lock)
         {
-            if (!Plugged)
+            if (!Reachable)
             {
                 throw new IOException($"could not open port {port}: not found");
             }
@@ -189,6 +194,7 @@ public sealed class SimulatedDongle : ISerialOpener
         }
 
         session.Enqueue("OK");
+        StartPendingBootloader(); // after the OK: the answer is on the wire before the dongle resets
     }
 
     // Runs one command; returns extra lines to print before OK; throws for an "E" answer.
@@ -206,7 +212,7 @@ public sealed class SimulatedDongle : ISerialOpener
                 Running = true;
                 break;
             case "info":
-                return [$"I version={Version} sync=710F55 len=39 ch=2,26,80 dwell=300 rate=nrf1m state={(Running ? "running" : "stopped")} mode={Mode} caps=ble"];
+                return [$"I version={Version} sync=710F55 len=39 ch=2,26,80 dwell=300 rate=nrf1m state={(Running ? "running" : "stopped")} mode={Mode} caps={Caps}"];
             case "mode":
                 if (arg is not ("xn297l" or "ble") || (arg == "ble" && IsOld))
                 {
@@ -268,6 +274,9 @@ public sealed class SimulatedDongle : ISerialOpener
 
                 Follow = Xn297l.ParseFollow(arg);
                 break;
+            case "bootloader" when Caps.Split(',').Contains("uf2boot"):
+                RequestBootloader(arg);
+                break;
             default:
                 throw new ArgumentException("unknown command");
         }
@@ -293,7 +302,7 @@ public sealed class SimulatedDongle : ISerialOpener
 
         private void Check()
         {
-            if (_closed || !dongle.Plugged)
+            if (_closed || !dongle.Reachable)
             {
                 throw new IOException("device disconnected");
             }
@@ -338,6 +347,8 @@ public sealed class SimulatedDongle : ISerialOpener
                 dongle.Handle(this, text[..end].Trim());
             }
         }
+
+        public bool IsOpen => !_closed;
 
         public void Close() => _closed = true;
 

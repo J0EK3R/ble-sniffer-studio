@@ -42,6 +42,10 @@ enabled = true                   # serve the web UI on the MCP port (UI follows 
 mqtt_decoded = false             # also publish <base>/decoded/... summaries (needs [mqtt])
 enabled = true                   # protocol dissection (tree, Connections page, dissect tools); false = exactly the 16 original tools
 
+[firmware]
+prereleases = false              # also offer pre-releases of the dongle firmware (Settings > Firmware)
+check_on_start = false           # ask GitHub once at start whether a newer firmware exists (never flashes by itself)
+
 [mqtt]
 enabled = false
 host = "broker.example"          # your MQTT broker

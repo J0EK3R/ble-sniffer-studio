@@ -114,6 +114,11 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 await ApplyDongleAsync();
             }
 
+            if (changed.Any(f => f.Section == "firmware"))
+            {
+                ApplyFirmware();
+            }
+
             if (changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
             {
                 await ApplyMqttAsync();
@@ -342,6 +347,17 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
         }
 
         return target;
+    }
+
+    // The firmware options are read when the card is used: take the saved values into the running settings.
+    private void ApplyFirmware()
+    {
+        lock (_lock)
+        {
+            var (_, file) = ReadCurrent();
+            live.Firmware.Prereleases = file.Firmware.Prereleases;
+            live.Firmware.CheckOnStart = file.Firmware.CheckOnStart;
+        }
     }
 
     // Rebuilds the publisher from the file (plus forced values): MQTT changes need no restart.

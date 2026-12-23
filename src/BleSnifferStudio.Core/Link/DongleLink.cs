@@ -238,6 +238,18 @@ public sealed class DongleLink
     public string? FwVersion => Info.TryGetValue("version", out var v) ? v : null;
 
     /// <summary>
+    /// Capability tokens of the firmware (<c>caps=ble,uf2boot</c>); empty when the dongle reports none. Tokens, never the
+    /// whole string, are compared.
+    /// </summary>
+    public IReadOnlyList<string> Caps =>
+        Info.TryGetValue("caps", out var v) ? [.. v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)] : [];
+
+    /// <summary>
+    /// True if the firmware understands <c>bootloader uf2</c> (capability <c>uf2boot</c>).
+    /// </summary>
+    public bool SupportsBootloaderCommand => Caps.Contains("uf2boot", StringComparer.Ordinal);
+
+    /// <summary>
     /// True if the firmware supports BLE sniffing and connection following.
     /// </summary>
     public bool FwOk => FwVersion is { } v && Version.TryParse(v, out var parsed) && parsed >= FirmwareMinVersion;

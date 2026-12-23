@@ -107,6 +107,20 @@ public sealed class SettingsTests : IDisposable
     }
 
     /// <summary>
+    /// The firmware options are off by default (no pre-releases, no network at start) and can be set in the file.
+    /// </summary>
+    [Fact]
+    public void FirmwareOptionsDefaultToOffAndLoadFromTheFile()
+    {
+        var defaults = SettingsLoader.Load(Write(""), TokenEnv);
+        Assert.False(defaults.Firmware.Prereleases);
+        Assert.False(defaults.Firmware.CheckOnStart);
+        var set = SettingsLoader.Load(Write("[firmware]\nprereleases = true\ncheck_on_start = true\n"), TokenEnv);
+        Assert.True(set.Firmware.Prereleases);
+        Assert.True(set.Firmware.CheckOnStart);
+    }
+
+    /// <summary>
     /// Typos, secrets, wrong types and out-of-range values are rejected with a helpful message.
     /// </summary>
     [Theory]
@@ -124,6 +138,8 @@ public sealed class SettingsTests : IDisposable
     [InlineData("[mqtt]\nkeepalive = 0\n", "keepalive")]
     [InlineData("[mqtt]\ntls = true\ncafile = \"/nonexistent/ca.pem\"\n", "cafile")]
     [InlineData("[web]\nenabled = 1\n", "expected bool")]
+    [InlineData("[firmware]\nprereleases = \"yes\"\n", "expected bool")]
+    [InlineData("[firmware]\nautoflash = true\n", "unknown key 'autoflash'")]
     [InlineData("not toml at all [", "cfg.toml")]
     public void InvalidFiles(string text, string fragment)
     {

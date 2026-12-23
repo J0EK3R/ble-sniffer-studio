@@ -13,6 +13,7 @@ Die Seite Settings hat eine Karte pro Thema. Alles, was du in die Konfigurations
 - **MQTT**: [MQTT](../../settings/mqtt/README.md)
 - **Home Assistant**: [Home Assistant (Erkennung und Steuerung)](../../settings/home-assistant/README.md)
 - **Protocol dissection**: [Protokoll-Dekodierung](../../settings/dissection/README.md)
+- **Firmware**: [Firmware (Dongle aktualisieren)](../../settings/firmware/README.md)
 - **Logging**: [Protokollierung](../../settings/logging/README.md)
 
 ## So arbeiten die Karten

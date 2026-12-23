@@ -7,6 +7,11 @@
 | any browser | web UI served by the running program | tested with headless Chromium |
 | macOS / Linux desktop | not built; use the CLI and a browser | possible later with another shell on the same UI library |
 
+## Firmware update
+
+Windows flashes the dongle from the Firmware card (the UF2BOOT drive appears by itself). Linux and macOS flash if the desktop has mounted the
+drive; otherwise they check and download and the file is copied by hand. Details: [firmware-update.md](firmware-update.md).
+
 ## Building the Windows app
 
 `dotnet build BleSnifferStudio.sln` also compiles the WPF project on Linux (`EnableWindowsTargeting`). The CI job

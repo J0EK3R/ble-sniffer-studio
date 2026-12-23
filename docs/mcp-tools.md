@@ -3,6 +3,9 @@
 Endpoint: `POST http://127.0.0.1:8780/mcp` (JSON-RPC, `Authorization: Bearer <token>`), Streamable HTTP without
 sessions. Protocol versions 2025-06-18, 2025-03-26 and 2024-11-05.
 
+The firmware update is not exposed over MCP: no tool flashes a dongle, and `status` / `list_dongles` only report `fw` and `fw_ok` as before
+([firmware-update.md](firmware-update.md)).
+
 | Tool | Purpose |
 |---|---|
 | `status` | link, firmware, mode, running, effective config, buffer range, counters, recording, MQTT |
