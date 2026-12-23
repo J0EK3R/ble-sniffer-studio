@@ -8,7 +8,7 @@ Die Karte Dongles listet die Dongles, die das Programm benutzen soll. Zwei oder 
 2. **Add** neben einem Port oder **Add all detected**. Das obere **Add** legt einen leeren Eintrag an.
 3. Trage nach Wunsch ein **label** ein (freier Text, zum Beispiel "Links").
 4. Benenne jeden Dongle über die **serial** (bleibt beim Umstecken an einen anderen Port gleich) oder über den **port**, nicht beides.
-5. Nimm den Haken bei **enabled** weg, um einen Eintrag zu behalten, ohne den Dongle zu öffnen. **Remove** löscht einen Eintrag.
+5. Nimm den Haken bei **enabled** weg, um einen Eintrag zu behalten, ohne den Dongle zu öffnen. Das **Mülleimer**-Symbol vor einem Eintrag nimmt ihn aus der Karte; die Karte zeigt "Not saved yet", bis du **Save** klickst.
 6. Klicke **Save**. Die Karte zeigt das Ergebnis.
 
 ## Wann was wirkt
@@ -18,7 +18,7 @@ Die Karte Dongles listet die Dongles, die das Programm benutzen soll. Zwei oder 
 
 ## Regeln
 
-Höchstens 8 Einträge; ids, Seriennummern und Ports müssen verschieden sein; höchstens ein Eintrag darf weder Port noch Seriennummer nennen (er nimmt dann einen freien Dongle); mindestens ein Eintrag muss aktiviert sein.
+Höchstens 8 Einträge; ids, Seriennummern und Ports müssen verschieden sein; höchstens ein Eintrag darf weder Port noch Seriennummer nennen (er nimmt dann einen freien Dongle; bei zwei oder mehr Einträgen warnt die Karte vor so einem Eintrag, weil er nichts Brauchbares findet: ausfüllen oder entfernen); das Feld serial lehnt Portnamen wie `COM8` oder `/dev/ttyACM0` ab (nimm das Feld port); mindestens ein Eintrag muss aktiviert sein.
 
 ## Siehe auch
 
