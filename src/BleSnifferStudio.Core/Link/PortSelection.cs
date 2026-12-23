@@ -22,7 +22,8 @@ public sealed class PortException(string message) : Exception(message);
 /// <param name="Pid">USB product id, if known.</param>
 /// <param name="Product">USB product string.</param>
 /// <param name="Manufacturer">USB manufacturer string.</param>
-public sealed record PortInfo(string Device, int? Vid = null, int? Pid = null, string Product = "", string Manufacturer = "")
+/// <param name="Serial">USB serial number string (empty when the port reports none); identifies one physical dongle across replugs.</param>
+public sealed record PortInfo(string Device, int? Vid = null, int? Pid = null, string Product = "", string Manufacturer = "", string Serial = "")
 {
     /// <summary>
     /// "VID:PID" in upper-case hex, or an empty string for non-USB ports.
@@ -63,7 +64,8 @@ public static class PortSelection
         infos.Count == 0
             ? "no serial ports found"
             : string.Join("\n", infos.Select(p =>
-                $"{p.Device}  {(p.UsbId.Length > 0 ? p.UsbId : "-"),-9}  {(p.Manufacturer.Length > 0 ? p.Manufacturer : "-")} / {(p.Product.Length > 0 ? p.Product : "-")}"));
+                $"{p.Device}  {(p.UsbId.Length > 0 ? p.UsbId : "-"),-9}  {(p.Manufacturer.Length > 0 ? p.Manufacturer : "-")} / {(p.Product.Length > 0 ? p.Product : "-")}"
+                + (p.Serial.Length > 0 ? $"  serial {p.Serial}" : "")));
 
     /// <summary>
     /// Returns the device name of the dongle; throws <see cref="PortException"/> if it cannot be determined.
@@ -110,7 +112,7 @@ public sealed class SystemPortEnumerator : IPortEnumerator
     public IReadOnlyList<PortInfo> List() =>
         SerialPort.GetPortNames().OrderBy(n => n, StringComparer.Ordinal).Select(Describe).ToList();
 
-    // On Linux the USB device directory above the tty interface holds idVendor, idProduct, product, manufacturer.
+    // On Linux the USB device directory above the tty interface holds idVendor, idProduct, product, manufacturer, serial.
     private static PortInfo Describe(string device)
     {
         try
@@ -123,7 +125,7 @@ public sealed class SystemPortEnumerator : IPortEnumerator
 
             var usb = Path.GetFullPath(Path.Combine(link, ".."));
             return new PortInfo(device, ReadHex(usb, "idVendor"), ReadHex(usb, "idProduct"), ReadText(usb, "product"),
-                ReadText(usb, "manufacturer"));
+                ReadText(usb, "manufacturer"), ReadText(usb, "serial"));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

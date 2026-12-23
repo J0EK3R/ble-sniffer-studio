@@ -23,7 +23,7 @@ public sealed class CliOptions
         Options (override environment and config file):
           --config PATH        TOML config file
           --port NAME          serial port of the dongle (default: auto-detect)
-          --list-ports         list serial ports (device, VID:PID, product) and exit
+          --list-ports         list serial ports (device, VID:PID, product, serial number) and exit
           --record-dir DIR     directory for recordings
           --mcp-host HOST      MCP bind address (default 127.0.0.1)
           --mcp-port PORT      MCP port (default 8780)
