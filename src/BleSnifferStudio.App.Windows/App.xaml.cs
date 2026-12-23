@@ -1,6 +1,7 @@
 // Application start: settings, token, single instance, host start and shutdown of the desktop shell.
 //
-// Command line: --simulate (simulated dongle), --config PATH, --port NAME, --no-mcp. Everything else comes from the
+// Command line: --simulate (simulated dongle), --config PATH, --port NAME, --no-mcp, --startup-log PATH (unattended
+// runs, see StartupLog: no error dialog, progress and errors go to the file, exit code 2 on a startup error). Everything else comes from the
 // same config file and environment variables as the CLI (see docs/config.md).
 
 using System.IO;
@@ -25,11 +26,14 @@ public partial class App : Application
     private Mutex? _single;
     private StudioApp? _studio;
     private SimulatedTraffic? _traffic;
+    private StartupLog _log = StartupLog.None;
 
     /// <inheritdoc />
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        _log = StartupLog.FromArgs(e.Args);
+        _log.Write("startup");
         _single = new Mutex(true, @"Local\ble-sniffer-studio", out var first);
         if (!first)
         {
@@ -94,7 +98,13 @@ public partial class App : Application
 
     private void ShowErrorAndExit(string message)
     {
-        MessageBox.Show(message, "ble-sniffer-studio", MessageBoxButton.OK, MessageBoxImage.Error);
+        _log.Write("error: " + message);
+        // an unattended run (--startup-log) must not block on a dialog nobody can click
+        if (!_log.Enabled)
+        {
+            MessageBox.Show(message, "ble-sniffer-studio", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+
         Shutdown(2);
     }
 
@@ -125,8 +135,9 @@ public partial class App : Application
 
         // the window talks to the engine in-process: no login is needed there
         var context = _studio.Context with { Info = _studio.Context.Info with { AuthRequired = false }, Files = new ExplorerFileActions() };
-        MainWindow = new MainWindow(context);
+        MainWindow = new MainWindow(context, _log);
         MainWindow.Show();
+        _log.Write("window-shown");
     }
 
     // Fallback token of the MCP endpoint: a file in the user profile that is created on first start.

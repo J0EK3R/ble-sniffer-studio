@@ -2,7 +2,7 @@
   <!-- Windows start project: a WPF window that shows the shared Razor UI in a BlazorWebView (WebView2) and runs the
        same application host as the CLI, so MCP stays available while the window is open. -->
   <PropertyGroup>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <RootNamespace>BleSnifferStudio.App.Windows</RootNamespace>
@@ -18,10 +18,21 @@
     <!-- _framework/blazor.web.js for browsers that open the web UI of this process -->
     <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" GeneratePathProperty="true" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- blazor.web.js is served from wwwroot next to the exe when a browser opens the web UI of this process -->
-    <Content Include="$(PkgMicrosoft_AspNetCore_App_Internal_Assets)\_framework\blazor.web.js" Link="wwwroot\_framework\blazor.web.js" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
+  <!-- blazor.web.js is served from wwwroot next to the exe when a browser opens the web UI of this process.
+       The item is added inside a target (not at evaluation time) because the generated package path property
+       is empty while the project is evaluated before the restore (Visual Studio design-time build, WPF *_wpftmp
+       project, ExcludeRestorePackageImports). A real build fails with a clear message if the file is missing. -->
+  <Target Name="AddBlazorWebJsContent" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DesignTimeBuild)' != 'true' AND !$(MSBuildProjectName.Contains('_wpftmp'))">
+    <PropertyGroup>
+      <BlazorWebJsSource>$(PkgMicrosoft_AspNetCore_App_Internal_Assets)\_framework\blazor.web.js</BlazorWebJsSource>
+    </PropertyGroup>
+    <Error Condition="'$(PkgMicrosoft_AspNetCore_App_Internal_Assets)' == '' OR !Exists('$(BlazorWebJsSource)')"
+           Text="blazor.web.js not found (package Microsoft.AspNetCore.App.Internal.Assets, expected at '$(BlazorWebJsSource)'). Run a restore and build again." />
+    <ItemGroup>
+      <Content Include="$(BlazorWebJsSource)" Link="wwwroot\_framework\blazor.web.js" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />

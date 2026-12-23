@@ -32,6 +32,7 @@ inside the file are relative to the file.
 | `--no-mqtt` | `[mqtt] enabled` | disable MQTT (wins over `--mqtt-host`) |
 | `--log-level LEVEL` | `[log] level` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `--simulate` | | simulated dongle with synthetic traffic, no hardware needed |
+| `--startup-log PATH` | | Windows app only, for unattended runs (CI): milestones and startup errors go to the file, no error dialog, exit code 2 on a startup error |
 | `--init-token PATH` | | write a random 256 bit token file (never overwrites) and exit |
 | `--version`, `-h` | | version, help |
 
