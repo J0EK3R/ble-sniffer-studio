@@ -10,6 +10,8 @@
     <!-- lets the Linux CI job and developers without Windows compile this project -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- icon of the exe; WPF also takes it for the window (see MainWindow.xaml) -->
+    <ApplicationIcon>..\..\assets\icon\icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -33,6 +35,11 @@
       <Content Include="$(BlazorWebJsSource)" Link="wwwroot\_framework\blazor.web.js" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
   </Target>
+  <ItemGroup>
+    <!-- favicon of index.html, from the same files as the browser UI -->
+    <Content Include="..\..\assets\icon\icon-small.svg" Link="wwwroot\favicon.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\icon\icon.ico" Link="wwwroot\favicon.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />

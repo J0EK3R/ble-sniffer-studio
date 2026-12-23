@@ -21,6 +21,9 @@ note what differs.
 2. Close the window. Expected: the process ends (check Task Manager); starting it again works (single instance:
    a second start while it runs shows "already running").
 
+3. Expected: the app icon (blue tile, magnifier with a USB plug as handle) in the title bar, on the taskbar and on both `.exe` files in
+   Explorer. An old icon in Explorer after an update is only its icon cache.
+
 ## 3. Real dongle: port detection
 
 1. Plug in the dongle, start `ble-sniffer-studio-app.exe` without arguments.

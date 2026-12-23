@@ -4,6 +4,8 @@
         xmlns:blazor="clr-namespace:Microsoft.AspNetCore.Components.WebView.Wpf;assembly=Microsoft.AspNetCore.Components.WebView.Wpf"
         xmlns:ui="clr-namespace:BleSnifferStudio.UI;assembly=BleSnifferStudio.UI"
         Title="ble-sniffer-studio" Width="1280" Height="800" MinWidth="640" MinHeight="480">
+    <!-- No Icon attribute on purpose: without one WPF uses the icon of the exe (ApplicationIcon in the project file) for the
+         title bar and the taskbar. A pack URI would add nothing but a crash at start if the resource were ever missing. -->
     <!-- The shared Razor UI; the page is rendered by WebView2 inside this window. -->
     <blazor:BlazorWebView x:Name="WebView" HostPage="wwwroot\index.html">
         <blazor:BlazorWebView.RootComponents>

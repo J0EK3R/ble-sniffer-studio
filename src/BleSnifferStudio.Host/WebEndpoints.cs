@@ -1,7 +1,8 @@
 // Web UI plumbing of the listener: login page, session guard, Origin rule for the Blazor circuit and file downloads.
 //
 // Order of the pipeline (see StudioApp): /mcp and /healthz are answered by McpHttp first (bearer token), then this
-// guard decides for everything else. Nothing but /login (and /logout) is reachable without a valid session cookie:
+// guard decides for everything else. Nothing but /login (and /logout) and the two favicon files is reachable without
+// a valid session cookie; closed are
 // pages, static framework files, the /_blazor circuit and downloads.
 
 using System.Net;
@@ -29,6 +30,13 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         if (path == "/login")
         {
             await LoginAsync(ctx);
+            return;
+        }
+
+        // the app icon belongs to the login page too: exactly these two embedded files are open, nothing by pattern
+        if (path is "/favicon.svg" or "/favicon.ico")
+        {
+            await FaviconAsync(ctx, path == "/favicon.svg");
             return;
         }
 
@@ -75,6 +83,25 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         }
 
         return Results.File(full, "application/octet-stream", file);
+    }
+
+    // The embedded app icon; the same public bytes for everybody, so the browser may keep them for a day.
+    private static async Task FaviconAsync(HttpContext ctx, bool svg)
+    {
+        if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return;
+        }
+
+        var bytes = svg ? UiAssets.FaviconSvg : UiAssets.FaviconIco;
+        ctx.Response.ContentType = svg ? "image/svg+xml" : "image/x-icon";
+        ctx.Response.ContentLength = bytes.Length;
+        ctx.Response.Headers.CacheControl = "public, max-age=86400";
+        if (HttpMethods.IsGet(ctx.Request.Method))
+        {
+            await ctx.Response.Body.WriteAsync(bytes, ctx.RequestAborted);
+        }
     }
 
     private async Task DenyAsync(HttpContext ctx)
@@ -218,7 +245,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
             : $"<p class=\"muted\">You opened a one-time login link.</p><input type=\"hidden\" name=\"code\" value=\"{WebUtility.HtmlEncode(code)}\">";
         await ctx.Response.WriteAsync($$"""
             <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-            <meta name="color-scheme" content="light dark"><script>{{UiAssets.ThemeBootstrap}}</script><style>{{UiAssets.EarlyCss}}</style><title>ble-sniffer-studio login</title><style>{{UiAssets.Css}}</style></head>
+            <meta name="color-scheme" content="light dark"><script>{{UiAssets.ThemeBootstrap}}</script><style>{{UiAssets.EarlyCss}}</style><title>ble-sniffer-studio login</title>{{UiAssets.FaviconLinks}}<style>{{UiAssets.Css}}</style></head>
             <body><form class="login" method="post" action="/login"><h2>ble-sniffer-studio</h2>
             {{field}}
             {{message}}<button class="primary" type="submit">Log in</button></form></body></html>

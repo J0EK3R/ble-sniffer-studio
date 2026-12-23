@@ -83,6 +83,13 @@ whitelist), and BrickController2 and ble-sniffer-studio are both MIT licensed.
 `dotnet run --project src/BleSnifferStudio.Cli -- --simulate --no-auth` and open the page; the screenshots in
 `docs/images` were taken with headless Chromium (Playwright) against the simulated dongle at device scale factor 2.
 
+## App icon
+
+A magnifier whose handle is a USB plug, with a packet trace in the lens. The drawings are `assets/icon/icon.svg` (48 px and larger) and
+`assets/icon/icon-small.svg` (simplified, up to 40 px, also the favicon and the logo in the navigation). After a change run
+`python tools/make-icons.py` (Pillow and Playwright) and commit the results: `icon.ico` (16 to 256 px; both executables, the window
+and `/favicon.ico`) and `icon-128.png` (README). The build itself only uses the committed files.
+
 ## Dissectors
 
 `docs/dissectors.md` explains how to add one. Tests live in `tests/BleSnifferStudio.Core.Tests/Dissection`; `AnalyzerRig`

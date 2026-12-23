@@ -1,3 +1,5 @@
+<img src="assets/icon/icon-128.png" alt="" width="64" height="64">
+
 # ble-sniffer-studio
 
 C# / .NET 10 application for the nRF52840 BLE / XN297L sniffer dongle: live capture, device table, MCP server for
