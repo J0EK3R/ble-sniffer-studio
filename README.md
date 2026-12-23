@@ -19,6 +19,7 @@ Claude, MQTT publisher and pcapng recording. It runs as a Windows desktop app, a
 - Home Assistant: the sniffer shows up by itself (MQTT discovery), optional control of capture and recording ([guide](docs/home-assistant.md))
 - Same behaviour as the Python `ble-sniffer-bridge` ([parity](docs/parity.md))
 - Several dongles at once (per-channel capture, two followed hubs, BLE plus XN297L), one pcapng with an interface per dongle
+- In-app help in German and English (the "? Help" link on every page; the texts are readable in [docs/help](docs/help))
 - Works without hardware: `--simulate` runs a simulated dongle
 
 ## Quick start

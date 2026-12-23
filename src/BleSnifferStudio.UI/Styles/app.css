@@ -100,3 +100,22 @@ table.grid tr.q-Cached td, table.grid tr.q-Inferred td { font-style: italic; }
 .setting .field > span:first-child { color: var(--text); font-size: 13px; }
 details.advanced { margin: 10px 0; } details.advanced summary { cursor: pointer; color: var(--muted); }
 .lan { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 6px; } .lan h4 { margin: 6px 0; }
+
+/* ---- help (page /help and the "?" links); only palette variables, so light, dark and system apply ---- */
+.nav a.help-icon { margin-top: auto; border: 1px solid var(--border); }
+.nav a.help-icon + form { margin-top: 0; }
+.nav a.help-icon span { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-weight: 700; margin-right: 4px; }
+.help-link { display: inline-block; width: 18px; height: 18px; line-height: 17px; text-align: center; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); font-size: 12px; font-weight: 700; text-decoration: none; vertical-align: middle; margin-left: 4px; }
+.help-link:hover { background: var(--accent); color: var(--accent-text); }
+.help-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 10px; max-width: 860px; }
+.help-bar .help-lang { margin-left: auto; }
+.help { max-width: 860px; line-height: 1.55; }
+.help h1 { font-size: 22px; margin: 4px 0 10px; } .help h2 { font-size: 17px; margin: 18px 0 6px; } .help h3 { font-size: 15px; margin: 14px 0 4px; }
+.help p, .help ul, .help ol { margin: 6px 0; } .help li { margin: 2px 0; }
+.help code { font-family: var(--mono); font-size: 12.5px; background: var(--row-alt); padding: 1px 4px; border-radius: 4px; }
+.help pre { background: var(--row-alt); padding: 8px 10px; border-radius: 6px; overflow-x: auto; } .help pre code { background: none; padding: 0; }
+.help blockquote { margin: 8px 0; padding: 4px 12px; border-left: 4px solid var(--warn); background: var(--row-alt); border-radius: 0 6px 6px 0; }
+.help table { border-collapse: collapse; margin: 8px 0; background: var(--panel); }
+.help th, .help td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; vertical-align: top; }
+.help th { background: var(--row-alt); }
+.help .help-broken { color: var(--bad); text-decoration: underline wavy; }

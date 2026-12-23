@@ -1,0 +1,10 @@
+@* Small "?" link in the header of a card: opens the help topic of that card. *@
+@using BleSnifferStudio.UI.Help
+<a class="help-link" href="help/@Topic" aria-label="Help: @Caption" title="Help: @Caption">?</a>
+
+@code {
+    /// <summary>The caption of the card; selects the topic.</summary>
+    [Parameter, EditorRequired] public string Caption { get; set; } = "";
+
+    private string Topic => HelpContext.TopicForCard(Caption);
+}

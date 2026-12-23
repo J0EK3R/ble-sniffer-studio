@@ -65,10 +65,18 @@ There is no commit hash or build time in the application.
 | Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | logging interfaces in Core |
 | System.IO.Ports | 10.0.16 | MIT | serial port |
 | Tomlyn | 2.11.6 | BSD-2-Clause | TOML configuration files |
+| Markdig | 1.4.0 | BSD-2-Clause | Markdown to HTML for the in-app help (licence expression read from the package `.nuspec`; only the UI project references it) |
 | Microsoft.NET.Test.Sdk (tests only) | 18.11.0 | MIT | test host |
 | xunit.v3 (tests only) | 3.2.2 | Apache-2.0 | test framework |
 | xunit.v3.assert (tests only) | 3.2.2 | Apache-2.0 | assertions in the shared test support library |
 | xunit.runner.visualstudio (tests only) | 3.1.5 | Apache-2.0 | test adapter |
+
+## Third party code and ideas
+
+The structure of the in-app help (topics as embedded Markdown files, language chain chosen language then English, relative `.md` links
+between topics, back and forward) is adapted from the help system of BrickController2 (MIT, Copyright (c) 2025 István Murvai,
+Vít Německý and Contributors). No source code was copied: the implementation here is new (Blazor, raw HTML disabled, a link
+whitelist), and BrickController2 and ble-sniffer-studio are both MIT licensed.
 
 ## Looking at the UI
 

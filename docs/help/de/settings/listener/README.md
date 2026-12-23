@@ -1,0 +1,35 @@
+# MCP- und Web-Listener, LAN-Zugriff
+
+Ein Listener bedient MCP (`/mcp`), die Web-Oberfläche und einen Gesundheitstest (`/healthz`). Die Karte "MCP and web listener" legt fest, wo er zuhört.
+
+## Einstellungen
+
+- **MCP server**: MCP und Web-Oberfläche anbieten. Ohne ihn gibt es keine Browser-Oberfläche (das Windows-Fenster funktioniert weiter).
+- **Bind address**: `127.0.0.1` = nur dieser PC (Standard), `0.0.0.0` = aus dem LAN erreichbar.
+- **Port**: Standard 8780.
+- **Web UI**: diese Web-Oberfläche auf demselben Port anbieten.
+- **Advanced**: Token-Datei, längstes `wait_for`, größte Werkzeug-Antwort.
+
+Alle diese Einstellungen brauchen einen Neustart.
+
+## Von einem anderen PC aus nutzen
+
+1. Klicke **Allow other PCs (0.0.0.0)**.
+2. Setze den Haken bei "I understand that other PCs connect over plain HTTP."
+3. Windows blockiert eingehende Verbindungen standardmäßig. Führe den angezeigten Firewall-Befehl einmal in einer PowerShell als Administrator aus (**Copy command** kopiert ihn).
+4. Klicke **Save** und starte das Programm neu.
+5. Öffne auf dem anderen PC einen Login-Link: Das Kommandozeilenprogramm gibt beim Start einen pro Adresse aus, die Windows-App erzeugt einen in der [Token-Karte](../token/README.md) ("Login link for another browser").
+6. Für Claude auf dem anderen Rechner nimm **Copy claude command** in der Token-Karte.
+
+**This PC only (127.0.0.1)** schaltet zurück.
+
+## Gut zu wissen
+
+- Die Verbindung ist einfaches HTTP, ohne Verschlüsselung. Nimm ein vertrauenswürdiges Netz, ein VPN oder einen Reverse-Proxy mit TLS.
+- Ein Listener auf `127.0.0.1` beantwortet nur Anfragen an `localhost`, `127.0.0.1` oder `[::1]`.
+- Starte Kommandozeilenprogramm und Windows-App nicht gleichzeitig: Sie benutzen denselben Port.
+
+## Siehe auch
+
+- [MCP nicht erreichbar](../../troubleshooting/mcp-not-reachable/README.md)
+- [Status](../../pages/status/README.md)

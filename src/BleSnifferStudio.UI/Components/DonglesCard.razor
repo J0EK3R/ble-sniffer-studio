@@ -1,8 +1,9 @@
 @* Card "Dongles": the [[sniffer.dongle]] entries of the config file. Detect finds the connected dongles, Save writes the entries.
    Port, serial and label changes of an existing entry apply at once; adding, removing and enabling needs a restart. *@
+@using BleSnifferStudio.UI.Help
 @inject StudioContext Studio
 <div class="card settings-card" id="card-dongles">
-    <h3>Dongles</h3>
+    <h3>Dongles <HelpLink Caption="@HelpContext.CardDongles" /></h3>
     @if (Studio.Configuration is null)
     {
         <p class="muted">Settings are not available in this session.</p>

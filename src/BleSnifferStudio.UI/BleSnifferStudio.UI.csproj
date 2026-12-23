@@ -11,6 +11,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Markdown to HTML for the help topics (BSD-2-Clause, see docs/development.md) -->
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.Mcp\BleSnifferStudio.Mcp.csproj" />
   </ItemGroup>
@@ -18,6 +22,10 @@
     <!-- The stylesheet is embedded and inlined by <StudioStyles />, so no static web asset pipeline is needed. -->
     <EmbeddedResource Include="Styles\app.css" LogicalName="app.css" />
     <EmbeddedResource Include="Styles\studio.js" LogicalName="studio.js" />
+    <!-- The help topics (docs/help/<language>/<topic>/README.md) travel inside the assembly, so the help works offline in the
+         browser UI and in the desktop window. The pattern skips docs/help/README.md (the authoring rules). The logical name
+         is help/<language>/<topic>/README.md; HelpTopics also accepts backslashes, which MSBuild gives on Windows. -->
+    <EmbeddedResource Include="..\..\docs\help\*\**\README.md" LogicalName="help/%(RecursiveDir)README.md" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BleSnifferStudio.UI.Tests" />

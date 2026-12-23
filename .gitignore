@@ -10,6 +10,8 @@ obj/
 mcp-token*.txt
 secrets*
 recordings/
+# ... except the help topic of the Recordings page
+!docs/help/**/recordings/
 *.pcapng
 *.pcap
 appsettings.*.local.json
