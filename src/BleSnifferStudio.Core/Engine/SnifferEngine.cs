@@ -73,7 +73,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
         _log = log ?? NullLogger.Instance;
         _application = options.Application;
         _buffer = new FrameBuffer(options.BufferFrames);
-        _recorder = new Recorder(options.RecordDir, _clock, options.Application);
+        _recorder = new Recorder(options.RecordDir, _clock, options.Application) { DongleDescriber = DescribeDongle };
         _startedUs = _clock.NowUs();
         _dissection = options.Dissect ? new DissectionService(GetBufferedFrame, _clock, _log, options.DissectorModules) : null;
         var enabled = dongles.Where(d => d.Enabled).ToList();
@@ -677,8 +677,41 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public JsonObject RecordStart(string name, string format) =>
-        _recorder.Start(name, Config.Mode == SnifferConfig.ModeBle ? FrameKinds.Ble : FrameKinds.Xn, format);
+    public JsonObject RecordStart(string name, string format) => RecordStart(name, format, null);
+
+    /// <inheritdoc />
+    public JsonObject RecordStart(string name, string format, string? dongle)
+    {
+        var unit = dongle is null ? null : UnitOf(dongle);
+        if (!Multi)
+        {
+            return _recorder.Start(name, KindOf(Primary), format);
+        }
+
+        RecordingFiles.CheckFormat(format);
+        if (format == RecordingFiles.FormatPcapng)
+        {
+            return _recorder.StartMulti(name, dongle); // one file, one interface per dongle and link type
+        }
+
+        // classic pcap holds one link type: it needs one named dongle (and records the kind it is in now)
+        return unit is null
+            ? throw new RecordingException(PcapOneLinkType)
+            : _recorder.Start(name, KindOf(unit), format, unit.Id);
+    }
+
+    private const string PcapOneLinkType = "classic pcap holds one link type: name a dongle or use pcapng";
+
+    // The frame kind a dongle produces in its current mode.
+    private static string KindOf(DongleUnit unit) => unit.Config.Mode == SnifferConfig.ModeBle ? FrameKinds.Ble : FrameKinds.Xn;
+
+    // "Label (port)" of a dongle for the interface list of a recording.
+    private string DescribeDongle(string id)
+    {
+        var spec = Dongles.FirstOrDefault(d => d.Id == id);
+        var port = _units.FirstOrDefault(u => u.Id == id)?.Link.Port ?? spec?.ConfiguredPort;
+        return string.Join(" ", new[] { spec?.Label, port is null ? null : $"({port})" }.Where(t => !string.IsNullOrEmpty(t)));
+    }
 
     /// <inheritdoc />
     public JsonObject RecordStop() => _recorder.Stop();
@@ -695,7 +728,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
 
         var selected = frames.Where(f => (until is null || f.Seq <= until) && (f.Kind == FrameKinds.Mark || flt.Match(f)))
             .Take(limit).ToList();
-        return FrameExport.Export(_recorder.Directory, name, selected, format, _clock, _application);
+        return FrameExport.Export(_recorder.Directory, name, selected, format, _clock, _application, Multi, DescribeDongle);
     }
 
     /// <inheritdoc />

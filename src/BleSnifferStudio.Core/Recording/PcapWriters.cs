@@ -26,6 +26,25 @@ public interface IPacketWriter
 }
 
 /// <summary>
+/// A writer that can hold several interfaces (pcapng): one per capturing source and link type, added as they appear.
+/// </summary>
+public interface IMultiInterfaceWriter : IPacketWriter
+{
+    /// <summary>
+    /// Adds an interface (written to the file at once, between the packets already there) and returns its id.
+    /// </summary>
+    /// <param name="linkType">pcap link type of the packets of this interface.</param>
+    /// <param name="name">Interface name (the dongle id).</param>
+    /// <param name="description">Free text (label, port, kind).</param>
+    int AddInterface(int linkType, string name, string? description);
+
+    /// <summary>
+    /// Appends a packet to the interface <paramref name="interfaceId"/>.
+    /// </summary>
+    void WritePacket(int interfaceId, long tsUs, byte[] payload, string? comment);
+}
+
+/// <summary>
 /// Builds the link layer record body of a frame.
 /// </summary>
 public static class FramePackets
@@ -62,11 +81,12 @@ public static class FramePackets
 /// <summary>
 /// Writes a pcapng stream.
 /// </summary>
-public sealed class PcapngWriter : IPacketWriter
+public sealed class PcapngWriter : IMultiInterfaceWriter
 {
     private const uint Shb = 0x0A0D0D0A, Idb = 1, Epb = 6;
-    private const ushort OptEnd = 0, OptComment = 1, ShbUserAppl = 4, IfName = 2, IfTsResol = 9;
+    private const ushort OptEnd = 0, OptComment = 1, ShbUserAppl = 4, IfName = 2, IfDescription = 3, IfTsResol = 9;
     private readonly Stream _out;
+    private int _interfaces;
 
     /// <summary>
     /// Writes the section and interface header blocks.
@@ -75,6 +95,17 @@ public sealed class PcapngWriter : IPacketWriter
     /// <param name="linkType">pcap link type of the whole file.</param>
     /// <param name="application">Name stored as the capturing application and interface name.</param>
     public PcapngWriter(Stream output, int linkType, string application = StudioInfo.Name)
+        : this(output, application)
+    {
+        AddInterface(linkType, application, null);
+    }
+
+    /// <summary>
+    /// Writes the section header block only; the interfaces are added with <see cref="AddInterface"/> when their first packet comes.
+    /// </summary>
+    /// <param name="output">Destination stream.</param>
+    /// <param name="application">Name stored as the capturing application.</param>
+    public PcapngWriter(Stream output, string application)
     {
         _out = output;
         var shbBody = new byte[16];
@@ -83,10 +114,17 @@ public sealed class PcapngWriter : IPacketWriter
         BinaryPrimitives.WriteUInt16LittleEndian(shbBody.AsSpan(6), 0);
         BinaryPrimitives.WriteInt64LittleEndian(shbBody.AsSpan(8), -1);
         _out.Write(Block(Shb, [.. shbBody, .. Option(ShbUserAppl, Encoding.UTF8.GetBytes(application)), .. Option(OptEnd, [])]));
+    }
+
+    /// <inheritdoc />
+    public int AddInterface(int linkType, string name, string? description)
+    {
         var idbBody = new byte[8];
         BinaryPrimitives.WriteUInt16LittleEndian(idbBody, (ushort)linkType);
         BinaryPrimitives.WriteUInt32LittleEndian(idbBody.AsSpan(4), 65535);
-        _out.Write(Block(Idb, [.. idbBody, .. Option(IfName, Encoding.UTF8.GetBytes(application)), .. Option(IfTsResol, [6]), .. Option(OptEnd, [])]));
+        byte[] describe = string.IsNullOrEmpty(description) ? [] : Option(IfDescription, Encoding.UTF8.GetBytes(description));
+        _out.Write(Block(Idb, [.. idbBody, .. Option(IfName, Encoding.UTF8.GetBytes(name)), .. describe, .. Option(IfTsResol, [6]), .. Option(OptEnd, [])]));
+        return _interfaces++;
     }
 
     private static byte[] Pad4(byte[] data) => [.. data, .. new byte[(4 - data.Length % 4) % 4]];
@@ -111,9 +149,13 @@ public sealed class PcapngWriter : IPacketWriter
     }
 
     /// <inheritdoc />
-    public void WritePacket(long tsUs, byte[] payload, string? comment)
+    public void WritePacket(long tsUs, byte[] payload, string? comment) => WritePacket(0, tsUs, payload, comment);
+
+    /// <inheritdoc />
+    public void WritePacket(int interfaceId, long tsUs, byte[] payload, string? comment)
     {
         var head = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(head, (uint)interfaceId);
         BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(4), (uint)(tsUs >> 32));
         BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(8), (uint)(tsUs & 0xFFFFFFFF));
         BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(12), (uint)payload.Length);
