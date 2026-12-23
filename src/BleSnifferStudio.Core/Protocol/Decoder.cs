@@ -28,8 +28,15 @@ public sealed class Decoder
     /// </summary>
     public const string PduData = "DATA";
 
+    private readonly ClockAligner? _aligner;
     private TimeUnwrapper _unwrapper = new();
     private (long HostUs, long DevUs)? _anchor;
+
+    /// <summary>
+    /// Creates a decoder; <paramref name="align"/> selects the drift tracking timebase of the multi dongle mode (default: the
+    /// classic anchor on the first packet).
+    /// </summary>
+    public Decoder(bool align = false) => _aligner = align ? new ClockAligner() : null;
 
     /// <summary>
     /// Current decode context.
@@ -53,13 +60,15 @@ public sealed class Decoder
     {
         _unwrapper = new TimeUnwrapper();
         _anchor = null;
+        _aligner?.Reset();
         Epoch++;
     }
 
     /// <summary>
     /// Device time that corresponds to the host time <paramref name="rxUs"/> (0 before the first packet).
     /// </summary>
-    public long DeviceTime(long rxUs) => _anchor is null ? 0 : _anchor.Value.DevUs + (rxUs - _anchor.Value.HostUs);
+    public long DeviceTime(long rxUs) =>
+        _aligner is not null ? _aligner.DeviceTime(rxUs) : _anchor is null ? 0 : _anchor.Value.DevUs + (rxUs - _anchor.Value.HostUs);
 
     /// <summary>
     /// Creates a frame that has no device time (markers, drops), stamped with the host clock.
@@ -94,6 +103,17 @@ public sealed class Decoder
     private (long TsUs, long DevUs) Timestamp(long tUs, long rxUs)
     {
         var dev = _unwrapper.Unwrap(tUs);
+        if (_aligner is not null)
+        {
+            if (_aligner.Jumped(dev, rxUs, DriftLimitUs))
+            {
+                _aligner.Reset();
+                Epoch++;
+            }
+
+            return (_aligner.Map(dev, rxUs), dev);
+        }
+
         if (_anchor is { } a && Math.Abs(a.HostUs + dev - a.DevUs - rxUs) > DriftLimitUs)
         {
             _anchor = null;

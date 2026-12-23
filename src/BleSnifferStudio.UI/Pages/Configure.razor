@@ -4,6 +4,14 @@
 <p class="muted">The dongle forgets its settings when the port is opened; they are applied again after every reconnect.</p>
 
 <div class="toolbar">
+    @if (Studio.Engine.IsMulti)
+    {
+        <label class="field">dongle
+            <select value="@_dongle" @onchange="SelectDongle" aria-label="dongle">
+                @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
+            </select>
+        </label>
+    }
     <label class="field">mode
         <select value="@_mode" @onchange="e => _mode = e.Value!.ToString()!"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
     </label>
@@ -68,20 +76,39 @@
 
     private readonly Dictionary<string, string> _values = Specs.ToDictionary(s => s.Key, _ => "");
     private string _mode = "ble";
+    private string? _dongle; // the dongle the form belongs to (several dongles only)
+
+    // The dongle named in the query string (the Dongles page links here), else the first one.
+    [SupplyParameterFromQuery(Name = "dongle")]
+    public string? DongleQuery { get; set; }
     private string? _error;
     private string? _message;
     private bool _fwWarning;
 
     protected override int RefreshMs => 3_600_000; // static form: no polling
 
-    protected override void OnInitialized() => Load();
+    protected override void OnInitialized()
+    {
+        if (Studio.Engine.IsMulti)
+        {
+            _dongle = DongleQuery is { } q && Studio.Engine.DongleIds.Contains(q) ? q : Studio.Engine.DongleIds[0];
+        }
+
+        Load();
+    }
+
+    private void SelectDongle(ChangeEventArgs e)
+    {
+        _dongle = e.Value!.ToString();
+        Load();
+    }
 
     protected override bool Refresh() => false;
 
     // Fills the form from the effective configuration.
     private void Load()
     {
-        var status = Studio.Engine.Status();
+        var status = Studio.Engine.Status(_dongle);
         _fwWarning = status["fw_ok"]?.GetValue<bool>() == false;
         if (status["config"] is JsonObject config)
         {
@@ -111,7 +138,7 @@
         (_error, _message) = (null, null);
         try
         {
-            var result = await Studio.Engine.ConfigureAsync(Build(), start ? true : null);
+            var result = await Studio.Engine.ConfigureAsync(Build(), start ? true : null, _dongle);
             _message = result["applied"]?.GetValue<bool>() == true ? "applied to the dongle" : "stored, will be applied when the dongle is connected";
             Load();
         }
@@ -126,7 +153,7 @@
         (_error, _message) = (null, null);
         try
         {
-            _message = Studio.Saver!.Save((JsonObject)Studio.Engine.Status()["config"]!.DeepClone());
+            _message = Studio.Saver!.Save((JsonObject)Studio.Engine.Status(_dongle)["config"]!.DeepClone(), _dongle);
         }
         catch (Exception ex)
         {

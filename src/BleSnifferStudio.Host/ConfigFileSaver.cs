@@ -12,9 +12,12 @@ namespace BleSnifferStudio.Host;
 public sealed class ConfigFileSaver(string path) : IStartupConfigSaver
 {
     /// <inheritdoc />
-    public string Save(JsonObject initial)
+    public string Save(JsonObject initial) => Save(initial, null);
+
+    /// <inheritdoc />
+    public string Save(JsonObject initial, string? dongle)
     {
-        var backup = ConfigFileWriter.SaveInitial(path, initial);
+        var backup = ConfigFileWriter.SaveInitial(path, initial, dongle);
         return backup is null
             ? $"saved to {Path.GetFullPath(path)} (new file)"
             : $"saved to {Path.GetFullPath(path)}; the previous file is kept as {backup}";

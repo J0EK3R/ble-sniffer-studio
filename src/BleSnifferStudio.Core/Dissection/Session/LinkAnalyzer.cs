@@ -33,7 +33,7 @@ public sealed record AnalyzerStats(int Connections, long Errors, int Peers);
 /// <summary>
 /// Stateful part of the dissection.
 /// </summary>
-public sealed class LinkAnalyzer(ILogger log)
+public sealed class LinkAnalyzer(ILogger log, Func<int>? nextId = null)
 {
     /// <summary>
     /// Connections tracked at the same time (the least recently created one is dropped).
@@ -73,6 +73,11 @@ public sealed class LinkAnalyzer(ILogger log)
     private readonly Dictionary<uint, ConnectInd> _pending = [];
     private Connection? _current; // the connection the dongle follows (the firmware follows one at a time)
     private int _nextId = 1;
+
+    /// <summary>
+    /// Id of the dongle whose stream this analyzer sees; written into the connection list (null with a single dongle).
+    /// </summary>
+    public string? DongleId { get; set; }
     private long _use;
     private long _errors;
     private long _lastFailureLog; // Stopwatch timestamp of the last logged failure (0 = none yet)
@@ -157,7 +162,7 @@ public sealed class LinkAnalyzer(ILogger log)
     {
         lock (_lock)
         {
-            return [.. _byAa.Values.OrderByDescending(c => c.Id).Select(c => c.ToInfo(_peers.GetValueOrDefault(c.Peer)?.Count ?? 0))];
+            return [.. _byAa.Values.OrderByDescending(c => c.Id).Select(c => c.ToInfo(_peers.GetValueOrDefault(c.Peer)?.Count ?? 0) with { Dongle = DongleId })];
         }
     }
 
@@ -258,7 +263,7 @@ public sealed class LinkAnalyzer(ILogger log)
             EvictConnection();
         }
 
-        var connection = new Connection(_nextId++, aa) { FirstFrame = frame, State = "following" };
+        var connection = new Connection(nextId?.Invoke() ?? _nextId++, aa) { FirstFrame = frame, State = "following" };
         if (_pending.Remove(aa, out var announced))
         {
             connection.Initiator = announced.Initiator;

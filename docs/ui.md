@@ -26,6 +26,9 @@ what you see is what Claude sees.
   `[sniffer.initial]` into the config file (the old file is copied to `<file>.bak`; a hand-written file is also kept once as `<file>.orig`; comments are not kept).
 - **Recordings**: live recording, saving the buffer, list of files with download (in the desktop window: "Show in folder"
   opens Explorer; a recording that was ended by a write error is reported on the page and in the status bar).
+- **Dongles** (only with several dongles, see [multi-dongle.md](multi-dongle.md)): table of the dongles with link, mode, rates, errors and follow
+  state; Start, Stop, Release, Connect per dongle; the preset "Split advertising channels". The status bar then shows one chip per dongle, the
+  Live table a `dongle` column and filter; Configure and Recordings have a dongle select. The Settings page has a **Dongles** card for the entries.
 - **Status**: endpoint, counters, MQTT state, recent MCP calls, log.
 
 ![Devices](images/devices-light.png)

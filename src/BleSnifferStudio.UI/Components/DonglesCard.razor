@@ -1,0 +1,154 @@
+@* Card "Dongles": the [[sniffer.dongle]] entries of the config file. Detect finds the connected dongles, Save writes the entries.
+   Port, serial and label changes of an existing entry apply at once; adding, removing and enabling needs a restart. *@
+@inject StudioContext Studio
+<div class="card settings-card" id="card-dongles">
+    <h3>Dongles</h3>
+    @if (Studio.Configuration is null)
+    {
+        <p class="muted">Settings are not available in this session.</p>
+    }
+    else
+    {
+        <p class="muted">One entry per dongle. Two or more entries switch the application to several dongles (needs a restart). Name a dongle by its
+            serial number (it survives a replug on another port) or by its port.@(_portLocked ? " While entries exist, the port setting of the Dongle card is ignored." : "")</p>
+        @if (_entries.Count > 0)
+        {
+            <table class="grid" aria-label="dongle entries">
+                <thead><tr><th>id</th><th>label</th><th>serial</th><th>port</th><th>enabled</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var e in _entries)
+                {
+                    <tr @key="e">
+                        <td class="mono">@e.Id</td>
+                        <td><input class="w-md" @bind="e.Label" aria-label="label of @e.Id" /></td>
+                        <td><input class="w-md mono" @bind="e.Serial" aria-label="serial of @e.Id" /></td>
+                        <td><input class="w-md mono" @bind="e.Port" aria-label="port of @e.Id" /></td>
+                        <td><input type="checkbox" @bind="e.Enabled" aria-label="enabled @e.Id" /></td>
+                        <td><button type="button" @onclick="() => _entries.Remove(e)">Remove</button></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <p class="muted">No entries: the application uses the one dongle it finds.</p>
+        }
+        <div class="toolbar">
+            <button type="button" @onclick="Detect">Detect dongles</button>
+            <button type="button" @onclick="AddEmpty">Add</button>
+            <button type="button" @onclick="AddAllDetected" disabled="@(Free.Count == 0)">Add all detected</button>
+            <button type="button" class="primary" @onclick="Save">Save</button>
+        </div>
+        @if (_detected is not null)
+        {
+            @if (_detected.Count == 0)
+            {
+                <p class="muted">No serial port that looks like a dongle was found.</p>
+            }
+            else
+            {
+                <ul aria-label="detected dongles">
+                    @foreach (var c in _detected)
+                    {
+                        <li><span class="mono">@c["port"] @(c["serial"] is { } s ? $"serial {s}" : "no serial")</span>
+                            @if (Owner(c) is { } owner)
+                            {
+                                <span class="chip warn">used by @owner</span>
+                            }
+                            else
+                            {
+                                <button type="button" @onclick="() => AddDetected(c)">Add</button>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        }
+        @if (_message is not null)
+        {
+            <p class="@(_ok ? "info" : "error")" role="status">@_message</p>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>An entry while it is being edited.</summary>
+    private sealed class Edit
+    {
+        public string Id { get; init; } = "";
+        public string Label { get; set; } = "";
+        public string? Serial { get; set; }
+        public string? Port { get; set; }
+        public bool Enabled { get; set; } = true;
+    }
+
+    private readonly List<Edit> _entries = [];
+    private List<JsonObject>? _detected;
+    private bool _portLocked;
+    private string? _message;
+    private bool _ok;
+
+    // Detected dongles no entry names yet.
+    private List<JsonObject> Free => [.. (_detected ?? []).Where(c => Owner(c) is null)];
+
+    protected override void OnInitialized()
+    {
+        if (Studio.Configuration is not { } config)
+        {
+            return;
+        }
+
+        var view = config.DongleEntries();
+        _portLocked = view.PortLocked;
+        _entries.AddRange(view.Entries.Select(e => new Edit { Id = e.Id, Label = e.Label, Serial = e.Serial, Port = e.Port, Enabled = e.Enabled }));
+    }
+
+    // Who uses a detected port: a running dongle, or an entry of this form that names its port or serial.
+    private string? Owner(JsonObject candidate)
+    {
+        var port = candidate["port"]?.ToString();
+        var serial = candidate["serial"]?.ToString();
+        return _entries.FirstOrDefault(e => (e.Port is { Length: > 0 } && e.Port == port) || (e.Serial is { Length: > 0 } && e.Serial == serial))?.Id
+            ?? candidate["claimed_by"]?.ToString();
+    }
+
+    private void Detect() => _detected = [.. Studio.Engine.ListDongles()["candidates"]?.AsArray().Select(n => n!.AsObject()) ?? []];
+
+    private string NextId()
+    {
+        var n = 1;
+        while (_entries.Any(e => e.Id == $"d{n}"))
+        {
+            n++;
+        }
+
+        return $"d{n}";
+    }
+
+    private void AddEmpty() => _entries.Add(new Edit { Id = NextId() });
+
+    // A detected dongle is named by its serial number when it has one (it survives a replug), else by its port.
+    private void AddDetected(JsonObject c)
+    {
+        var serial = c["serial"]?.ToString();
+        _entries.Add(serial is { Length: > 0 }
+            ? new Edit { Id = NextId(), Serial = serial }
+            : new Edit { Id = NextId(), Port = c["port"]?.ToString() });
+    }
+
+    private void AddAllDetected()
+    {
+        foreach (var c in Free)
+        {
+            AddDetected(c);
+        }
+    }
+
+    private async Task Save()
+    {
+        var entries = _entries.Select(e => new DongleEntry(e.Id, e.Label, e.Serial, e.Port, e.Enabled)).ToList();
+        var outcome = await Studio.Configuration!.SaveDonglesAsync(entries);
+        (_ok, _message) = (outcome.Ok, outcome.Message);
+    }
+}

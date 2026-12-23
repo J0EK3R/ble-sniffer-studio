@@ -75,6 +75,11 @@ public sealed class DeviceEntry
     public SortedSet<int> Channels { get; } = [];
 
     /// <summary>
+    /// Ids of the dongles that heard the device (several dongles only; empty with a single dongle).
+    /// </summary>
+    public SortedSet<string> Dongles { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// JSON shape used by <c>list_devices</c>.
     /// </summary>
     public JsonObject ToJson()
@@ -95,6 +100,11 @@ public sealed class DeviceEntry
         if (CrcBad > 0)
         {
             json["crc_bad"] = CrcBad;
+        }
+
+        if (Dongles.Count > 0)
+        {
+            json["dongles"] = new JsonArray(Dongles.Select(d => (JsonNode)JsonValue.Create(d)!).ToArray());
         }
 
         return json;
@@ -170,6 +180,11 @@ public sealed class DeviceRegistry(int limit = DeviceRegistry.LimitDefault)
         entry.Count++;
         entry.LastMs = frame.TMs;
         entry.Channels.Add(frame.Channel ?? 0);
+        if (frame.Dongle is not null)
+        {
+            entry.Dongles.Add(frame.Dongle);
+        }
+
         if (frame.Decoded.Str("pdu") is { Length: > 0 } pdu)
         {
             entry.Pdus.Add(pdu);

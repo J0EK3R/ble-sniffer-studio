@@ -85,7 +85,43 @@ public static class SettingsLoader
         .Add("autostart", Kind.Bool, (s, v) => s.Autostart = v.GetValue<bool>())
         .Add("buffer_frames", Kind.Int, (s, v) => s.BufferFrames = (int)Json.AsLong(v))
         .Add("record_dir", Kind.Str, (s, v) => s.RecordDir = Text(v))
+        .Add("initial", Kind.Dict, (s, v) => s.Initial = v.AsObject())
+        .Add("dedupe_window_ms", Kind.Int, (s, v) => s.DedupeWindowMs = (int)Json.AsLong(v))
+        .Add("dongle", Kind.List, (s, v) => s.Dongles = ParseDongles(v.AsArray()));
+
+    // One [[sniffer.dongle]] table: key -> (kind, setter).
+    private static readonly Section<DongleSettings> DongleSection = new Section<DongleSettings>("sniffer.dongle")
+        .Add("id", Kind.Str, (s, v) => s.Id = Text(v))
+        .Add("label", Kind.Str, (s, v) => s.Label = Text(v))
+        .Add("serial", Kind.Str, (s, v) => s.Serial = Text(v))
+        .Add("port", Kind.Str, (s, v) => s.Port = Text(v))
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
+        .Add("autostart", Kind.Bool, (s, v) => s.Autostart = v.GetValue<bool>())
         .Add("initial", Kind.Dict, (s, v) => s.Initial = v.AsObject());
+
+    /// <summary>
+    /// Most dongles one application drives.
+    /// </summary>
+    public const int MaxDongles = 8;
+
+    private static readonly System.Text.RegularExpressions.Regex DongleIdPattern = new("^[a-z0-9][a-z0-9_-]{0,15}$");
+
+    // Entries of [[sniffer.dongle]]: each must be a table with known keys of the right type.
+    private static List<DongleSettings> ParseDongles(JsonArray entries)
+    {
+        var result = new List<DongleSettings>();
+        foreach (var entry in entries)
+        {
+            if (entry is not JsonObject table)
+            {
+                throw new ConfigFileException("[sniffer] dongle: every entry must be a table ([[sniffer.dongle]])");
+            }
+
+            result.Add(Apply(DongleSection, table, []));
+        }
+
+        return result;
+    }
 
     private static readonly Section<McpSettings> McpSection = new Section<McpSettings>("mcp")
         .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
@@ -160,6 +196,7 @@ public static class SettingsLoader
         null => null,
         TomlTable table => new JsonObject(table.Select(p => KeyValuePair.Create(p.Key, ToJson(p.Value)))),
         TomlArray array => new JsonArray(array.Select(ToJson).ToArray()),
+        TomlTableArray tables => new JsonArray(tables.Select(ToJson).ToArray()), // [[array.of.tables]]
         string s => JsonValue.Create(s),
         bool b => JsonValue.Create(b),
         long l => JsonValue.Create(l),
@@ -273,10 +310,84 @@ public static class SettingsLoader
             throw new ConfigFileException(ex.Message);
         }
 
+        ValidateDongles(sniffer);
         mqtt.Port = mqtt.Port != 0 ? mqtt.Port : mqtt.Tls ? 8883 : 1883;
         mqtt.Id = SanitizeId(mqtt.Id.Length > 0 ? mqtt.Id : Environment.MachineName);
         mqtt.ClientId = mqtt.ClientId.Length > 0 ? mqtt.ClientId : $"ble-sniffer-{mqtt.Id}";
         mqtt.Prefix = mqtt.Prefix.Trim('/');
+    }
+
+    // The rules of [[sniffer.dongle]] (the same texts appear in the file loader, the Settings page and --port handling).
+    private static void ValidateDongles(SnifferSettings sniffer)
+    {
+        if (sniffer.DedupeWindowMs is < 0 or > 50)
+        {
+            throw new ConfigFileException("[sniffer] dedupe_window_ms must be 0..50");
+        }
+
+        var entries = sniffer.Dongles;
+        if (entries.Count == 0)
+        {
+            return;
+        }
+
+        if (entries.Count > MaxDongles)
+        {
+            throw new ConfigFileException($"[[sniffer.dongle]] at most {MaxDongles} dongles are supported");
+        }
+
+        if (entries.Count >= 2 && !string.IsNullOrEmpty(sniffer.Port))
+        {
+            throw new ConfigFileException("[sniffer] port (or --port) cannot be combined with several [[sniffer.dongle]] entries: use 'port' or 'serial' inside the entries");
+        }
+
+        foreach (var entry in entries)
+        {
+            if (!DongleIdPattern.IsMatch(entry.Id))
+            {
+                throw new ConfigFileException($"[[sniffer.dongle]] id '{entry.Id}' is not valid: use 1 to 16 characters of a-z, 0-9, '_' and '-', starting with a letter or digit");
+            }
+
+            if (entry.Port is not null && entry.Serial is not null)
+            {
+                throw new ConfigFileException($"[[sniffer.dongle]] '{entry.Id}': set either 'port' or 'serial', not both");
+            }
+
+            try
+            {
+                new SnifferConfig().Merge(sniffer.Initial).Merge(entry.Initial);
+            }
+            catch (ConfigException ex)
+            {
+                throw new ConfigFileException($"[[sniffer.dongle]] '{entry.Id}' initial: {ex.Message}");
+            }
+        }
+
+        RequireUnique(entries.Select(e => e.Id), "id");
+        RequireUnique(entries.Where(e => e.Serial is not null).Select(e => e.Serial!), "serial");
+        RequireUnique(entries.Where(e => e.Port is not null).Select(e => e.Port!), "port");
+        if (entries.Count(e => e.Port is null && e.Serial is null) > 1)
+        {
+            throw new ConfigFileException("[[sniffer.dongle]] at most one entry may have neither 'port' nor 'serial' (it finds its dongle automatically)");
+        }
+
+        if (!entries.Any(e => e.Enabled))
+        {
+            throw new ConfigFileException("[[sniffer.dongle]] at least one dongle must be enabled");
+        }
+    }
+
+    // Two entries must not share a value of the same key.
+    private static void RequireUnique(IEnumerable<string> values, string key)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values)
+        {
+            if (!seen.Add(value))
+            {
+                throw new ConfigFileException($"[[sniffer.dongle]] {key} '{value}' is used twice");
+            }
+        }
     }
 
     // Token: environment, else token_file, else the stored token (created on first use); enforces the "no token" rule.

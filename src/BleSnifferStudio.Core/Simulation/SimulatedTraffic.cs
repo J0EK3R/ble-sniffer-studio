@@ -53,6 +53,7 @@ public sealed class SimulatedTraffic : IAsyncDisposable
     private static readonly byte[] VendorAddress = [0x5E, 0x4D, 0x3C, 0x2B, 0x1A, 0x0F];
 
     private readonly SimulatedDongle _dongle;
+    private readonly bool _requireFollow;
     private readonly TimeSpan _interval;
     private readonly CancellationTokenSource _cts = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -67,9 +68,14 @@ public sealed class SimulatedTraffic : IAsyncDisposable
     /// <summary>
     /// Creates the generator (call <see cref="Start"/> to run it).
     /// </summary>
-    public SimulatedTraffic(SimulatedDongle dongle, TimeSpan? interval = null)
+    /// <param name="dongle">The dongle the traffic is emitted from.</param>
+    /// <param name="interval">Time between ticks (default 100 ms).</param>
+    /// <param name="requireFollow">Play the simulated connection only while the dongle follows a device (several dongle
+    /// simulations: otherwise every dongle would report the same connection).</param>
+    public SimulatedTraffic(SimulatedDongle dongle, TimeSpan? interval = null, bool requireFollow = false)
     {
         _dongle = dongle;
+        _requireFollow = requireFollow;
         _interval = interval ?? TimeSpan.FromMilliseconds(100);
     }
 
@@ -101,17 +107,22 @@ public sealed class SimulatedTraffic : IAsyncDisposable
     private void EmitTick()
     {
         var nowUs = _clock.ElapsedTicks * 1_000_000 / Stopwatch.Frequency;
-        var t = nowUs & 0xFFFFFFFFL; // device time wraps like the real one
+        var t = _dongle.DeviceTime(nowUs); // the dongle's own clock; it wraps like the real one
         _tick++;
         if (_dongle.Mode == "ble")
         {
-            PlayConnection(nowUs);
+            if (!_requireFollow || _dongle.Follow != "off")
+            {
+                PlayConnection(nowUs);
+            }
+
+            var channels = _dongle.AdvChannels; // a dongle only hears the channels it listens on
             for (var i = 0; i < Advertisers.Length; i++)
             {
                 var (addr, data, header) = Advertisers[i];
                 byte[] payload = [.. addr, .. data];
                 var hex = "D6BE898E" + header.ToString("X2") + payload.Length.ToString("X2") + Convert.ToHexString(payload) + "ABCDEF";
-                _dongle.EmitBle(t + i, 37 + (_tick + i) % 3, -45 - 8 * i - _tick % 5, 0x01, 0, hex);
+                _dongle.EmitBle(t + i, channels[(_tick + i) % channels.Count], -45 - 8 * i - _tick % 5, 0x01, 0, hex);
             }
 
             if (_tick % VendorEveryTicks == 0)
@@ -132,7 +143,7 @@ public sealed class SimulatedTraffic : IAsyncDisposable
     {
         byte[] payload = [.. VendorAddress, .. Convert.FromHexString(VendorAdvertising[_tick / VendorEveryTicks % VendorAdvertising.Length])];
         var hex = "D6BE898E" + "42" + payload.Length.ToString("X2") + Convert.ToHexString(payload) + "ABCDEF";
-        _dongle.EmitBle(t, 38, -52, 0x01, 0, hex);
+        _dongle.EmitBle(t, _dongle.AdvChannels.Contains(38) ? 38 : _dongle.AdvChannels[0], -52, 0x01, 0, hex);
     }
 
     // Starts a connection when it is due and emits the lines whose time has come.

@@ -90,9 +90,10 @@ public static class SettingsCatalog
 
     /// <summary>
     /// Keys of the settings model that are deliberately not plain fields: <c>sniffer.initial</c> has its own page
-    /// ("Save as startup configuration" on Configure); the MQTT password is a secret and has its own control.
+    /// ("Save as startup configuration" on Configure); the MQTT password is a secret and has its own control;
+    /// <c>sniffer.dongle</c> (file key; <c>sniffer.dongles</c> is the model property) is a list of tables and has its own card on the Settings page.
     /// </summary>
-    public static IReadOnlyCollection<string> Exceptions { get; } = ["sniffer.initial", "mqtt.password"];
+    public static IReadOnlyCollection<string> Exceptions { get; } = ["sniffer.initial", "mqtt.password", "sniffer.dongle", "sniffer.dongles"];
 
     /// <summary>
     /// The keys that live in the <c>[mqtt.limits]</c> table of the file.
@@ -108,6 +109,7 @@ public static class SettingsCatalog
         new("sniffer", "autostart", "Start capturing when connected", "Start the capture as soon as the dongle is connected.", FieldKind.Bool, ApplyMode.Restart, GroupDongle, s => s.Sniffer.Autostart),
         new("sniffer", "record_dir", "Recording directory", "Where pcapng / pcap files are written. Relative: to the config file.", FieldKind.Text, ApplyMode.Restart, GroupDongle, s => s.Sniffer.RecordDir),
         new("sniffer", "buffer_frames", "Buffer size (frames)", "Ring buffer of the newest frames (100 to 1000000).", FieldKind.Int, ApplyMode.Restart, GroupDongle, s => s.Sniffer.BufferFrames, true),
+        new("sniffer", "dedupe_window_ms", "Duplicate window (ms)", "Several dongles: the same frame heard by two dongles inside this time counts once; 0 = off.", FieldKind.Int, ApplyMode.Restart, GroupDongle, s => s.Sniffer.DedupeWindowMs, true),
         new("sniffer", "usb_ids", "USB ids for auto-detection", "VID:PID list, comma separated; used when no product name matches.", FieldKind.List, ApplyMode.Immediate, GroupDongle, s => new JsonArray(s.Sniffer.UsbIds.Select(i => (JsonNode)JsonValue.Create(i)!).ToArray()), true),
 
         new("mcp", "enabled", "MCP server", "Serve MCP (and the web UI) on the listener.", FieldKind.Bool, ApplyMode.Restart, GroupListener, s => s.Mcp.Enabled),

@@ -35,7 +35,14 @@ public sealed class FrameFilter
         "offset", "where", "label",
     ];
 
+    /// <summary>
+    /// Key that narrows the frames to one or several dongles (string or list of strings). Accepted everywhere, but not part of
+    /// <see cref="ValidKeys"/>: that list is quoted in an error text the single dongle surface keeps byte for byte.
+    /// </summary>
+    public const string DongleKey = "dongle";
+
     private readonly List<Func<Frame, bool>> _checks = [];
+    private string? _defaultDongle;
 
     private FrameFilter()
     {
@@ -50,7 +57,9 @@ public sealed class FrameFilter
     /// Compiles <paramref name="spec"/> (an object, or null for "match everything").
     /// </summary>
     /// <exception cref="FilterException">The filter is malformed.</exception>
-    public static FrameFilter Compile(JsonNode? spec)
+    /// <param name="spec">The filter object.</param>
+    /// <param name="defaultDongle">Dongle id of frames that carry none (the single dongle setup: <c>d1</c>).</param>
+    public static FrameFilter Compile(JsonNode? spec, string? defaultDongle = null)
     {
         if (spec is null)
         {
@@ -62,14 +71,14 @@ public sealed class FrameFilter
             throw new FilterException("filter must be a JSON object");
         }
 
-        var unknown = obj.Select(p => p.Key).Where(k => !ValidKeys.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
+        var unknown = obj.Select(p => p.Key).Where(k => !ValidKeys.Contains(k) && k != DongleKey).OrderBy(k => k, StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
         {
             throw new FilterException(
                 $"unknown filter key(s) [{string.Join(", ", unknown.Select(k => "'" + k + "'"))}]; valid keys: {string.Join(", ", ValidKeys)}");
         }
 
-        var filter = new FrameFilter();
+        var filter = new FrameFilter { _defaultDongle = defaultDongle };
         filter.CompileKeys(obj);
         return filter;
     }
@@ -129,6 +138,12 @@ public sealed class FrameFilter
             }
 
             _checks.Add(f => kinds.Contains(f.Kind));
+        }
+
+        if (spec.TryGetPropertyValue(DongleKey, out var dongleNode))
+        {
+            var ids = AsList(dongleNode).Select(PyStr).ToHashSet(StringComparer.Ordinal);
+            _checks.Add(f => f.Kind == FrameKinds.Mark || ((f.Dongle ?? _defaultDongle) is { } id && ids.Contains(id))); // a marker belongs to no dongle: it stays visible
         }
 
         if (spec.TryGetPropertyValue("mac", out var macNode))

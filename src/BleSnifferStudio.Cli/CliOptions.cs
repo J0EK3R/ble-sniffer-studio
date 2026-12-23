@@ -1,6 +1,7 @@
 // Command line parsing of the headless executable (hand written: the flag set is small and fixed).
 
 using BleSnifferStudio.Config;
+using BleSnifferStudio.Simulation;
 
 namespace BleSnifferStudio.Cli;
 
@@ -23,7 +24,7 @@ public sealed class CliOptions
         Options (override environment and config file):
           --config PATH        TOML config file
           --port NAME          serial port of the dongle (default: auto-detect)
-          --list-ports         list serial ports (device, VID:PID, product) and exit
+          --list-ports         list serial ports (device, VID:PID, product, serial number) and exit
           --record-dir DIR     directory for recordings
           --mcp-host HOST      MCP bind address (default 127.0.0.1)
           --mcp-port PORT      MCP port (default 8780)
@@ -35,6 +36,7 @@ public sealed class CliOptions
           --no-mqtt            disable MQTT
           --log-level LEVEL    DEBUG, INFO, WARNING or ERROR
           --simulate           use a simulated dongle (demo / tests, no hardware)
+          --simulate-dongles N use N simulated dongles (1 to 8; implies --simulate, several = multi dongle demo)
           --init-token PATH    write a new random MCP token file (never overwrites) and exit
           --show-token         print the stored access token (created on first use) and exit
           --regenerate-token   replace the stored access token by a new one, print it and exit
@@ -85,6 +87,9 @@ public sealed class CliOptions
     /// <summary>Simulated dongle.</summary>
     public bool Simulate { get; private set; }
 
+    /// <summary>Number of simulated dongles (1 = the classic simulation).</summary>
+    public int SimulateDongles { get; private set; } = 1;
+
     /// <summary>Token file to create.</summary>
     public string? InitToken { get; private set; }
 
@@ -134,6 +139,7 @@ public sealed class CliOptions
                 case "--no-web": o.NoWeb = Flag(arg, inline); break;
                 case "--no-mqtt": o.NoMqtt = Flag(arg, inline); break;
                 case "--simulate": o.Simulate = Flag(arg, inline); break;
+                case "--simulate-dongles": (o.Simulate, o.SimulateDongles) = (true, DongleCount(arg, Value())); break;
                 case "--show-token": o.ShowToken = Flag(arg, inline); break;
                 case "--regenerate-token": o.RegenerateToken = Flag(arg, inline); break;
                 case "--version": o.ShowVersion = Flag(arg, inline); break;
@@ -160,7 +166,18 @@ public sealed class CliOptions
         s.Mcp.Enabled &= !NoMcp;
         s.Mqtt.Enabled = (s.Mqtt.Enabled || MqttHost is not null) && !NoMqtt;
         s.Web.Enabled &= !NoWeb;
+        if (SimulateDongles >= 2 && s.Sniffer.Dongles.Count == 0)
+        {
+            // several simulated dongles need one [[sniffer.dongle]] entry each; they are found by their simulated serial numbers
+            s.Sniffer.Dongles = [.. Enumerable.Range(0, SimulateDongles).Select(i => new DongleSettings
+            {
+                Id = "d" + (i + 1), Label = "Simulated dongle " + (i + 1), Serial = SimulatedDongleSet.SerialOf(i),
+            })];
+        }
     }
+
+    private static int DongleCount(string name, string text) =>
+        int.TryParse(text, out var n) && n is >= 1 and <= SettingsLoader.MaxDongles ? n : throw new UsageException($"{name}: '{text}' is not a number from 1 to {SettingsLoader.MaxDongles}");
 
     private static bool Flag(string name, string? inline) =>
         inline is null ? true : throw new UsageException($"{name} takes no value");

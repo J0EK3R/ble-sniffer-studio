@@ -38,6 +38,13 @@ public sealed class McpDispatcher
         "sending a stimulus, then call wait_for(filter, since=<that seq>). Timestamps `t` are UTC epoch ms; " +
         "`d` is device time in microseconds (exact spacing). Use get_frames with `since`=next_seq to page.";
 
+    /// <summary>
+    /// Added to the usage hints when several dongles are configured.
+    /// </summary>
+    public const string MultiInstructions =
+        " Several dongles are configured: list_dongles shows them; the optional `dongle` argument selects one, without it control " +
+        "tools act on all dongles. Frames carry `dongle`; `seq` is one merged order, the same frame heard by two dongles is stored once.";
+
     private const int ParseError = -32700;
     private const int InvalidRequest = -32600;
     private const int MethodNotFound = -32601;
@@ -47,6 +54,7 @@ public sealed class McpDispatcher
     private readonly ToolContext _context;
     private readonly Dictionary<string, ToolDefinition> _tools;
     private readonly ILogger _log;
+    private readonly string _instructions;
 
     /// <summary>
     /// Creates a dispatcher serving the standard tool set.
@@ -58,7 +66,10 @@ public sealed class McpDispatcher
         _context = context;
         _log = log;
         // the three dissection tools are appended after the 16 original ones; without dissection the list is the original one
-        Definitions = [.. Tools.Build(), .. context.Engine.Dissection is null ? [] : DissectionTools.Build()];
+        var classic = (IReadOnlyList<ToolDefinition>)[.. Tools.Build(), .. context.Engine.Dissection is null ? [] : DissectionTools.Build()];
+        // several dongles: the same tools with an optional 'dongle' argument, and list_dongles at the end
+        Definitions = context.Engine.IsMulti ? [.. Tools.ForSeveralDongles(classic, context.Engine.DongleIds), Tools.ListDonglesTool()] : classic;
+        _instructions = context.Engine.IsMulti ? Instructions + MultiInstructions : Instructions;
         _tools = Definitions.ToDictionary(t => t.Name);
     }
 
@@ -172,7 +183,7 @@ public sealed class McpDispatcher
                     ["protocolVersion"] = wanted is not null && SupportedProtocols.Contains(wanted) ? wanted : SupportedProtocols[0],
                     ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() },
                     ["serverInfo"] = new JsonObject { ["name"] = StudioInfo.Name, ["version"] = StudioInfo.Version },
-                    ["instructions"] = Instructions,
+                    ["instructions"] = _instructions,
                 };
             case "ping":
                 return new JsonObject();

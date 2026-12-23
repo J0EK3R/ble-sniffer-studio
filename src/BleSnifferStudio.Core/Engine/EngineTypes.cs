@@ -87,6 +87,26 @@ public sealed class EngineOptions
     /// Extra dissector modules (for example the vendor protocols of the Dissectors project); ignored when <see cref="Dissect"/> is off.
     /// </summary>
     public IReadOnlyList<Dissection.IDissectorModule> DissectorModules { get; init; } = [];
+
+    /// <summary>
+    /// Window in ms in which the same frame heard by two different dongles counts once (multi dongle mode; 0 = off).
+    /// </summary>
+    public int DedupeWindowMs { get; init; } = 5;
+
+    /// <summary>
+    /// Lists the serial ports (for the dongle candidates of <c>list_dongles</c>); null = no candidates are reported.
+    /// </summary>
+    public Link.IPortEnumerator? Ports { get; init; }
+
+    /// <summary>
+    /// VID:PID list that makes a port a dongle candidate.
+    /// </summary>
+    public IReadOnlyList<string> UsbIds { get; init; } = Link.PortSelection.DefaultUsbIds;
+
+    /// <summary>
+    /// Port ownership shared with the port selectors (for the <c>claimed_by</c> of the candidates).
+    /// </summary>
+    public Link.PortClaims? Claims { get; init; }
 }
 
 /// <summary>
@@ -153,6 +173,77 @@ public interface ISnifferEngine
     /// Inserts a marker frame into the stream.
     /// </summary>
     Frame Mark(string label);
+
+    // ---- multi dongle additions (default implementations keep the single dongle fakes compiling) ----
+
+    /// <summary>
+    /// True when two or more dongles are configured: answers then carry the id of the dongle they belong to.
+    /// </summary>
+    bool IsMulti => false;
+
+    /// <summary>
+    /// Ids of all configured dongles (enabled or not), in configuration order.
+    /// </summary>
+    IReadOnlyList<string> DongleIds => [];
+
+    /// <summary>
+    /// The <c>list_dongles</c> answer: every configured dongle with its state, plus the serial ports that look like a dongle.
+    /// </summary>
+    JsonObject ListDongles() => new() { ["dongles"] = new JsonArray(), ["candidates"] = new JsonArray() };
+
+    /// <summary>
+    /// <see cref="Status()"/> of one dongle (the classic status shape with that dongle's own state and counters).
+    /// </summary>
+    JsonObject Status(string? dongle) => dongle is null ? Status() : throw new Config.ConfigException("this engine has no dongle selection");
+
+    /// <summary>
+    /// <see cref="ConfigureAsync(JsonObject, bool?, CancellationToken)"/> for one dongle (null = all enabled dongles).
+    /// </summary>
+    Task<JsonObject> ConfigureAsync(JsonObject updates, bool? start, string? dongle, CancellationToken ct = default) =>
+        dongle is null ? ConfigureAsync(updates, start, ct) : throw new Config.ConfigException("this engine has no dongle selection");
+
+    /// <summary>
+    /// <see cref="StartAsync(CancellationToken)"/> for one dongle (null = all enabled dongles).
+    /// </summary>
+    Task<JsonObject> StartAsync(string? dongle, CancellationToken ct = default) =>
+        dongle is null ? StartAsync(ct) : throw new Config.ConfigException("this engine has no dongle selection");
+
+    /// <summary>
+    /// <see cref="StopAsync(CancellationToken)"/> for one dongle (null = all enabled dongles).
+    /// </summary>
+    Task<JsonObject> StopAsync(string? dongle, CancellationToken ct = default) =>
+        dongle is null ? StopAsync(ct) : throw new Config.ConfigException("this engine has no dongle selection");
+
+    /// <summary>
+    /// <see cref="FollowDeviceAsync(string, int?, CancellationToken)"/> on a named dongle; without one an idle BLE dongle is chosen.
+    /// </summary>
+    Task<JsonObject> FollowDeviceAsync(string address, int? addrType, string? dongle, CancellationToken ct = default) =>
+        dongle is null ? FollowDeviceAsync(address, addrType, ct) : throw new Config.ConfigException("this engine has no dongle selection");
+
+    /// <summary>
+    /// Releases the port of one dongle (null = all).
+    /// </summary>
+    Task DisconnectAsync(string? dongle) =>
+        dongle is null ? DisconnectAsync() : throw new Config.ConfigException("this engine has no dongle selection");
+
+    /// <summary>
+    /// Takes the port of one dongle again (null = all).
+    /// </summary>
+    void Connect(string? dongle)
+    {
+        if (dongle is not null)
+        {
+            throw new Config.ConfigException("this engine has no dongle selection");
+        }
+
+        Connect();
+    }
+
+    /// <summary>
+    /// <see cref="RecordStart(string, string)"/> for the frames of one dongle (null = all dongles).
+    /// </summary>
+    JsonObject RecordStart(string name, string format, string? dongle) =>
+        dongle is null ? RecordStart(name, format) : throw new Config.ConfigException("this engine has no dongle selection");
 
     /// <summary>
     /// Frames after <paramref name="since"/> that match the filter.

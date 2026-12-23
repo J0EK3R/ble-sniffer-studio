@@ -15,6 +15,12 @@ the limits are.
 - ATT (all opcodes) and GATT: services, characteristics, descriptors, well-known value formats (device name, battery
   level, CCCD). Unknown characteristics are shown as raw bytes.
 
+## Several dongles
+
+Each dongle has its own link analyzer: a connection is decoded from the frames of the dongle that follows it, and
+its `get_connections` entry names that dongle. Two dongles never share a connection state, so a second dongle that hears the
+same connection does not improve the decoding (see [multi-dongle.md](multi-dongle.md)).
+
 ## GATT map
 
 The analyzer learns the attribute table from discovery responses (Read By Group Type, Read By Type, Find Information,

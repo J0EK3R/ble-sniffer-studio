@@ -16,6 +16,14 @@ public interface IStartupConfigSaver
     /// </summary>
     /// <returns>A message for the operator (path written, backup path).</returns>
     string Save(JsonObject initial);
+
+    /// <summary>
+    /// Writes <paramref name="initial"/> as the startup configuration of one dongle (<c>[sniffer.dongle.initial]</c>);
+    /// null writes the shared <c>[sniffer.initial]</c>.
+    /// </summary>
+    /// <returns>A message for the operator.</returns>
+    string Save(JsonObject initial, string? dongle) =>
+        dongle is null ? Save(initial) : throw new NotSupportedException("this saver has no dongle selection");
 }
 
 /// <summary>
@@ -181,7 +189,36 @@ public interface ISettingsAccess
     /// <param name="values">The MQTT form values (id to text).</param>
     /// <param name="typedPassword">A password typed in the form, null = the stored one.</param>
     Task<ConnectionTestResult> TestMqttAsync(IReadOnlyDictionary<string, string> values, string? typedPassword);
+
+    /// <summary>
+    /// The <c>[[sniffer.dongle]]</c> entries of the config file.
+    /// </summary>
+    DongleEntriesView DongleEntries() => new([], false);
+
+    /// <summary>
+    /// Replaces the <c>[[sniffer.dongle]]</c> entries in the file. Port, serial and label changes of entries that exist already
+    /// are applied at once (that dongle only); adding, removing and enabling needs a restart.
+    /// </summary>
+    Task<SaveOutcome> SaveDonglesAsync(IReadOnlyList<DongleEntry> entries) =>
+        Task.FromResult(new SaveOutcome(false, "dongle entries cannot be saved in this session", []));
 }
+
+/// <summary>
+/// One <c>[[sniffer.dongle]]</c> entry as the Settings page edits it.
+/// </summary>
+/// <param name="Id">Identifier of the dongle.</param>
+/// <param name="Label">Free text.</param>
+/// <param name="Serial">USB serial number, or null.</param>
+/// <param name="Port">Port name, or null (with no serial: found automatically).</param>
+/// <param name="Enabled">False: configured but not opened.</param>
+public sealed record DongleEntry(string Id, string Label, string? Serial, string? Port, bool Enabled);
+
+/// <summary>
+/// The dongle entries of the config file.
+/// </summary>
+/// <param name="Entries">The entries in file order.</param>
+/// <param name="PortLocked">True when <c>sniffer.port</c> is ignored because entries exist.</param>
+public sealed record DongleEntriesView(IReadOnlyList<DongleEntry> Entries, bool PortLocked);
 
 /// <summary>
 /// Facts about the running application shown on the status page.

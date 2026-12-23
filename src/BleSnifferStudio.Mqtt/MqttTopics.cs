@@ -6,6 +6,11 @@
 //   <base>/frames/ble/conn/<aa>      data channel frames of a connection
 //   <base>/frames/xn297l/<address>   XN297L frames (_raw for raw / undecodable)
 //   <base>/marker, <base>/event      markers and connection events        QoS 1
+//
+// Several dongles add (existing topics and keys stay): "dongle" in every frame, event and decoded payload,
+//   <base>/dongles/<id>/status        state of one dongle                  QoS 1, retained
+//   <base>/dongles/<id>/availability  online while its link is connected   QoS 1, retained
+// and a "dongles" list in the retained status.
 
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Dissection;
@@ -97,6 +102,11 @@ public static class MqttTopics
         {
             ["seq"] = frame.Seq, ["t"] = frame.TMs, ["dir"] = frame.Decoded.Str("dir"), ["proto"] = tree.Protocol, ["summary"] = summary,
         };
+        if (frame.Dongle is not null)
+        {
+            json["dongle"] = frame.Dongle; // several dongles only
+        }
+
         var nodes = Flatten(tree.Roots).ToList();
         if (nodes.FirstOrDefault(n => n.Abbrev == "att.opcode") is { } op)
         {
@@ -175,7 +185,44 @@ public static class MqttTopics
     /// <summary>
     /// Retained status payload (a subset of the status tool answer).
     /// </summary>
-    public static JsonObject BuildStatus(JsonObject status) => new()
+    public static JsonObject BuildStatus(JsonObject status)
+    {
+        var result = ClassicStatus(status);
+        if (status["dongles"] is JsonArray dongles)
+        {
+            result["dongles"] = dongles.DeepClone(); // several dongles: the aggregate link above, the dongles here
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Topic of the state of one dongle.
+    /// </summary>
+    public static string DongleStatusTopic(string baseTopic, string id) => $"{baseTopic}/dongles/{id}/status";
+
+    /// <summary>
+    /// Topic of the availability of one dongle.
+    /// </summary>
+    public static string DongleAvailabilityTopic(string baseTopic, string id) => $"{baseTopic}/dongles/{id}/availability";
+
+    /// <summary>
+    /// The retained state of one dongle: <c>{link, port, serial, fw, mode, running, follow, rx_rate_per_s, crc_bad, duplicates, reconnects}</c>.
+    /// </summary>
+    public static JsonObject DongleStatus(JsonObject dongle)
+    {
+        var counters = dongle["counters"] as JsonObject;
+        return new JsonObject
+        {
+            ["link"] = dongle["link"]?.DeepClone(), ["port"] = dongle["port"]?.DeepClone(), ["serial"] = dongle["serial"]?.DeepClone(),
+            ["fw"] = dongle["fw"]?.DeepClone(), ["mode"] = dongle["mode"]?.DeepClone(), ["running"] = dongle["running"]?.DeepClone(),
+            ["follow"] = dongle["follow"]?.DeepClone(), ["rx_rate_per_s"] = counters?["rx_rate_per_s"]?.DeepClone(),
+            ["crc_bad"] = counters?["crc_bad"]?.DeepClone(), ["duplicates"] = counters?["duplicates"]?.DeepClone(),
+            ["reconnects"] = counters?["reconnects"]?.DeepClone(),
+        };
+    }
+
+    private static JsonObject ClassicStatus(JsonObject status) => new()
     {
         ["online"] = true, ["version"] = StudioInfo.Version, ["fw"] = status["fw"]?.DeepClone(), ["link"] = status["link"]?.DeepClone(),
         ["mode"] = status["mode"]?.DeepClone(), ["running"] = status["running"]?.DeepClone(), ["port"] = status["port"]?.DeepClone(),

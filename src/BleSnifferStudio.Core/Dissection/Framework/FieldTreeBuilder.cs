@@ -303,6 +303,11 @@ public sealed class DissectedFrame
     public long Seq { get; }
 
     /// <summary>
+    /// Id of the dongle that captured the frame (several dongles only; null otherwise). The field <c>frame.dongle</c> of the display filter.
+    /// </summary>
+    public string? Dongle { get; set; }
+
+    /// <summary>
     /// Buffer 0: the captured bytes.
     /// </summary>
     public byte[] Data { get; }

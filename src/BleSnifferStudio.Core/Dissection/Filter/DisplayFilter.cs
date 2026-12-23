@@ -440,6 +440,8 @@ public sealed class DisplayFilter
                     return [new Value(Frame.Data.Length, null, null)];
                 case "summary":
                     return [new Value(null, Frame.Summary, null)];
+                case "frame.dongle":
+                    return Frame.Dongle is { } dongle ? [new Value(null, dongle, null)] : []; // several dongles only
                 case "proto":
                     return Protocols().Select(p => new Value(null, p, null));
                 case "dir":
