@@ -66,6 +66,18 @@ Recordings, record 10 s, stop, "Show in folder" (Explorer opens with the file se
 "Download"). Expected: the file opens in Wireshark with BLE frames and your marks as
 packet comments.
 
+## 8.1 Dissection with a real connection
+
+1. Follow a device (Devices page, "Follow") and connect to it with a phone or another central.
+2. Connections page: the connection appears with interval and hop; frames and attributes grow.
+3. Live: the Info column names ATT requests and responses; click a response and check that the highlighted bytes
+   match the tree. Reassembled messages show an extra tab.
+4. Let the central discover the services: the Connections page lists the attributes as "discovered". Reconnect: they
+   are "cached".
+5. Pair (if the device supports it): from LL_START_ENC_REQ on, payloads show as "Encrypted payload"; that is expected.
+6. Mark every anomaly: missing ATT answers (missed events), wrong names, tree errors.
+7. MCP: `get_connections`, `get_gatt_map`, `dissect_frame` return the same facts.
+
 ## 9. MQTT (optional)
 
 In the config file set `[mqtt] enabled = true`, `host = "<broker>"` (credentials only in the environment:

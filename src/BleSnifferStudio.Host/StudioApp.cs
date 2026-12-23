@@ -96,7 +96,7 @@ public sealed class StudioApp : IAsyncDisposable
         var ports = options.PortEnumerator ?? new SystemPortEnumerator();
         var engineOptions = new EngineOptions
         {
-            BufferFrames = settings.Sniffer.BufferFrames, RecordDir = settings.Sniffer.RecordDir,
+            BufferFrames = settings.Sniffer.BufferFrames, RecordDir = settings.Sniffer.RecordDir, Dissect = settings.Dissect.Enabled,
             RetryInitial = options.RetryInitial ?? TimeSpan.FromSeconds(2), RetryMax = options.RetryMax ?? TimeSpan.FromSeconds(10),
         };
         Engine = new SnifferEngine(options.Opener ?? new SerialPortOpener(),

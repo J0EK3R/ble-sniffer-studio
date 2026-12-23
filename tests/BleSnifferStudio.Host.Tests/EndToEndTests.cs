@@ -16,10 +16,20 @@ public class EndToEndTests
         var init = await rig.RpcAsync("initialize", new JsonObject { ["protocolVersion"] = "2025-06-18" });
         Assert.Equal("ble-sniffer-studio", init["result"]!["serverInfo"]!["name"]!.GetValue<string>());
         var list = await rig.RpcAsync("tools/list");
-        Assert.Equal(16, list["result"]!["tools"]!.AsArray().Count);
+        Assert.Equal(19, list["result"]!["tools"]!.AsArray().Count); // the original 16 plus the three dissection tools
         var (status, isError) = await rig.CallAsync("status");
         Assert.False(isError);
         Assert.Equal("connected", status["link"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task DissectionSwitchedOffRestoresTheSixteenTools()
+    {
+        await using var rig = await HostRig.StartAsync(tweak: s => s.Dissect = new Config.DissectSettings { Enabled = false });
+        var list = await rig.RpcAsync("tools/list");
+        Assert.Equal(16, list["result"]!["tools"]!.AsArray().Count);
+        var (status, _) = await rig.CallAsync("status");
+        Assert.Null(status["dissect"]);
     }
 
     [Fact]

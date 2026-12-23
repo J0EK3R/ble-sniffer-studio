@@ -57,6 +57,7 @@ pre.hex { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word
   .nav { grid-row: 1; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); padding: 6px; }
   .nav h1 { display: none; } .nav form { margin-top: 0; margin-left: auto; }
   .split { grid-template-columns: 1fr; }
+  .split .detail { order: -1; } /* the selected frame is shown above the long table */
   .content { padding: 10px; }
   .tablewrap, .detail { max-height: none; }
 }
@@ -64,3 +65,23 @@ dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0
 
 .form-grid { align-items: start; } .field input[type=checkbox] { align-self: flex-start; margin: 4px 0; }
 .cmd { display: block; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; background: var(--row-alt); padding: 6px 8px; border-radius: 6px; }
+
+/* ---- protocol tree and byte view (dissection) ---- */
+.summary { font-weight: 600; margin: 4px 0 8px; word-break: break-word; }
+ul.ftree, ul.ftree ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.fnode { display: flex; align-items: baseline; gap: 4px; border-radius: 4px; padding: 1px 4px; }
+.fnode.sel { background: var(--accent); color: var(--accent-text); }
+.fnode .ftext { cursor: pointer; overflow-wrap: anywhere; }
+.fnode .twisty { width: 16px; flex: none; border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; font-family: var(--mono); }
+.fnode.sel .twisty { color: var(--accent-text); }
+.fmark { font-size: 11px; opacity: .85; }
+.f-error .ftext, .f-malformed .ftext { color: var(--bad); } .f-truncated .ftext, .f-warning .ftext { color: var(--warn); }
+.f-encrypted .ftext { color: var(--muted); font-style: italic; } .f-inferred .ftext { font-style: italic; } .f-generated .ftext { color: var(--muted); }
+.fnode.sel .ftext { color: inherit; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; } .tabs button.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.hexgrid { background: var(--row-alt); border-radius: 6px; padding: 6px; font-size: 12px; overflow-x: auto; }
+.hexrow { display: flex; gap: 4px; white-space: nowrap; }
+.hexrow .off { color: var(--muted); margin-right: 4px; } .hexrow .ascii { margin-left: 8px; color: var(--muted); }
+.hexrow .b { cursor: pointer; padding: 0 1px; border-radius: 2px; } .hexrow .b:hover { outline: 1px solid var(--border); }
+.hexrow .b.hl { background: var(--accent); color: var(--accent-text); }
+table.grid tr.q-Cached td, table.grid tr.q-Inferred td { font-style: italic; }

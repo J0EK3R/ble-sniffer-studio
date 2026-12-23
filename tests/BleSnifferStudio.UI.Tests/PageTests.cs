@@ -78,13 +78,44 @@ public sealed class PageTests : BunitContext
     }
 
     [Fact]
+    public async Task LiveSaysSoWhenTheFilterMatchesNothingInTheExaminedFrames()
+    {
+        await using var rig = await RigWithBleFramesAsync();
+        var cut = Render<Live>();
+        cut.FindAll("input").First(i => i.Parent!.TextContent.StartsWith("name")).Change("nobody");
+        cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
+        Assert.Empty(cut.FindAll("table.grid tbody tr"));
+        Assert.Contains("no match in the newest 5 frames", cut.Find(".nomatch").TextContent);
+        Assert.DoesNotContain("older frames", cut.Find(".nomatch").TextContent); // everything was examined
+    }
+
+    [Fact]
+    public async Task LiveMentionsOlderFramesThatAreNotExamined()
+    {
+        const int total = SnifferEngine.NewestScanWindow + 100;
+        await using var rig = await EngineRig.CreateAsync(bufferFrames: 30_000);
+        await rig.Engine.ConfigureAsync(new() { ["mode"] = "ble" }, true);
+        for (var i = 0; i < total; i++)
+        {
+            rig.Dongle.EmitBle(1000 + i, 37, -50, 1, 0, Lines.AdvIndNoName);
+        }
+
+        Assert.True(await rig.WaitSeqAsync(total));
+        Services.AddSingleton(ContextFor(rig));
+        var cut = Render<Live>();
+        cut.FindAll("input").First(i => i.Parent!.TextContent.StartsWith("name")).Change("nobody");
+        cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
+        Assert.Contains($"no match in the newest {SnifferEngine.NewestScanWindow} frames (older frames are not examined", cut.Find(".nomatch").TextContent);
+    }
+
+    [Fact]
     public async Task LiveSelectingARowShowsDetailsAndHexDump()
     {
         await using var rig = await RigWithBleFramesAsync();
         var cut = Render<Live>();
         cut.FindAll("table.grid tbody tr")[0].Click();
         Assert.Contains("Frame 5", cut.Find(".detail").TextContent);
-        Assert.Contains("0000  D6 BE 89 8E", cut.Find(".detail pre.hex").TextContent);
+        Assert.Contains("D6 BE 89 8E", string.Join(' ', cut.FindAll(".detail .hexgrid .b").Take(4).Select(b => b.TextContent)));
     }
 
     [Fact]

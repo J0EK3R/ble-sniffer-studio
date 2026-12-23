@@ -25,6 +25,11 @@ generated from the Python code.
 | D14 | UI | web UI and desktop window are additions; the Live table shows the newest 100-500 matching frames instead of a virtualised view of the whole buffer |
 | D15 | Windows | the token file under `%APPDATA%` is created by the app on first start; no DPAPI encryption |
 | D16 | UI | the Live view reads the newest 20,000 buffer frames at most (no total match count), so a refresh costs the same for any buffer size |
+| D17 | MCP | three read-only tools (`dissect_frame`, `get_connections`, `get_gatt_map`) are appended after the 16 originals, which are unchanged |
+| D18 | config | new `[dissect]` section (the Python bridge rejects unknown sections); `enabled = false` restores the exact 16-tool surface |
+| D19 | MCP | `status` gains an additive `dissect` object (counters); absent when the dissection is off |
+| D20 | MQTT | not built yet: dissected summaries as extra topics are planned as an additive, opt-in feature |
+| D21 | `decoded` | the legacy `ll` text and all `decoded` fields stay byte-identical; the new link layer is authoritative where they differ (the old text names garbage opcodes on encrypted links) |
 
 ## Known limits (not fixed, reviewed)
 

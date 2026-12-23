@@ -1,4 +1,5 @@
-// Synthetic traffic for the simulated dongle: a few advertisers in BLE mode and one remote control in XN297L mode.
+// Synthetic traffic for the simulated dongle: a few advertisers and, from time to time, a complete connection (see
+// ConnectionScenario) in BLE mode, and one remote control in XN297L mode.
 // Used by the --simulate flag, demos and the UI development; tests drive the dongle explicitly instead.
 
 using System.Diagnostics;
@@ -6,7 +7,8 @@ using System.Diagnostics;
 namespace BleSnifferStudio.Simulation;
 
 /// <summary>
-/// Periodically emits packets from the simulated dongle while it is running (between start and stop).
+/// Periodically emits packets from the simulated dongle while it is running (between start and stop). The simulated
+/// connection repeats every few seconds; every second connection is a reconnect that skips discovery and pairing.
 /// </summary>
 public sealed class SimulatedTraffic : IAsyncDisposable
 {
@@ -24,6 +26,11 @@ public sealed class SimulatedTraffic : IAsyncDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private Task? _task;
     private int _tick;
+    private IReadOnlyList<ScenarioLine>? _session; // connection being played
+    private int _sessionIndex;
+    private long _sessionStartUs;
+    private int _sessionCount;
+    private int _nextSessionTick = 5;
 
     /// <summary>
     /// Creates the generator (call <see cref="Start"/> to run it).
@@ -61,10 +68,12 @@ public sealed class SimulatedTraffic : IAsyncDisposable
     // One tick: three advertising packets in BLE mode, one remote frame in XN297L mode.
     private void EmitTick()
     {
-        var t = _clock.ElapsedTicks * 1_000_000 / Stopwatch.Frequency & 0xFFFFFFFFL; // device time wraps like the real one
+        var nowUs = _clock.ElapsedTicks * 1_000_000 / Stopwatch.Frequency;
+        var t = nowUs & 0xFFFFFFFFL; // device time wraps like the real one
         _tick++;
         if (_dongle.Mode == "ble")
         {
+            PlayConnection(nowUs);
             for (var i = 0; i < Advertisers.Length; i++)
             {
                 var (addr, data, header) = Advertisers[i];
@@ -77,6 +86,39 @@ public sealed class SimulatedTraffic : IAsyncDisposable
         {
             byte[] payload = [0x7D, (byte)_tick, 0x34, 0x88, 0x88, 0x88];
             _dongle.EmitXn(t, 2 + 24 * (_tick % 3), -55, [0xC1, 0xC2, 0xC3, 0xC4, 0xC5], payload);
+        }
+    }
+
+    // Starts a connection when it is due and emits the lines whose time has come.
+    private void PlayConnection(long nowUs)
+    {
+        if (_session is null && _tick >= _nextSessionTick)
+        {
+            var first = _sessionCount % 2 == 0; // first connection: discovery and pairing; the next one reuses the learned handles
+            var options = new ConnectionScenarioOptions
+            {
+                AccessAddress = (0x50655A21u + (uint)_sessionCount).ToString("X8"), Discovery = first, Pairing = first, Losses = first,
+            };
+            _session = ConnectionScenario.Build(options, nowUs);
+            _sessionIndex = 0;
+            _sessionStartUs = nowUs;
+        }
+
+        if (_session is null)
+        {
+            return;
+        }
+
+        while (_sessionIndex < _session.Count && _session[_sessionIndex].AtUs <= nowUs - _sessionStartUs)
+        {
+            _dongle.Emit(_session[_sessionIndex++].Line);
+        }
+
+        if (_sessionIndex >= _session.Count)
+        {
+            _session = null;
+            _sessionCount++;
+            _nextSessionTick = _tick + 60; // a pause before the next connection
         }
     }
 

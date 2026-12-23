@@ -121,6 +121,11 @@ public static class BleAdvParser
     };
 
     /// <summary>
+    /// Name of an LL control opcode (<c>LL_TERMINATE_IND</c>), or null for an unknown opcode.
+    /// </summary>
+    public static string? LlControlName(int opcode) => LlControlNames.GetValueOrDefault(opcode);
+
+    /// <summary>
     /// Formats a 6 byte over-the-air address (LSB first) as AA:BB:CC:DD:EE:FF.
     /// </summary>
     public static string FormatAddress(ReadOnlySpan<byte> raw)

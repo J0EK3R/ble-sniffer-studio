@@ -63,3 +63,9 @@ python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 
 `dotnet run --project src/BleSnifferStudio.Cli -- --simulate --no-auth` and open the page; the screenshots in
 `docs/images` were taken with headless Chromium (Playwright) against the simulated dongle at device scale factor 2.
+
+## Dissectors
+
+`docs/dissectors.md` explains how to add one. Tests live in `tests/BleSnifferStudio.Core.Tests/Dissection`; `AnalyzerRig`
+replays firmware lines through the decoder and the analyzer with strict tree builders (a range outside its buffer
+throws). The simulated GATT session (`ConnectionScenario`) is also the end-to-end fixture of the MCP and UI tests.

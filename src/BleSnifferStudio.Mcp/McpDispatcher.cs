@@ -57,7 +57,8 @@ public sealed class McpDispatcher
     {
         _context = context;
         _log = log;
-        Definitions = Tools.Build();
+        // the three dissection tools are appended after the 16 original ones; without dissection the list is the original one
+        Definitions = [.. Tools.Build(), .. context.Engine.Dissection is null ? [] : DissectionTools.Build()];
         _tools = Definitions.ToDictionary(t => t.Name);
     }
 

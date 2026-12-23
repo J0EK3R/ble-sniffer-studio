@@ -1,0 +1,97 @@
+@page "/connections"
+@inherits StudioComponent
+<h2>Connections</h2>
+@if (Studio.Engine.Dissection is null)
+{
+    <div class="muted">Dissection is switched off (<code>[dissect] enabled = false</code>).</div>
+}
+else
+{
+    <div class="muted">Followed BLE connections (newest first) and what is known about the GATT database of the peer device.</div>
+    @if (_connections.Count == 0)
+    {
+        <div class="nomatch muted">No connection seen yet. Follow a device on the Devices page or run with <code>--simulate</code>.</div>
+    }
+    else
+    {
+        <div class="tablewrap" style="max-height:none;min-height:0">
+            <table class="grid" aria-label="connections">
+                <thead><tr><th class="num">id</th><th>access address</th><th>state</th><th>initiator</th><th>advertiser</th><th class="num">interval ms</th>
+                    <th>encryption</th><th class="num">frames</th><th class="num">missed</th><th class="num">retrans.</th><th class="num">attributes</th></tr></thead>
+                <tbody>
+                @foreach (var c in _connections)
+                {
+                    <tr class="@(c.Id == _selectedId ? "sel" : "")" @onclick="() => Select(c)" @key="c.Id">
+                        <td class="num">@c.Id</td><td class="mono">@c.AccessAddress</td>
+                        <td>@c.State@(c.Reason is null ? "" : $" ({c.Reason})")</td>
+                        <td class="mono">@c.Initiator</td><td class="mono">@c.Advertiser</td><td class="num">@c.IntervalMs</td>
+                        <td>@c.Encryption</td><td class="num">@c.Frames</td><td class="num">@c.MissedEvents</td>
+                        <td class="num">@c.Retransmissions</td><td class="num">@c.GattEntries</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (_map is null)
+        {
+            <p class="muted">Click a connection to see the attributes of its device.</p>
+        }
+        else
+        {
+            <h3>GATT attributes of @(_map.DeviceName ?? _map.Peer)</h3>
+            <div class="muted">quality: discovered = seen in this capture, cached = from an earlier connection of the same device, inferred = guessed from traffic@(_map.Truncated ? "; list truncated" : "")</div>
+            <div class="tablewrap" style="max-height:none;min-height:0">
+                <table class="grid" aria-label="attributes">
+                    <thead><tr><th class="num">handle</th><th>kind</th><th>uuid</th><th>name</th><th>properties</th><th>service</th><th>quality</th></tr></thead>
+                    <tbody>
+                    @foreach (var e in _map.Entries)
+                    {
+                        <tr class="q-@e.Quality" @key="e.Handle">
+                            <td class="num mono">@HandleText(e)</td>
+                            <td>@e.Kind</td><td class="mono">@e.Uuid</td><td>@e.Name</td><td>@e.Properties</td><td>@e.Service</td><td>@e.Quality</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+}
+
+@code {
+    private IReadOnlyList<ConnectionInfo> _connections = [];
+    private GattMapSnapshot? _map;
+    private int? _selectedId;
+    private string? _peer;
+    private string _state = "";
+
+    protected override void OnInitialized() => Reload();
+
+    protected override bool Refresh() => Reload();
+
+    // Reads the tables; returns whether anything changed since the last render.
+    private bool Reload()
+    {
+        if (Studio.Engine.Dissection is not { } source)
+        {
+            return false;
+        }
+
+        _connections = source.Connections();
+        _map = _peer is null ? null : source.GattMap(_peer, 300);
+        var state = string.Join(';', _connections.Select(c => $"{c.Id}/{c.State}/{c.Frames}/{c.GattEntries}")) + "|" + (_map?.Entries.Count ?? -1);
+        var changed = state != _state;
+        _state = state;
+        return changed;
+    }
+
+    // "0x0001" or "0x0001-0005" for a range (service declarations).
+    private static string HandleText(GattEntry e) =>
+        $"0x{e.Handle:X4}" + (e.EndHandle > e.Handle ? $"-{e.EndHandle:X4}" : "");
+
+    private void Select(ConnectionInfo connection)
+    {
+        (_selectedId, _peer) = (connection.Id, connection.Peer);
+        Reload();
+    }
+}

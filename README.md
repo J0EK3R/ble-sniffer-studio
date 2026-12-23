@@ -10,7 +10,9 @@ Claude, MQTT publisher and pcapng recording. It runs as a Windows desktop app, a
 
 - Live frame table with filters, marks, detail view and hex dump; device table; configuration of both radio modes
 - Recording (pcapng / pcap) and export of the ring buffer, openable in Wireshark
-- MCP server (16 tools) on `127.0.0.1:8780` with bearer token
+- Protocol dissection like Wireshark: link layer, L2CAP, ATT / GATT, SMP with a tree, byte highlighting, request/response
+  matching and a Connections page ([dissectors](docs/dissectors.md), [BLE stack](docs/ble-stack.md))
+- MCP server (16 tools plus 3 read-only dissection tools) on `127.0.0.1:8780` with bearer token
 - MQTT publisher with retained status and last will ([topics](docs/config.md#mqtt-topics))
 - Same behaviour as the Python `ble-sniffer-bridge` ([parity](docs/parity.md))
 - Works without hardware: `--simulate` runs a simulated dongle
@@ -28,6 +30,7 @@ then open <http://127.0.0.1:8780/>. Windows users take the app from the CI artif
 
 - [Windows checklist (real dongle)](docs/windows-checklist.md)
 - [UI guide](docs/ui.md)
+- [Dissectors](docs/dissectors.md) and [what the BLE stack decodes](docs/ble-stack.md)
 - [Configuration](docs/config.md)
 - [MCP tools](docs/mcp-tools.md)
 - [Architecture](docs/architecture.md)

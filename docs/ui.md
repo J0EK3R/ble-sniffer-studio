@@ -13,6 +13,12 @@ what you see is what Claude sees.
   bar has a field for every filter key; the JSON switch accepts the same filter object as the MCP tools and reports
   errors with the same texts. The table shows the newest 100 to 500 matching frames (newest first, a refresh at most
   4 times per second); a click opens the decoded fields and a hex dump. Marks and connection events are highlighted.
+  For a BLE frame the detail pane shows the protocol summary, the bytes and the protocol tree. A click on a tree node
+  highlights its bytes, a click on a byte selects the innermost node. Reassembled L2CAP messages have their own tab
+  next to "Frame". The Info column shows the same one-line summary (for example `ATT Read By Type Response, 4 item(s)`).
+  Nodes are marked (also with a text tag, not by colour alone) when they are malformed, truncated, inferred or encrypted.
+- **Connections**: followed connections (state, interval, encryption, missed events, retransmissions) and the GATT
+  attributes known for the selected device with their quality (discovered, cached, inferred).
 - **Devices**: devices seen on the air with counters and RSSI, sort and kind filter, "Follow" for BLE devices.
 - **Configure**: the settings of the selected mode, Apply / Apply and start, "Save as startup configuration" writes
   `[sniffer.initial]` into the config file (the old file is copied to `<file>.bak`, comments are not kept).
@@ -21,6 +27,10 @@ what you see is what Claude sees.
 - **Status**: endpoint, counters, MQTT state, recent MCP calls, log.
 
 ![Devices](images/devices-light.png)
+
+![Protocol tree and bytes (simulated data)](images/live-dissection.png)
+
+![Connections (simulated data)](images/connections.png)
 
 ## Web access and login
 

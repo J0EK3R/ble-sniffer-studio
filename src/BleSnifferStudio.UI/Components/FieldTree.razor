@@ -1,0 +1,81 @@
+@* Collapsible protocol tree of a dissected frame; a click selects a node (its bytes are highlighted in the hex view). *@
+@if (Tree is null || Tree.Roots.Count == 0)
+{
+    <span class="muted">No protocol tree for this frame.</span>
+}
+else
+{
+    <ul class="ftree" role="tree">
+        @foreach (var root in Tree.Roots)
+        {
+            @Node(root, 0)
+        }
+    </ul>
+}
+
+@code {
+    private readonly HashSet<FieldNode> _collapsed = [];
+
+    /// <summary>The dissected frame to show.</summary>
+    [Parameter] public DissectedFrame? Tree { get; set; }
+
+    /// <summary>The selected node (highlighted), or null.</summary>
+    [Parameter] public FieldNode? Selected { get; set; }
+
+    /// <summary>Raised when the user clicks a node.</summary>
+    [Parameter] public EventCallback<FieldNode> OnSelect { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (_lastTree != Tree)
+        {
+            _collapsed.Clear(); // nodes of the old frame are gone; start expanded again
+            _lastTree = Tree;
+        }
+    }
+
+    private DissectedFrame? _lastTree;
+
+    // Renders one node and its children.
+    private RenderFragment Node(FieldNode node, int depth) => __builder =>
+    {
+        var hasChildren = node.Children.Count > 0;
+        var open = hasChildren && !_collapsed.Contains(node);
+        var mark = TreeNav.FlagMark(node.Flags);
+        <li role="treeitem" aria-expanded="@(hasChildren ? open.ToString().ToLowerInvariant() : null)">
+            <div class="fnode @TreeNav.FlagClass(node.Flags) @(ReferenceEquals(node, Selected) ? "sel" : "")" style="padding-left:@(depth * 14)px">
+                @if (hasChildren)
+                {
+                    <button class="twisty" aria-label="@(open ? "collapse" : "expand")" @onclick="() => Toggle(node)">@(open ? "v" : ">")</button>
+                }
+                else
+                {
+                    <span class="twisty"></span>
+                }
+                <span class="ftext" @onclick="() => OnSelect.InvokeAsync(node)">@node.Text</span>
+                @if (mark.Length > 0)
+                {
+                    <span class="fmark">[@mark]</span>
+                }
+            </div>
+            @if (open)
+            {
+                <ul role="group">
+                    @foreach (var child in node.Children)
+                    {
+                        @Node(child, depth + 1)
+                    }
+                </ul>
+            }
+        </li>
+    };
+
+    private void Toggle(FieldNode node)
+    {
+        if (!_collapsed.Remove(node))
+        {
+            _collapsed.Add(node);
+        }
+    }
+}

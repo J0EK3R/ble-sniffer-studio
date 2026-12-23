@@ -201,6 +201,18 @@ public sealed class WebSettings
 }
 
 /// <summary>
+/// <c>[dissect]</c> section (new in Studio): the protocol dissection layer.
+/// </summary>
+public sealed class DissectSettings
+{
+    /// <summary>
+    /// Track connections, reassemble L2CAP, learn the GATT map and serve the dissection tools. Off restores the plain
+    /// 16 tool behaviour of the Python bridge.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+}
+
+/// <summary>
 /// Everything the application needs.
 /// </summary>
 public sealed class Settings
@@ -229,6 +241,11 @@ public sealed class Settings
     /// <c>[web]</c>.
     /// </summary>
     public WebSettings Web { get; set; } = new();
+
+    /// <summary>
+    /// <c>[dissect]</c>.
+    /// </summary>
+    public DissectSettings Dissect { get; set; } = new();
 
     /// <summary>
     /// The resolved MCP bearer token (null = authentication disabled or MCP off).

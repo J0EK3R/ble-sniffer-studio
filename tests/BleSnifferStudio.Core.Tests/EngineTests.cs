@@ -571,6 +571,26 @@ public class EngineTests
     }
 
     /// <summary>
+    /// When the recording cannot be closed at shutdown (disk full), the dongle still gets "stop" and the port is closed.
+    /// </summary>
+    [Fact]
+    public async Task ShutdownStopsTheDongleEvenIfTheRecordingCannotBeClosed()
+    {
+        await using var rig = await EngineRig.CreateAsync();
+        await rig.Engine.StartAsync();
+        rig.Engine.Recorder.StreamWrapper = file => new FailingCloseStream(file);
+        rig.Engine.Recorder.WriterFactory = (_, _, _, _) => new ThrowingWriter();
+        rig.Engine.RecordStart("doomed", "pcapng");
+        Assert.True(rig.Engine.Recorder.IsActive);
+        var stopsBefore = rig.Dongle.Sent.Count(c => c == "stop");
+
+        await rig.Engine.DisposeAsync(); // must not throw
+
+        Assert.True(rig.Dongle.Sent.Count(c => c == "stop") > stopsBefore, "the dongle was not stopped");
+        Assert.NotEqual(LinkStates.Connected, rig.Engine.LinkState);
+    }
+
+    /// <summary>
     /// A subscriber that throws neither stops the capture nor starves the other subscribers.
     /// </summary>
     [Fact]
@@ -615,6 +635,30 @@ public class EngineTests
         var none = rig.Engine.GetNewestFrames(200, Obj("""{"name":"does-not-exist"}"""));
         Assert.Empty(none.Frames);
         Assert.Equal(SnifferEngine.NewestScanWindow, none.Scanned); // a rare filter still looks at the window only
+    }
+
+    // File stream that fails when it is closed (the last buffer cannot be written).
+    private sealed class FailingCloseStream(FileStream inner) : Stream
+    {
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => inner.Length;
+        public override long Position { get => inner.Position; set => throw new NotSupportedException(); }
+        public override void Flush() => inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
+
+        protected override void Dispose(bool disposing)
+        {
+            inner.Dispose();
+            if (disposing)
+            {
+                throw new IOException("disk full");
+            }
+        }
     }
 
     // Packet writer whose disk is full.

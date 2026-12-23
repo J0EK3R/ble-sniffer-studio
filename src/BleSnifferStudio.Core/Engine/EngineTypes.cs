@@ -1,6 +1,7 @@
 // Types shared by the engine, the MCP tools, MQTT and the UI.
 
 using System.Text.Json.Nodes;
+using BleSnifferStudio.Dissection;
 using BleSnifferStudio.Model;
 
 namespace BleSnifferStudio.Engine;
@@ -76,6 +77,11 @@ public sealed class EngineOptions
     /// Application name written into capture files.
     /// </summary>
     public string Application { get; init; } = StudioInfo.Name;
+
+    /// <summary>
+    /// Turns the dissection layer on (connection tracking, field trees, GATT map). Off restores the plain decoder behaviour.
+    /// </summary>
+    public bool Dissect { get; init; } = true;
 }
 
 /// <summary>
@@ -83,6 +89,11 @@ public sealed class EngineOptions
 /// </summary>
 public interface ISnifferEngine
 {
+    /// <summary>
+    /// Read access to dissected frames and connections; null when dissection is switched off.
+    /// </summary>
+    IDissectionSource? Dissection => null;
+
     /// <summary>
     /// Link state ("connected", "disconnected", "released").
     /// </summary>
