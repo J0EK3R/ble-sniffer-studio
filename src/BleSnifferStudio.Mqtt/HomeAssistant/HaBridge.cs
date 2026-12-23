@@ -149,6 +149,21 @@ internal sealed class HaBridge
         /// </summary>
         public async Task AnnounceDiscoveryAsync()
         {
+            try
+            {
+                await AnnounceCoreAsync();
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException) && !_lost.IsCompleted)
+            {
+                // A broker that refuses or swallows the discovery messages must not keep the application offline and the frames
+                // away: log, go on, the next announce tries again. A lost connection still ends the session.
+                _bridge._log.LogWarning("Home Assistant discovery could not be published ({Reason}); it is retried at the next connect. Set ha_discovery = false to stop trying", ex.Message);
+            }
+        }
+
+        // The removal and the document; the state file is written before the document so a cut inside it is still cleaned up later.
+        private async Task AnnounceCoreAsync()
+        {
             _identity = IdentityFor(_bridge._status());
             var remembered = _bridge._file.Read();
             if (!_bridge.Discovery)
@@ -168,8 +183,8 @@ internal sealed class HaBridge
                 await ClearAsync(remembered.ConfigTopic); // another device, or another entity set: Home Assistant forgets the old ones
             }
 
-            await PublishDocumentAsync();
             _bridge._file.Write(wanted);
+            await PublishDocumentAsync();
         }
 
         /// <summary>

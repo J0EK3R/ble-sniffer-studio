@@ -21,6 +21,7 @@ namespace BleSnifferStudio.Host.Tests;
 public sealed class HomeAssistantHostTests : IAsyncLifetime
 {
     private readonly ConcurrentQueue<(string Topic, string Payload, bool Retain)> _seen = new();
+    private readonly ConcurrentQueue<string> _subscribed = new();
     private readonly string _dir = Directory.CreateTempSubdirectory("bss-hahost-").FullName;
     private MqttServer _broker = null!;
     private int _port;
@@ -36,6 +37,11 @@ public sealed class HomeAssistantHostTests : IAsyncLifetime
         _broker.InterceptingPublishAsync += e =>
         {
             _seen.Enqueue((e.ApplicationMessage.Topic, Encoding.UTF8.GetString(e.ApplicationMessage.Payload.ToArray()), e.ApplicationMessage.Retain));
+            return Task.CompletedTask;
+        };
+        _broker.ClientSubscribedTopicAsync += e =>
+        {
+            _subscribed.Enqueue(e.TopicFilter.Topic);
             return Task.CompletedTask;
         };
         await _broker.StartAsync();
@@ -110,7 +116,7 @@ public sealed class HomeAssistantHostTests : IAsyncLifetime
         Assert.True((await service.SaveAsync(Values(("mqtt.enabled", "true"), ("mqtt.host", "127.0.0.1"), ("mqtt.port", _port.ToString()), ("mqtt.prefix", "bs"),
             ("mqtt.id", "cmd"), ("mqtt.ha_control", "true")), false)).Ok);
         Assert.True(await Polling.UntilAsync(() => Last("bs/cmd/ha/state") is not null));
-        await Task.Delay(300); // the subscriptions follow the first state
+        Assert.True(await Polling.UntilAsync(() => _subscribed.Contains("bs/cmd/ha/record_name/set"))); // the last command topic
 
         await Publish("bs/cmd/ha/capture/set", "ON");
         Assert.True(await Polling.UntilAsync(() => rig.CallAsync("status").Result.Payload["running"]!.GetValue<bool>()));
