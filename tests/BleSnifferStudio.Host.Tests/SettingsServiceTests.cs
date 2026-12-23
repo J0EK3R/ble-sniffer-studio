@@ -146,4 +146,50 @@ public class SettingsServiceTests
         Assert.DoesNotContain("password", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("token", text, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// The dongle entries are written as <c>[[sniffer.dongle]]</c>, read back, validated like the loader, and the keys the page does not
+    /// edit (the startup configuration of a dongle) survive a later save.
+    /// </summary>
+    [Fact]
+    public async Task DongleEntriesAreSavedValidatedAndKeepTheirStartupConfiguration()
+    {
+        var dir = TempDir();
+        await using var rig = await RigAsync(dir);
+        var service = Service(rig);
+        var path = Path.Combine(dir, "config.toml");
+        var first = await service.SaveDonglesAsync([new("d1", "Left", "SER1", null, true), new("d2", "Right", null, "COM7", true)]);
+        Assert.True(first.Ok, first.Message);
+        Assert.Contains("sniffer.dongle", first.Restart); // two new entries: a restart switches to several dongles
+        Assert.Equal(["d1", "d2"], service.DongleEntries().Entries.Select(e => e.Id));
+        Assert.True(service.DongleEntries().PortLocked);
+
+        ConfigFileWriter.SaveInitial(path, new() { ["mode"] = "ble" }, "d2"); // what "Save as startup configuration" does
+        var second = await service.SaveDonglesAsync([new("d1", "Left", "SER1", null, true), new("d2", "Right side", null, "COM8", true)]);
+        Assert.True(second.Ok, second.Message);
+        Assert.Empty(second.Restart); // only label and port of known entries changed: applied at once
+        var entries = (System.Text.Json.Nodes.JsonArray)SettingsLoader.ReadFile(path)["sniffer"]!["dongle"]!;
+        Assert.Equal("ble", entries[1]!["initial"]!["mode"]!.GetValue<string>());
+        Assert.Equal("COM8", entries[1]!["port"]!.GetValue<string>());
+
+        var before = File.ReadAllText(path);
+        var bad = await service.SaveDonglesAsync([new("d1", "", "SER1", null, true), new("d1", "", null, null, true)]);
+        Assert.False(bad.Ok);
+        Assert.Contains("d1", bad.Message);
+        Assert.Equal(before, File.ReadAllText(path)); // nothing was written
+
+        var none = await service.SaveDonglesAsync([]);
+        Assert.True(none.Ok, none.Message);
+        Assert.Empty(service.DongleEntries().Entries);
+    }
+
+    /// <summary>
+    /// A startup configuration cannot be saved for a dongle the file does not list.
+    /// </summary>
+    [Fact]
+    public void StartupConfigurationOfAnUnknownDongleIsRefused()
+    {
+        var path = Path.Combine(TempDir(), "config.toml");
+        Assert.Throws<ConfigFileException>(() => ConfigFileWriter.SaveInitial(path, [], "d9"));
+    }
 }

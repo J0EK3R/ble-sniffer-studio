@@ -13,14 +13,14 @@
 <div class="tablewrap" style="max-height:none;min-height:0">
     <table class="grid">
         <thead><tr><th>kind</th><th>id</th><th>name</th><th class="num">count</th><th class="num">crc bad</th><th class="num">rssi last</th>
-            <th class="num">best</th><th class="num">avg</th><th>last seen</th><th>pdus</th><th>channels</th><th></th></tr></thead>
+            <th class="num">best</th><th class="num">avg</th><th>last seen</th><th>pdus</th><th>channels</th>@if (Studio.Engine.IsMulti) {<th>dongles</th>}<th></th></tr></thead>
         <tbody>
         @foreach (var d in _devices)
         {
             <tr @key="@(d["kind"]?.ToString() + d["id"])">
                 <td>@d["kind"]</td><td class="mono">@d["id"]</td><td>@d["name"]</td><td class="num">@d["count"]</td><td class="num">@d["crc_bad"]</td>
                 <td class="num">@d["rssi_last"]</td><td class="num">@d["rssi_max"]</td><td class="num">@d["rssi_avg"]</td>
-                <td>@Ago(d)</td><td>@Join(d["pdus"])</td><td>@Join(d["channels"])</td>
+                <td>@Ago(d)</td><td>@Join(d["pdus"])</td><td>@Join(d["channels"])</td>@if (Studio.Engine.IsMulti) {<td class="dongles">@Join(d["dongles"])</td>}
                 <td>@if (d["kind"]?.ToString() == "ble")
                     {
                         <button @onclick="() => Follow(d)">Follow</button>

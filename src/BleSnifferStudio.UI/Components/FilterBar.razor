@@ -1,4 +1,5 @@
 @* Filter form of the Live page; the parent applies the model when Apply is pressed. *@
+@inject StudioContext Studio
 <div class="filters">
     @if (!Model.JsonMode)
     {
@@ -8,6 +9,15 @@
                 <option value="mark">mark</option><option value="conn">conn</option>
             </select>
         </label>
+        @if (Studio.Engine.IsMulti)
+        {
+            <label class="field">dongle
+                <select @bind="Model.Dongle" aria-label="dongle filter">
+                    <option value="">all</option>
+                    @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
+                </select>
+            </label>
+        }
         <label class="field">MAC<input class="w-md" @bind="Model.Mac" placeholder="AA:BB:CC:DD:EE:FF" /></label>
         <label class="field">AA<input class="w-sm" @bind="Model.Aa" /></label>
         <label class="field">name<input class="w-md" @bind="Model.Name" /></label>

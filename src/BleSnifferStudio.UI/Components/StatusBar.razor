@@ -1,9 +1,20 @@
 @inherits StudioComponent
 <footer class="statusbar">
-    <span class="chip @LinkClass" title="link state">link: @Text("link")</span>
-    <span>port <b>@Text("port")</b></span>
-    <span>fw <b>@Text("fw")</b></span>
-    <span>mode <b>@Text("mode")</b></span>
+    @if (Studio.Engine.IsMulti)
+    {
+        @* several dongles: one chip per dongle instead of the link, port and firmware of the only one *@
+        @foreach (var d in Dongles)
+        {
+            <span class="chip dongle-chip @ChipClass(d)" title="@d["label"]">@d["id"]: @(d["link"]) @(d["mode"]) @(d["counters"]?["rx_rate_per_s"])/s</span>
+        }
+    }
+    else
+    {
+        <span class="chip @LinkClass" title="link state">link: @Text("link")</span>
+        <span>port <b>@Text("port")</b></span>
+        <span>fw <b>@Text("fw")</b></span>
+        <span>mode <b>@Text("mode")</b></span>
+    }
     <span class="chip @(Running ? "ok" : "warn")">@(Running ? "running" : "stopped")</span>
     <span>buffer <b>@(_status?["buffer"]?["count"])</b> / seq <b>@(_status?["buffer"]?["last_seq"])</b></span>
     <span>rx <b>@(_status?["counters"]?["rx_rate_per_s"])</b>/s</span>
@@ -22,6 +33,11 @@
     private string LinkClass => Text("link") switch { "connected" => "ok", "released" => "warn", _ => "bad" };
     private string MqttText => _mqtt is null ? "off" : _mqtt["connected"]?.GetValue<bool>() == true ? "connected" : "disconnected";
     private string MqttClass => _mqtt is null ? "" : _mqtt["connected"]?.GetValue<bool>() == true ? "ok" : "bad";
+
+    private IEnumerable<JsonObject> Dongles => _status?["dongles"]?.AsArray().Select(n => n!.AsObject()) ?? [];
+
+    // Colour of a dongle chip: connected = ok, released or switched off = warn, anything else = bad.
+    private static string ChipClass(JsonObject d) => d["link"]?.ToString() switch { "connected" => "ok", "released" or "disabled" => "warn", _ => "bad" };
 
     protected override void OnInitialized() => Load();
 

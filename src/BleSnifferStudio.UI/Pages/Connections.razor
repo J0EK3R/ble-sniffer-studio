@@ -16,13 +16,13 @@ else
     {
         <div class="tablewrap" style="max-height:none;min-height:0">
             <table class="grid" aria-label="connections">
-                <thead><tr><th class="num">id</th><th>access address</th><th>state</th><th>initiator</th><th>advertiser</th><th class="num">interval ms</th>
+                <thead><tr><th class="num">id</th>@if (Studio.Engine.IsMulti) {<th>dongle</th>}<th>access address</th><th>state</th><th>initiator</th><th>advertiser</th><th class="num">interval ms</th>
                     <th>encryption</th><th class="num">frames</th><th class="num">missed</th><th class="num">retrans.</th><th class="num">attributes</th></tr></thead>
                 <tbody>
                 @foreach (var c in _connections)
                 {
                     <tr class="@(c.Id == _selectedId ? "sel" : "")" @onclick="() => Select(c)" @key="c.Id">
-                        <td class="num">@c.Id</td><td class="mono">@c.AccessAddress</td>
+                        <td class="num">@c.Id</td>@if (Studio.Engine.IsMulti) {<td class="dongle">@c.Dongle</td>}<td class="mono">@c.AccessAddress</td>
                         <td>@c.State@(c.Reason is null ? "" : $" ({c.Reason})")</td>
                         <td class="mono">@c.Initiator</td><td class="mono">@c.Advertiser</td><td class="num">@c.IntervalMs</td>
                         <td>@c.Encryption</td><td class="num">@c.Frames</td><td class="num">@c.MissedEvents</td>

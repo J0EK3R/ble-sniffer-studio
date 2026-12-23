@@ -384,6 +384,97 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
         }
     }
 
+    /// <inheritdoc />
+    public DongleEntriesView DongleEntries()
+    {
+        lock (_lock)
+        {
+            var file = ReadCurrent().File.Sniffer;
+            return new DongleEntriesView([.. file.Dongles.Select(d => new DongleEntry(d.Id, d.Label, d.Serial, d.Port, d.Enabled))], file.Dongles.Count > 0);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<SaveOutcome> SaveDonglesAsync(IReadOnlyList<DongleEntry> entries)
+    {
+        List<string> reconnect;
+        string? backup;
+        bool restart;
+        lock (_lock)
+        {
+            var (data, file) = ReadCurrent();
+            var before = file.Sniffer.Dongles;
+            var array = new JsonArray();
+            foreach (var entry in entries)
+            {
+                array.Add(EntryJson(entry, data));
+            }
+
+            var patch = new JsonObject { ["sniffer"] = new JsonObject { ["dongle"] = entries.Count == 0 ? null : array } };
+            try
+            {
+                SettingsLoader.Build(ConfigFileWriter.Merge(data, patch), File.Exists(configPath) ? configPath : null, live.DataDir ?? ""); // the loader's checks
+                backup = ConfigFileWriter.SaveSections(configPath, patch);
+            }
+            catch (Exception ex) when (ex is ConfigFileException or ConfigException)
+            {
+                return new SaveOutcome(false, ex.Message, []); // nothing was written
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return new SaveOutcome(false, $"cannot write {Path.GetFullPath(configPath)}: {ex.Message}", []);
+            }
+
+            // adding, removing and enabling need a restart; port, serial and label of a known entry apply at once
+            var kept = entries.Where(e => before.Any(b => b.Id == e.Id)).ToList();
+            restart = entries.Count != before.Count || entries.Any(e => before.FirstOrDefault(b => b.Id == e.Id) is not { } b || b.Enabled != e.Enabled);
+            reconnect = [.. kept.Where(e => before.First(b => b.Id == e.Id) is var b && (b.Port, b.Serial) != (e.Port, e.Serial)).Select(e => e.Id)];
+            foreach (var entry in kept)
+            {
+                if (live.Sniffer.Dongles.FirstOrDefault(d => d.Id == entry.Id) is { } running)
+                {
+                    (running.Label, running.Port, running.Serial) = (entry.Label, entry.Port, entry.Serial);
+                }
+            }
+        }
+
+        foreach (var id in reconnect.Where(id => engine.DongleIds.Contains(id)))
+        {
+            await engine.DisconnectAsync(id);
+            engine.Connect(id);
+        }
+
+        log.LogInformation("dongle entries saved: {Count}", entries.Count);
+        var message = $"Saved to {Path.GetFullPath(configPath)}" + (backup is null ? " (new file)." : $"; the previous file is kept as {backup}.")
+            + (restart ? " Restart to apply the added, removed or enabled dongles." : " Applied at once.");
+        return new SaveOutcome(true, message, restart ? ["sniffer.dongle"] : []);
+    }
+
+    // One entry as written: the form fields over the keys the page does not edit (autostart, initial) of the entry with that id.
+    private static JsonObject EntryJson(DongleEntry entry, JsonObject data)
+    {
+        var old = (data["sniffer"] as JsonObject)?["dongle"] is JsonArray list ? list.OfType<JsonObject>().FirstOrDefault(e => e["id"]?.ToString() == entry.Id) : null;
+        var json = old is null ? [] : (JsonObject)old.DeepClone();
+        json["id"] = entry.Id;
+        SetOrRemove(json, "label", entry.Label);
+        SetOrRemove(json, "serial", entry.Serial);
+        SetOrRemove(json, "port", entry.Port);
+        json["enabled"] = entry.Enabled;
+        return json;
+    }
+
+    private static void SetOrRemove(JsonObject json, string key, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            json.Remove(key);
+        }
+        else
+        {
+            json[key] = value.Trim();
+        }
+    }
+
     // Port or id list changed: the engine opens the dongle again with the new selection (the selector reads the settings lazily).
     private async Task ApplyDongleAsync()
     {

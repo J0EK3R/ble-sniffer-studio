@@ -33,6 +33,32 @@ public static class ConfigFileWriter
     }
 
     /// <summary>
+    /// Saves <paramref name="initial"/> as <c>[sniffer.dongle.initial]</c> of the entry <paramref name="dongle"/> (null: the
+    /// shared <c>[sniffer.initial]</c>).
+    /// </summary>
+    /// <returns>Path of the backup that was written, or null when the file did not exist yet.</returns>
+    /// <exception cref="ConfigFileException">The file has no <c>[[sniffer.dongle]]</c> entry with that id.</exception>
+    public static string? SaveInitial(string path, JsonObject initial, string? dongle)
+    {
+        if (dongle is null)
+        {
+            return SaveInitial(path, initial);
+        }
+
+        var data = File.Exists(path) ? SettingsLoader.ReadFile(path) : [];
+        var entry = (data["sniffer"] as JsonObject)?["dongle"] is JsonArray list
+            ? list.OfType<JsonObject>().FirstOrDefault(e => e["id"]?.ToString() == dongle)
+            : null;
+        if (entry is null)
+        {
+            throw new ConfigFileException($"the config file has no [[sniffer.dongle]] entry '{dongle}': add the dongle on the Settings page first");
+        }
+
+        entry["initial"] = initial.DeepClone();
+        return Write(path, data);
+    }
+
+    /// <summary>
     /// Merges <paramref name="patch"/> (<c>{ "section": { "key": value } }</c>) into the file and writes it atomically. A
     /// <c>null</c> value removes the key (back to the default). The previous file is copied to <c>&lt;file&gt;.bak</c>
     /// first (a file the application did not write is also kept once as <c>&lt;file&gt;.orig</c>), other sections and keys are kept,

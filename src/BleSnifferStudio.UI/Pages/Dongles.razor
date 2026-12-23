@@ -1,0 +1,136 @@
+@page "/dongles"
+@inherits StudioComponent
+@* The dongles of a multi dongle setup: state, actions and the "split advertising channels" preset. Single dongle: back to Live. *@
+@inject NavigationManager Nav
+<h2>Dongles</h2>
+
+@if (!Studio.Engine.IsMulti)
+{
+    <div class="muted">Only one dongle is configured: see <a href="">Live</a>. Add <code>[[sniffer.dongle]]</code> entries on the Settings page to use several.</div>
+}
+else
+{
+    <div class="tablewrap" style="max-height:none;min-height:0">
+        <table class="grid" aria-label="dongles">
+            <thead><tr><th>id</th><th>label</th><th>port</th><th>serial</th><th>firmware</th><th>link</th><th>mode</th><th>running</th>
+                <th class="num">rx/s</th><th class="num">crc errors</th><th class="num">duplicates</th><th>follow</th><th>last error</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var d in _dongles)
+            {
+                var id = d["id"]!.ToString();
+                var enabled = d["enabled"]?.GetValue<bool>() == true;
+                <tr @key="id" data-dongle="@id">
+                    <td class="mono">@id</td><td>@d["label"]</td><td class="mono">@d["port"]</td><td class="mono">@d["serial"]</td><td>@d["fw"]</td>
+                    <td>@d["link"]</td><td>@d["mode"]</td><td>@(d["running"]?.GetValue<bool>() == true ? "yes" : "no")</td>
+                    <td class="num">@d["counters"]?["rx_rate_per_s"]</td><td class="num">@d["counters"]?["crc_bad"]</td>
+                    <td class="num">@d["counters"]?["duplicates"]</td><td class="mono">@FollowText(d)</td><td>@d["last_error"]</td>
+                    <td class="actions">
+                        <button @onclick="() => Run(() => Studio.Engine.StartAsync(id))" disabled="@(!enabled)">Start</button>
+                        <button @onclick="() => Run(() => Studio.Engine.StopAsync(id))" disabled="@(!enabled)">Stop</button>
+                        <button @onclick="() => Run(() => Studio.Engine.DisconnectAsync(id))" disabled="@(!enabled)">Release</button>
+                        <button @onclick="() => Run(() => Connect(id))" disabled="@(!enabled)">Connect</button>
+                        <a class="btn" href="configure?dongle=@Uri.EscapeDataString(id)">Configure</a>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3>Split advertising channels</h3>
+        <p class="muted">Gives the first three enabled BLE dongles one advertising channel each (37, 38, 39, no hopping) so that no
+            advertisement is missed while one dongle is busy on another channel. It changes the capture settings of those dongles.</p>
+        @if (_confirmSplit)
+        {
+            <p class="warn">Dongles @string.Join(", ", SplitTargets.Select(t => t["id"])) will be set to channels 37, 38 and 39.</p>
+            <button class="primary" @onclick="ApplySplit">Apply</button>
+            <button @onclick="() => _confirmSplit = false">Cancel</button>
+        }
+        else
+        {
+            <button @onclick="() => _confirmSplit = true" disabled="@(SplitTargets.Count < 2)">Split advertising channels</button>
+        }
+    </div>
+
+    @if (_candidates.Count > 0)
+    {
+        <h3>Ports that look like a dongle</h3>
+        <ul class="muted" aria-label="candidates">
+            @foreach (var c in _candidates)
+            {
+                <li class="mono">@c["port"] @(c["serial"] is { } s ? $"serial {s}" : "") @(c["claimed_by"] is { } o ? $"(used by {o})" : "")</li>
+            }
+        </ul>
+    }
+    @if (_error is not null) { <div class="error">@_error</div> }
+}
+
+@code {
+    private List<JsonObject> _dongles = [];
+    private List<JsonObject> _candidates = [];
+    private string? _error;
+    private bool _confirmSplit;
+
+    protected override void OnInitialized()
+    {
+        if (!Studio.Engine.IsMulti)
+        {
+            return;
+        }
+
+        Refresh();
+    }
+
+    protected override bool Refresh()
+    {
+        if (!Studio.Engine.IsMulti)
+        {
+            return false;
+        }
+
+        var answer = Studio.Engine.ListDongles();
+        _dongles = [.. answer["dongles"]!.AsArray().Select(n => n!.AsObject())];
+        _candidates = [.. answer["candidates"]?.AsArray().Select(n => n!.AsObject()) ?? []];
+        return true;
+    }
+
+    // The first three enabled dongles that capture BLE.
+    private List<JsonObject> SplitTargets => [.. _dongles.Where(d => d["enabled"]?.GetValue<bool>() == true && d["mode"]?.ToString() == "ble").Take(3)];
+
+    private static string FollowText(JsonObject d) => d["follow"]?["addr"]?.ToString() ?? "";
+
+    private Task Connect(string id)
+    {
+        Studio.Engine.Connect(id);
+        return Task.CompletedTask;
+    }
+
+    private async Task ApplySplit()
+    {
+        _confirmSplit = false;
+        var channels = new[] { "37", "38", "39" };
+        var targets = SplitTargets;
+        for (var i = 0; i < targets.Count; i++)
+        {
+            var update = new JsonObject { ["adv_channels"] = channels[i], ["dwell_ms"] = 0 };
+            var id = targets[i]["id"]!.ToString();
+            await Run(() => Studio.Engine.ConfigureAsync(update, null, id));
+        }
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            _error = null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _error = ex.Message;
+        }
+
+        Refresh();
+    }
+}

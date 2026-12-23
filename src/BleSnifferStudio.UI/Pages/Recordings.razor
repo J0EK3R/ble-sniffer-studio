@@ -1,4 +1,5 @@
 @page "/recordings"
+@using BleSnifferStudio.Storage
 @inherits StudioComponent
 <h2>Recordings</h2>
 
@@ -15,8 +16,22 @@
             <div class="toolbar">
                 <label class="field">name<input class="w-md" @bind="_name" @bind:event="oninput" /></label>
                 <label class="field">format<select @bind="_format"><option value="pcapng">pcapng</option><option value="pcap">pcap</option></select></label>
+                @if (Studio.Engine.IsMulti)
+                {
+                    <label class="field">dongle
+                        <select @bind="_dongle" aria-label="record dongle">
+                            <option value="">all dongles</option>
+                            @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
+                        </select>
+                    </label>
+                }
                 <button class="primary" @onclick="StartRecording" disabled="@string.IsNullOrWhiteSpace(_name)">Start recording</button>
             </div>
+        }
+        @if (Studio.Engine.IsMulti)
+        {
+            <p class="muted">All dongles: a pcapng file gets one interface per dongle and kind (Wireshark shows the dongle). Classic pcap holds one
+                link type, so it needs one named dongle.</p>
         }
     </div>
     <div class="card">
@@ -24,6 +39,15 @@
         <p class="muted">Writes the frames still in the ring buffer (all of them) to a file. One link type per file: choose the kind.</p>
         <div class="toolbar">
             <label class="field">name<input class="w-md" @bind="_saveName" @bind:event="oninput" /></label>
+            @if (Studio.Engine.IsMulti)
+            {
+                <label class="field">dongle
+                    <select @bind="_saveDongle" aria-label="save dongle">
+                        <option value="">all dongles</option>
+                        @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
+                    </select>
+                </label>
+            }
             <label class="field">kind<select @bind="_saveKind"><option value="ble">ble</option><option value="xn">xn</option></select></label>
             <button @onclick="SaveBuffer" disabled="@string.IsNullOrWhiteSpace(_saveName)">Save</button>
         </div>
@@ -66,6 +90,8 @@
     private string _saveName = "";
     private string _format = "pcapng";
     private string _saveKind = "ble";
+    private string _saveDongle = ""; // dongle of the buffer to save
+    private string _dongle = ""; // "" = all dongles (several dongles only)
     private string? _error;
     private string? _message;
 
@@ -107,9 +133,21 @@
 
     private void ShowInFolder(string file) => Studio.Files!.ShowInFolder(Path.Combine(Studio.Info.RecordDir, file));
 
-    private void StartRecording() => Run(() => Studio.Engine.RecordStart(_name.Trim(), _format));
+    private void StartRecording() => Run(() => Studio.Engine.RecordStart(_name.Trim(), _format, _dongle.Length == 0 ? null : _dongle));
+
+    // The kind to save, and the dongle when one is chosen.
+    private JsonObject SaveFilter()
+    {
+        var filter = new JsonObject { ["kind"] = _saveKind };
+        if (_saveDongle.Length > 0)
+        {
+            filter[FrameFilter.DongleKey] = _saveDongle;
+        }
+
+        return filter;
+    }
 
     private void StopRecording() => Run(() => Studio.Engine.RecordStop());
 
-    private void SaveBuffer() => Run(() => Studio.Engine.SavePcap(_saveName.Trim(), 0, null, new JsonObject { ["kind"] = _saveKind }, 1_000_000, _format));
+    private void SaveBuffer() => Run(() => Studio.Engine.SavePcap(_saveName.Trim(), 0, null, SaveFilter(), 1_000_000, _format));
 }

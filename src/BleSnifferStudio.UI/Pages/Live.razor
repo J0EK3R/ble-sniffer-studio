@@ -3,9 +3,16 @@
 <h2>Live</h2>
 
 <div class="toolbar">
-    <label class="field">mode
-        <select value="@Mode" @onchange="SetMode"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
-    </label>
+    @if (Studio.Engine.IsMulti)
+    {
+        <span class="muted">Start and Stop act on every dongle; mode and settings per dongle are on the <a href="dongles">Dongles</a> page.</span>
+    }
+    else
+    {
+        <label class="field">mode
+            <select value="@Mode" @onchange="SetMode"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
+        </label>
+    }
     <button class="primary" @onclick="Start" disabled="@Running">Start</button>
     <button @onclick="Stop" disabled="@(!Running)">Stop</button>
     <button @onclick="TogglePause">@(_paused ? "Resume view" : "Pause view")</button>
@@ -43,14 +50,14 @@
     <div>
         <div class="tablewrap">
             <table class="grid">
-                <thead><tr><th class="num">seq</th><th>time</th><th>k</th><th class="num">ch</th><th class="num">rssi</th><th>crc</th>
+                <thead><tr><th class="num">seq</th><th>time</th>@if (Studio.Engine.IsMulti) {<th>dongle</th>}<th>k</th><th class="num">ch</th><th class="num">rssi</th><th>crc</th>
                     <th>pdu</th><th>address</th><th>info</th><th class="num">n</th></tr></thead>
                 <tbody>
                 @foreach (var row in _rows)
                 {
                     var c = row.Compact;
                     <tr class="@FrameView.RowClass(c) @(row.Frame.Seq == _selected?.Seq ? "sel" : "")" @onclick="() => Select(row.Frame)" @key="row.Frame.Seq">
-                        <td class="num">@c["seq"]</td><td>@FrameView.Time(c)</td><td>@c["k"]</td><td class="num">@c["ch"]</td>
+                        <td class="num">@c["seq"]</td><td>@FrameView.Time(c)</td>@if (Studio.Engine.IsMulti) {<td class="dongle">@c["dongle"]</td>}<td>@c["k"]</td><td class="num">@c["ch"]</td>
                         <td class="num">@c["rssi"]</td><td>@(c["crc"] is null ? "" : c["crc"]!.ToString() == "1" ? "ok" : "bad")</td>
                         <td>@FrameView.Text(c, "pdu")</td><td class="mono">@FrameView.Who(c)</td><td>@InfoText(row)</td><td class="num">@c["n"]</td>
                     </tr>
@@ -265,7 +272,7 @@
     private void ResetFilter()
     {
         var json = _form.JsonMode;
-        _form.Kind = _form.Mac = _form.Aa = _form.Name = _form.Channel = _form.RssiMin = _form.RssiMax = _form.CrcOk = _form.Pdu = _form.Hex = _form.JsonText = "";
+        _form.Kind = _form.Mac = _form.Aa = _form.Name = _form.Channel = _form.RssiMin = _form.RssiMax = _form.CrcOk = _form.Pdu = _form.Hex = _form.JsonText = _form.Dongle = "";
         _form.JsonMode = json;
         ApplyFilter();
     }

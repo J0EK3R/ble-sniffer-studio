@@ -42,6 +42,9 @@ public sealed class FilterModel
     /// <summary>Hex pattern with ?? wildcards.</summary>
     public string Hex { get; set; } = "";
 
+    /// <summary>Dongle id (several dongles only) or empty.</summary>
+    public string Dongle { get; set; } = "";
+
     /// <summary>JSON mode: the filter as pasted by the user.</summary>
     public string JsonText { get; set; } = "";
 
@@ -78,6 +81,7 @@ public sealed class FilterModel
 
         Put(filter, "pdu", Pdu);
         Put(filter, "hex", Hex);
+        Put(filter, FrameFilter.DongleKey, Dongle);
         return filter;
     }
 

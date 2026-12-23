@@ -9,6 +9,10 @@
         <h1>ble-sniffer-studio</h1>
         <span class="version" title="Application version">v@(StudioInfo.Version)</span>
         <NavLink href="" Match="NavLinkMatch.All">Live</NavLink>
+        @if (Studio.Engine.IsMulti)
+        {
+            <NavLink href="dongles">Dongles</NavLink>
+        }
         <NavLink href="devices">Devices</NavLink>
         <NavLink href="connections">Connections</NavLink>
         <NavLink href="configure">Configure</NavLink>
