@@ -1,0 +1,113 @@
+// Component tests of the Settings page: every catalog key is offered, locked values, advanced area, LAN helper, save.
+
+using BleSnifferStudio.Config;
+using BleSnifferStudio.TestSupport;
+using BleSnifferStudio.UI.Pages;
+using Bunit;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace BleSnifferStudio.UI.Tests;
+
+public sealed class SettingsPageTests : BunitContext
+{
+    // Shows the defaults of the model; records what is saved.
+    private sealed class FakeSettings(string lockedId = "") : ISettingsAccess
+    {
+        public Dictionary<string, string>? Saved { get; private set; }
+
+        public bool Acknowledged { get; private set; }
+
+        public SettingsView View() => new("/home/u/.config/ble-sniffer-studio/config.toml", false, "no config file yet: it is created here when you save", "/home/u/.config/ble-sniffer-studio",
+            "/home/u/recordings", "/home/u/.config/ble-sniffer-studio/mcp-token.txt",
+            [.. SettingsCatalog.Fields.Select(f => new FieldView(f, Text(f), f.Id == lockedId ? "command line or environment" : "default", f.Id == lockedId, false))]);
+
+        public Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp)
+        {
+            Saved = new Dictionary<string, string>(values);
+            Acknowledged = acknowledgedPlainHttp;
+            return Task.FromResult(new SaveOutcome(true, "Saved to the test file.", []));
+        }
+
+        private static string Text(SettingField f) => f.Get(new Settings()) switch
+        {
+            null => "",
+            System.Text.Json.Nodes.JsonArray a => string.Join(", ", a.Select(i => i?.ToString())),
+            { } v => v.ToString().ToLowerInvariant() is "true" or "false" ? v.ToString().ToLowerInvariant() : v.ToString(),
+        };
+    }
+
+    private async Task<(IRenderedComponent<SettingsPage> Cut, FakeSettings Fake)> RenderAsync(string locked = "")
+    {
+        var rig = await EngineRig.CreateAsync();
+        var fake = new FakeSettings(locked);
+        Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
+            Configuration: fake));
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        return (Render<SettingsPage>(), fake);
+    }
+
+    /// <summary>
+    /// Every field of the catalog is on the page (advanced ones inside the collapsed area), so a new key cannot be missing.
+    /// </summary>
+    [Fact]
+    public async Task EveryCatalogFieldIsOnThePage()
+    {
+        var (cut, _) = await RenderAsync();
+        foreach (var field in SettingsCatalog.Fields)
+        {
+            var row = cut.Find($"[data-key='{field.Id}']");
+            Assert.Equal(field.Advanced, row.ParentElement!.TagName == "DETAILS"); // advanced: collapsed area, common: visible
+        }
+
+        Assert.Contains("config.toml", cut.Markup);
+        Assert.Contains("no config file yet", cut.Markup);
+    }
+
+    /// <summary>
+    /// Each setting says when it applies; a value set by the command line or the environment is disabled and marked.
+    /// </summary>
+    [Fact]
+    public async Task LockedFieldsAreDisabledAndLabelled()
+    {
+        var (cut, _) = await RenderAsync("mcp.port");
+        var port = cut.Find("[data-key='mcp.port']");
+        Assert.Contains("set by command line or environment", port.TextContent);
+        Assert.True(port.QuerySelector("input")!.HasAttribute("disabled"));
+        Assert.Contains("needs a restart", port.TextContent);
+        Assert.Contains("applies at once", cut.Find("[data-key='sniffer.port']").TextContent);
+        Assert.False(cut.Find("[data-key='mcp.host']").QuerySelector("input")!.HasAttribute("disabled"));
+    }
+
+    /// <summary>
+    /// Switching LAN access on takes one click, shows the firewall command and needs the plain-HTTP confirmation.
+    /// </summary>
+    [Fact]
+    public async Task LanHelperOffersTheFirewallCommandAndSendsTheConfirmation()
+    {
+        var (cut, fake) = await RenderAsync();
+        Assert.Empty(cut.FindAll("#firewall-command"));
+        cut.FindAll("button").Single(b => b.TextContent.StartsWith("Allow other PCs")).Click();
+        Assert.Contains("New-NetFirewallRule", cut.Find("#firewall-command").TextContent);
+        Assert.Contains("-LocalPort 8780", cut.Find("#firewall-command").TextContent);
+        cut.Find("#ack-http").Change(true);
+        cut.Find("#card-mcp-and-web-listener button.primary").Click();
+        Assert.Equal("0.0.0.0", fake.Saved!["mcp.host"]);
+        Assert.True(fake.Acknowledged);
+        Assert.Contains("Saved to the test file.", cut.Find("#card-mcp-and-web-listener [role=status]").TextContent);
+    }
+
+    /// <summary>
+    /// Edited values are what Save sends.
+    /// </summary>
+    [Fact]
+    public async Task SaveSendsTheEditedValues()
+    {
+        var (cut, fake) = await RenderAsync();
+        cut.Find("#f-sniffer\\.record_dir").Change("/data/rec");
+        cut.Find("#f-sniffer\\.autostart").Change(false);
+        cut.Find("#card-dongle-and-capture button.primary").Click();
+        Assert.Equal("/data/rec", fake.Saved!["sniffer.record_dir"]);
+        Assert.Equal("false", fake.Saved["sniffer.autostart"]);
+    }
+}

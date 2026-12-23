@@ -1,0 +1,145 @@
+// What the Settings page offers: one entry per key of the config file (the file stays an equal alternative).
+//
+// The catalog is the single list the page, the save logic and the coverage test work from. A key of the settings model
+// that is neither here nor in Exceptions fails the test SettingsCoverageTests, so a new key cannot be forgotten.
+
+using System.Text.Json.Nodes;
+
+namespace BleSnifferStudio.Config;
+
+/// <summary>
+/// The shape of a setting's value.
+/// </summary>
+public enum FieldKind
+{
+    /// <summary>Free text; empty = not set.</summary>
+    Text,
+
+    /// <summary>Whole number.</summary>
+    Int,
+
+    /// <summary>Decimal number.</summary>
+    Float,
+
+    /// <summary>Yes / no.</summary>
+    Bool,
+
+    /// <summary>One of <see cref="SettingField.Choices"/>.</summary>
+    Choice,
+
+    /// <summary>Comma separated list of texts.</summary>
+    List,
+
+    /// <summary>A JSON object (a filter).</summary>
+    Json,
+}
+
+/// <summary>
+/// When a saved change takes effect.
+/// </summary>
+public enum ApplyMode
+{
+    /// <summary>At once, without a restart.</summary>
+    Immediate,
+
+    /// <summary>After the program is started again.</summary>
+    Restart,
+}
+
+/// <summary>
+/// One setting of the config file as the page offers it.
+/// </summary>
+/// <param name="Section">TOML section.</param>
+/// <param name="Key">TOML key.</param>
+/// <param name="Label">Short caption.</param>
+/// <param name="Help">One sentence of explanation.</param>
+/// <param name="Kind">Value shape.</param>
+/// <param name="Apply">When a change takes effect.</param>
+/// <param name="Group">Card the setting belongs to.</param>
+/// <param name="Get">Reads the current value from a settings object.</param>
+/// <param name="Advanced">Shown in the collapsed "Advanced" area of its card.</param>
+/// <param name="Choices">Values of a <see cref="FieldKind.Choice"/>.</param>
+public sealed record SettingField(string Section, string Key, string Label, string Help, FieldKind Kind, ApplyMode Apply, string Group,
+    Func<Settings, JsonNode?> Get, bool Advanced = false, string[]? Choices = null)
+{
+    /// <summary>
+    /// <c>section.key</c>, the name used in forms and messages.
+    /// </summary>
+    public string Id => $"{Section}.{Key}";
+}
+
+/// <summary>
+/// All settings of the config file.
+/// </summary>
+public static class SettingsCatalog
+{
+    /// <summary>Card: dongle and capture.</summary>
+    public const string GroupDongle = "Dongle and capture";
+
+    /// <summary>Card: listener.</summary>
+    public const string GroupListener = "MCP and web listener";
+
+    /// <summary>Card: MQTT.</summary>
+    public const string GroupMqtt = "MQTT";
+
+    /// <summary>Card: logging.</summary>
+    public const string GroupLog = "Logging";
+
+    /// <summary>Card: dissection.</summary>
+    public const string GroupDissect = "Protocol dissection";
+
+    /// <summary>
+    /// Keys of the settings model that are deliberately not plain fields: <c>sniffer.initial</c> has its own page
+    /// ("Save as startup configuration" on Configure); the MQTT password is a secret and has its own control.
+    /// </summary>
+    public static IReadOnlyCollection<string> Exceptions { get; } = ["sniffer.initial", "mqtt.password"];
+
+    /// <summary>
+    /// The keys that live in the <c>[mqtt.limits]</c> table of the file.
+    /// </summary>
+    public static IReadOnlyCollection<string> MqttLimitKeys { get; } = ["filter", "max_per_topic_per_s", "max_total_per_s", "adv_dedupe_ms", "queue_size"];
+
+    /// <summary>
+    /// Every setting, in display order.
+    /// </summary>
+    public static IReadOnlyList<SettingField> Fields { get; } =
+    [
+        new("sniffer", "port", "Serial port", "Empty: find the dongle automatically.", FieldKind.Text, ApplyMode.Immediate, GroupDongle, s => s.Sniffer.Port),
+        new("sniffer", "autostart", "Start capturing when connected", "Start the capture as soon as the dongle is connected.", FieldKind.Bool, ApplyMode.Restart, GroupDongle, s => s.Sniffer.Autostart),
+        new("sniffer", "record_dir", "Recording directory", "Where pcapng / pcap files are written. Relative: to the config file.", FieldKind.Text, ApplyMode.Restart, GroupDongle, s => s.Sniffer.RecordDir),
+        new("sniffer", "buffer_frames", "Buffer size (frames)", "Ring buffer of the newest frames (100 to 1000000).", FieldKind.Int, ApplyMode.Restart, GroupDongle, s => s.Sniffer.BufferFrames, true),
+        new("sniffer", "usb_ids", "USB ids for auto-detection", "VID:PID list, comma separated; used when no product name matches.", FieldKind.List, ApplyMode.Immediate, GroupDongle, s => new JsonArray(s.Sniffer.UsbIds.Select(i => (JsonNode)JsonValue.Create(i)!).ToArray()), true),
+
+        new("mcp", "enabled", "MCP server", "Serve MCP (and the web UI) on the listener.", FieldKind.Bool, ApplyMode.Restart, GroupListener, s => s.Mcp.Enabled),
+        new("mcp", "host", "Bind address", "127.0.0.1 = this PC only; 0.0.0.0 = reachable from the LAN (plain HTTP, needs a firewall rule).", FieldKind.Text, ApplyMode.Restart, GroupListener, s => s.Mcp.Host),
+        new("mcp", "port", "Port", "TCP port of MCP and the web UI.", FieldKind.Int, ApplyMode.Restart, GroupListener, s => s.Mcp.Port),
+        new("web", "enabled", "Web UI", "Serve this web UI on the same port.", FieldKind.Bool, ApplyMode.Restart, GroupListener, s => s.Web.Enabled),
+        new("mcp", "token_file", "Token file", "Read the access token from this file instead of using the stored token.", FieldKind.Text, ApplyMode.Restart, GroupListener, s => s.Mcp.TokenFile, true),
+        new("mcp", "max_wait_s", "Longest wait_for (s)", "Upper limit of the wait_for tool.", FieldKind.Float, ApplyMode.Restart, GroupListener, s => s.Mcp.MaxWaitS, true),
+        new("mcp", "max_response_chars", "Largest tool answer (characters)", "Hard cap of one MCP answer.", FieldKind.Int, ApplyMode.Restart, GroupListener, s => s.Mcp.MaxResponseChars, true),
+
+        new("mqtt", "enabled", "Publish to MQTT", "Publish frames and the status to a broker.", FieldKind.Bool, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Enabled),
+        new("mqtt", "host", "Broker host", "Name or address of the MQTT broker.", FieldKind.Text, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Host),
+        new("mqtt", "port", "Broker port", "0 = 1883, or 8883 with TLS.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Port),
+        new("mqtt", "tls", "Use TLS", "Encrypt the connection to the broker.", FieldKind.Bool, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Tls),
+        new("mqtt", "username", "User name", "Empty: connect without a user.", FieldKind.Text, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Username),
+        new("mqtt", "id", "Topic id", "Identifies this PC in the topics; empty: the computer name.", FieldKind.Text, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Id),
+        new("mqtt", "prefix", "Topic prefix", "First part of every topic.", FieldKind.Text, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Prefix),
+        new("mqtt", "insecure", "Skip the certificate name check", "TLS only. Weakens the protection: use only for a broker with a self-signed certificate.", FieldKind.Bool, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Insecure, true),
+        new("mqtt", "cafile", "CA certificate file", "TLS only: certificate authority of the broker.", FieldKind.Text, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Cafile, true),
+        new("mqtt", "client_id", "Client id", "Empty: ble-sniffer-<topic id>.", FieldKind.Text, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.ClientId, true),
+        new("mqtt", "keepalive", "Keep-alive (s)", "MQTT keep-alive interval.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Keepalive, true),
+        new("mqtt", "status_interval_s", "Status interval (s)", "How often the status is published.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.StatusIntervalS, true),
+        new("mqtt", "filter", "Frame filter", "Only matching frames are published; the same filter object as get_frames, for example {\"crc_ok\": true}.", FieldKind.Json, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.Filter, true),
+        new("mqtt", "max_per_topic_per_s", "Frames per topic and second", "Rate limit per topic.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.MaxPerTopicPerS, true),
+        new("mqtt", "max_total_per_s", "Frames per second in total", "Rate limit over all frame topics.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.MaxTotalPerS, true),
+        new("mqtt", "adv_dedupe_ms", "Advertising de-duplication (ms)", "Identical advertising frames of one device inside this time are suppressed; 0 = off.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.AdvDedupeMs, true),
+        new("mqtt", "queue_size", "Publish queue size", "Frames waiting for the broker.", FieldKind.Int, ApplyMode.Immediate, GroupMqtt, s => s.Mqtt.QueueSize, true),
+
+        new("dissect", "enabled", "Protocol dissection", "Connection tracking, field trees and the dissection tools. Off = exactly the 16 original tools.", FieldKind.Bool, ApplyMode.Restart, GroupDissect, s => s.Dissect.Enabled),
+        new("dissect", "mqtt_decoded", "Publish decoded summaries to MQTT", "Also publish <base>/decoded/... (needs MQTT and dissection).", FieldKind.Bool, ApplyMode.Immediate, GroupDissect, s => s.Dissect.MqttDecoded),
+
+        new("log", "level", "Log level", "How much the program writes to the console, the activity feed and the file.", FieldKind.Choice, ApplyMode.Restart, GroupLog, s => s.Log.Level.ToUpperInvariant(), false, ["DEBUG", "INFO", "WARNING", "ERROR"]),
+        new("log", "file", "Log file", "Rotating log file (5 x 1 MB); empty: no file.", FieldKind.Text, ApplyMode.Restart, GroupLog, s => s.Log.File, true),
+    ];
+}

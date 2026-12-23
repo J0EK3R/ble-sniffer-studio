@@ -51,6 +51,17 @@ desktop window uses the Windows clipboard directly.
 the browser's copy command instead (a selected hidden text field); if even that is refused the text is shown in a
 field for Ctrl+C.
 
+**Settings cards.** Every key of the config file is on the page (the file stays an equal alternative): listener
+(MCP, web UI, bind address, port), dongle and capture, MQTT, protocol dissection, logging. Common settings are visible, rare ones are
+under "Advanced". Each setting says whether a change **applies at once** (serial port, MQTT) or **needs a restart**;
+a value set by the command line or the environment is shown disabled with that note, because saving the file could not
+change it. Save validates with the same rules as the loader, merges the changed keys into the config file, keeps the previous
+file as `.bak` and never writes a secret. If no config file exists yet, it is created in the data directory
+(`%APPDATA%\ble-sniffer-studio\config.toml`) including the folder. The "Files" card always shows which file is in use
+and why (for example a `ble-sniffer-studio.toml` in the working directory takes precedence), the data directory, the token
+file and the recording directory with full paths. The startup configuration of the dongle (`[sniffer.initial]`) is saved
+on the Configure page. LAN access is one button in the listener card (it asks for the plain-HTTP confirmation and shows the Windows firewall command to copy).
+
 **Appearance.** Like the system (default), Light or Dark. It applies at once and is remembered per browser (and by the
 desktop window). A small script in the head of every page applies the choice before the first paint, so a dark choice
 never flashes white while the page loads.

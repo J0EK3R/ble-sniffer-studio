@@ -130,13 +130,28 @@ public static class SettingsLoader
     /// <summary>
     /// First existing config file of the lookup chain, or null.
     /// </summary>
-    public static string? DefaultConfigPath(IReadOnlyDictionary<string, string> env, string? workingDir = null)
+    public static string? DefaultConfigPath(IReadOnlyDictionary<string, string> env, string? workingDir = null) => FindConfig(env, workingDir).Path;
+
+    /// <summary>
+    /// First existing config file of the lookup chain with the reason why it is the one in use (or why there is none).
+    /// </summary>
+    public static (string? Path, string Reason) FindConfig(IReadOnlyDictionary<string, string> env, string? workingDir = null)
     {
-        var candidates = new List<string?>
+        var candidates = new (string? Path, string Reason)[]
         {
-            env.GetValueOrDefault(EnvConfig), Path.Combine(workingDir ?? ".", ConfigFileName), StudioPaths.ConfigFile(env),
+            (env.GetValueOrDefault(EnvConfig), "environment variable " + EnvConfig),
+            (Path.Combine(workingDir ?? ".", ConfigFileName), $"{ConfigFileName} in the working directory (it takes precedence over the file in the data directory)"),
+            (StudioPaths.ConfigFile(env), "config.toml in the data directory"),
         };
-        return candidates.FirstOrDefault(c => !string.IsNullOrEmpty(c) && File.Exists(c));
+        foreach (var candidate in candidates)
+        {
+            if (!string.IsNullOrEmpty(candidate.Path) && File.Exists(candidate.Path))
+            {
+                return candidate;
+            }
+        }
+
+        return (null, "no config file found: defaults are in use");
     }
 
     // Converts a parsed TOML value into a JSON node (tables keep their order).
@@ -331,20 +346,16 @@ public static class SettingsLoader
     }
 
     /// <summary>
-    /// Loads, merges and validates the configuration.
+    /// Settings of the file content alone (plus defaults): no environment, no command line, no token. The Settings page
+    /// uses it to validate an edit before the file is written and to show what the file says.
     /// </summary>
-    /// <param name="configPath">Explicit file, or null to use the lookup chain (which may find none).</param>
-    /// <param name="env">Environment variables (injected for tests).</param>
-    /// <param name="overrides">Command line overrides, applied after the environment.</param>
-    /// <param name="noAuth">The <c>--no-auth</c> flag.</param>
-    /// <param name="workingDir">Directory searched for the default file name (default: the current directory).</param>
-    /// <param name="tokenStore">Provides (and creates on first use) the stored token when neither the environment nor
-    /// <c>token_file</c> has one; null = no stored token, such a start is an error.</param>
-    public static Settings Load(string? configPath, IReadOnlyDictionary<string, string> env, Action<Settings>? overrides = null, bool noAuth = false,
-        string? workingDir = null, TokenStore? tokenStore = null)
+    /// <param name="data">Parsed file content (empty = no file).</param>
+    /// <param name="path">The file the content comes from, null when there is none.</param>
+    /// <param name="dataDir">The data directory (base of relative paths when there is no file).</param>
+    /// <param name="validate">Run the range and consistency checks (the loader validates after the overrides instead).</param>
+    /// <exception cref="ConfigFileException">Unknown key, wrong type or invalid value.</exception>
+    public static Settings Build(JsonObject data, string? path, string dataDir, bool validate = true)
     {
-        var path = configPath ?? DefaultConfigPath(env, workingDir);
-        var data = ReadFile(path);
         var unknown = data.Select(p => p.Key).Where(k => !SectionNames.Contains(k)).OrderBy(k => k, StringComparer.Ordinal).ToList();
         if (unknown.Count > 0)
         {
@@ -374,8 +385,7 @@ public static class SettingsLoader
             Log = Apply(LogSection, Table("log"), []),
             Web = Apply(WebSection, Table("web"), []),
             Dissect = Apply(DissectSection, Table("dissect"), []),
-            NoAuth = noAuth,
-            DataDir = StudioPaths.DataDir(env),
+            DataDir = dataDir,
             ConfigFile = path is null ? null : Path.GetFullPath(path),
         };
         // paths of the file are relative to the file; without a file they are relative to the data directory, never to
@@ -391,6 +401,40 @@ public static class SettingsLoader
             settings.Log.File = Path.Combine(settings.ConfigDir, settings.Log.File);
         }
 
+        if (validate)
+        {
+            Validate(settings);
+        }
+
+        return settings;
+    }
+
+    /// <summary>
+    /// The config keys the loader knows, per section (the Settings page must offer every one of them or name an exception).
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyCollection<string>> KnownKeys { get; } = new Dictionary<string, IReadOnlyCollection<string>>
+    {
+        ["sniffer"] = SnifferSection.Keys.Keys, ["mcp"] = McpSection.Keys.Keys, ["mqtt"] = MqttSection.Keys.Keys,
+        ["log"] = LogSection.Keys.Keys, ["web"] = WebSection.Keys.Keys, ["dissect"] = DissectSection.Keys.Keys,
+    };
+
+    /// <summary>
+    /// Loads, merges and validates the configuration.
+    /// </summary>
+    /// <param name="configPath">Explicit file, or null to use the lookup chain (which may find none).</param>
+    /// <param name="env">Environment variables (injected for tests).</param>
+    /// <param name="overrides">Command line overrides, applied after the environment.</param>
+    /// <param name="noAuth">The <c>--no-auth</c> flag.</param>
+    /// <param name="workingDir">Directory searched for the default file name (default: the current directory).</param>
+    /// <param name="tokenStore">Provides (and creates on first use) the stored token when neither the environment nor
+    /// <c>token_file</c> has one; null = no stored token, such a start is an error.</param>
+    public static Settings Load(string? configPath, IReadOnlyDictionary<string, string> env, Action<Settings>? overrides = null, bool noAuth = false,
+        string? workingDir = null, TokenStore? tokenStore = null)
+    {
+        var (path, reason) = configPath is not null ? (configPath, "--config on the command line") : FindConfig(env, workingDir);
+        var settings = Build(ReadFile(path), path, StudioPaths.DataDir(env), validate: false);
+        settings.ConfigFileReason = reason;
+        settings.NoAuth = noAuth;
         if (!string.IsNullOrEmpty(env.GetValueOrDefault(EnvMqttUser)))
         {
             settings.Mqtt.Username = env[EnvMqttUser];

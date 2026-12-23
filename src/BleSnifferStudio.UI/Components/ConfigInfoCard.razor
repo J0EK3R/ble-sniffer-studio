@@ -1,0 +1,22 @@
+@* Card "Files": which config file is in use and why, and where the other files of the application live. *@
+@inject StudioContext Studio
+<div class="card" id="card-files">
+    <h3>Files</h3>
+    @if (Studio.Configuration?.View() is { } view)
+    {
+        <dl class="kv">
+            <dt>Config file</dt><dd class="mono">@view.ConfigPath @(view.ConfigExists ? "" : "(does not exist yet)")</dd>
+            <dt>Why this one</dt><dd>@view.ConfigReason</dd>
+            <dt>Data directory</dt><dd class="mono">@view.DataDir</dd>
+            <dt>Token file</dt><dd class="mono">@view.TokenFile</dd>
+            <dt>Recordings</dt><dd class="mono">@view.RecordDir</dd>
+        </dl>
+        <p class="muted">The file is an alternative to this page: every setting here can also be written in the file. The
+            startup configuration of the dongle (<code>[sniffer.initial]</code>) is saved on the <a href="configure">Configure</a> page.
+            Saving keeps the previous file as <code>.bak</code>; comments in the file are not kept.</p>
+    }
+    else
+    {
+        <p class="muted">Settings are not available in this session.</p>
+    }
+</div>

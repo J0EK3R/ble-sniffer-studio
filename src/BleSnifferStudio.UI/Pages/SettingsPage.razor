@@ -1,0 +1,13 @@
+@page "/settings"
+@inject StudioContext Studio
+<h2>Settings</h2>
+<div class="cards">
+    <TokenCard />
+    <ThemeCard />
+    <ConfigInfoCard />
+    <FieldsCard Group="@SettingsCatalog.GroupListener" />
+    <FieldsCard Group="@SettingsCatalog.GroupDongle" />
+    <FieldsCard Group="@SettingsCatalog.GroupMqtt" />
+    <FieldsCard Group="@SettingsCatalog.GroupDissect" />
+    <FieldsCard Group="@SettingsCatalog.GroupLog" />
+</div>

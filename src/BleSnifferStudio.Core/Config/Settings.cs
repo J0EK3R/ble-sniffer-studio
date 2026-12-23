@@ -297,6 +297,11 @@ public sealed class Settings
     public string? ConfigFile { get; set; }
 
     /// <summary>
+    /// Why <see cref="ConfigFile"/> is the file in use (the lookup rule), or why there is none.
+    /// </summary>
+    public string ConfigFileReason { get; set; } = "";
+
+    /// <summary>
     /// <c>--no-auth</c>: serve MCP without a token (loopback only).
     /// </summary>
     public bool NoAuth { get; set; }

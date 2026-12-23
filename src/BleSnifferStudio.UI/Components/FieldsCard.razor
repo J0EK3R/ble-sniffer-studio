@@ -1,0 +1,151 @@
+@* A card with the settings of one group: common ones at once, rare ones under "Advanced". Each field says when a change
+   applies and where its value comes from; values set by the command line or the environment are locked. *@
+@inject StudioContext Studio
+@inject IJSRuntime JS
+<div class="card settings-card" id="card-@Id">
+    <h3>@Group</h3>
+    @if (_fields.Count == 0)
+    {
+        <p class="muted">Settings are not available in this session.</p>
+    }
+    else
+    {
+        @foreach (var view in _fields.Where(f => !f.Field.Advanced))
+        {
+            @Row(view)
+        }
+        @if (_fields.Any(f => f.Field.Advanced))
+        {
+            <details class="advanced">
+                <summary>Advanced</summary>
+                @foreach (var view in _fields.Where(f => f.Field.Advanced))
+                {
+                    @Row(view)
+                }
+            </details>
+        }
+        @if (Group == SettingsCatalog.GroupListener)
+        {
+            @Lan()
+        }
+        @Extra
+        <div class="toolbar">
+            <button type="button" class="primary" @onclick="Save" disabled="@(_fields.All(f => f.Locked))">Save</button>
+        </div>
+        @if (_message is not null)
+        {
+            <p class="@(_ok ? "info" : "error")" role="status">@_message</p>
+        }
+    }
+</div>
+
+@code {
+    private List<FieldView> _fields = [];
+    private readonly Dictionary<string, string> _values = [];
+    private string? _message;
+    private bool _ok;
+    private bool _ack;
+
+    /// <summary>The card (group) caption; selects the catalog entries.</summary>
+    [Parameter, EditorRequired] public string Group { get; set; } = "";
+
+    /// <summary>Extra content under the fields (for example the MQTT password and test).</summary>
+    [Parameter] public RenderFragment? Extra { get; set; }
+
+    private string Id => new string(Group.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
+
+    protected override void OnInitialized() => Load();
+
+    // Takes the current values from the service.
+    private void Load()
+    {
+        _fields = Studio.Configuration?.View().Fields.Where(f => f.Field.Group == Group).ToList() ?? [];
+        _values.Clear();
+        foreach (var view in _fields)
+        {
+            _values[view.Field.Id] = view.Value;
+        }
+    }
+
+    private void SetText(string id, object? value) => _values[id] = value?.ToString() ?? "";
+
+    private void SetBool(string id, object? value) => _values[id] = value is true ? "true" : "false";
+
+    private async Task Save()
+    {
+        var outcome = await Studio.Configuration!.SaveAsync(_values, _ack);
+        _ok = outcome.Ok;
+        _message = outcome.Message;
+        if (outcome.Ok)
+        {
+            Load();
+        }
+    }
+
+    private RenderFragment Row(FieldView view) => @<div class="setting" data-key="@view.Field.Id">
+        <label class="field" for="f-@view.Field.Id">
+            <span>@view.Field.Label
+                <span class="chip @(view.Field.Apply == ApplyMode.Immediate ? "ok" : "warn")">@(view.Field.Apply == ApplyMode.Immediate ? "applies at once" : "needs a restart")</span>
+                @if (view.Locked) { <span class="chip bad">set by command line or environment</span> }
+                else if (view.RestartPending) { <span class="chip warn">restart pending</span> }
+                else if (view.Source == "file") { <span class="chip">file</span> }
+            </span>
+            @switch (view.Field.Kind)
+            {
+                case FieldKind.Bool:
+                    <input id="f-@view.Field.Id" type="checkbox" checked="@(_values[view.Field.Id] == "true")" disabled="@view.Locked"
+                           @onchange="e => SetBool(view.Field.Id, e.Value)" />
+                    break;
+                case FieldKind.Choice:
+                    <select id="f-@view.Field.Id" disabled="@view.Locked" @onchange="e => SetText(view.Field.Id, e.Value)">
+                        @foreach (var choice in view.Field.Choices!)
+                        {
+                            <option value="@choice" selected="@(string.Equals(_values[view.Field.Id], choice, StringComparison.OrdinalIgnoreCase))">@choice</option>
+                        }
+                    </select>
+                    break;
+                default:
+                    <input id="f-@view.Field.Id" class="w-lg" type="text" value="@_values[view.Field.Id]" disabled="@view.Locked"
+                           @onchange="e => SetText(view.Field.Id, e.Value)" />
+                    break;
+            }
+            <span class="muted">@view.Field.Help@(view.Locked ? " Change it in the start command or the environment." : "")</span>
+        </label>
+    </div>;
+
+    // LAN access: the confirmation, the firewall hint and the command to copy.
+    private RenderFragment Lan() => @<div class="lan">
+        @{
+            var host = _values.GetValueOrDefault("mcp.host", "127.0.0.1");
+            var lan = host is not ("127.0.0.1" or "localhost" or "::1");
+            var port = _values.GetValueOrDefault("mcp.port", "8780");
+        }
+        <h4>LAN access</h4>
+        <div class="toolbar">
+            @if (!lan)
+            {
+                <button type="button" @onclick='() => _values["mcp.host"] = "0.0.0.0"'>Allow other PCs (0.0.0.0)</button>
+            }
+            else
+            {
+                <button type="button" @onclick='() => _values["mcp.host"] = "127.0.0.1"'>This PC only (127.0.0.1)</button>
+            }
+        </div>
+        @if (lan)
+        {
+            <label><input type="checkbox" id="ack-http" @bind="_ack" /> I understand that other PCs connect over plain HTTP.</label>
+            <p class="muted">Windows blocks incoming connections by default. Run this once in an administrator PowerShell, then Save and restart:</p>
+            <span class="cmd" id="firewall-command">New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort @port -Action Allow -Profile Private</span>
+            <button type="button" @onclick="() => CopyFirewall(port)">Copy command</button>
+            <p class="muted">See docs/lan-access.md: open the login link on the other PC, then "Copy claude command" in the token card.</p>
+        }
+    </div>;
+
+    private async Task CopyFirewall(string port)
+    {
+        var text = $"New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Private";
+        var ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
+        _ok = ok;
+        _message = ok ? "Copied the firewall command." : "The browser refused to copy: select the command above and press Ctrl+C.";
+    }
+}

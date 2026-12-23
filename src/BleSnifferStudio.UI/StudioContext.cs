@@ -1,6 +1,7 @@
 // What the UI needs from the application: the engine, a few settings, the activity feed and the "save" hook.
 
 using System.Text.Json.Nodes;
+using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
 
 namespace BleSnifferStudio.UI;
@@ -98,6 +99,55 @@ public interface ITokenAccess
 }
 
 /// <summary>
+/// One setting as the page shows it.
+/// </summary>
+/// <param name="Field">The catalog entry.</param>
+/// <param name="Value">Current value as text (list: comma separated; Json: compact JSON; Bool: true / false).</param>
+/// <param name="Source">Where the value comes from: default, file, or command line / environment.</param>
+/// <param name="Locked">Set by the command line or the environment: editing the file would be shadowed.</param>
+/// <param name="RestartPending">Saved, but only applied after a restart.</param>
+public sealed record FieldView(SettingField Field, string Value, string Source, bool Locked, bool RestartPending);
+
+/// <summary>
+/// Everything the settings cards show.
+/// </summary>
+/// <param name="ConfigPath">The file Save writes (it may not exist yet).</param>
+/// <param name="ConfigExists">The file exists.</param>
+/// <param name="ConfigReason">Why this file is the one in use (or why none exists).</param>
+/// <param name="DataDir">The data directory with token, keys and secrets.</param>
+/// <param name="RecordDir">Directory of the recordings (full path).</param>
+/// <param name="TokenFile">Path of the stored token file.</param>
+/// <param name="Fields">Every setting.</param>
+public sealed record SettingsView(string ConfigPath, bool ConfigExists, string ConfigReason, string DataDir, string RecordDir, string TokenFile,
+    IReadOnlyList<FieldView> Fields);
+
+/// <summary>
+/// Result of saving settings.
+/// </summary>
+/// <param name="Ok">False: nothing was written (see <paramref name="Message"/>).</param>
+/// <param name="Message">What happened, in one or two sentences.</param>
+/// <param name="Restart">Ids of the saved settings that need a restart.</param>
+public sealed record SaveOutcome(bool Ok, string Message, IReadOnlyList<string> Restart);
+
+/// <summary>
+/// Reads and changes the settings. Only the UI layer has it: no MCP tool can reach it.
+/// </summary>
+public interface ISettingsAccess
+{
+    /// <summary>
+    /// The settings with their sources.
+    /// </summary>
+    SettingsView View();
+
+    /// <summary>
+    /// Validates and saves changed values (id <c>section.key</c> to text), applies what can be applied at once.
+    /// </summary>
+    /// <param name="values">Submitted values; locked settings are ignored.</param>
+    /// <param name="acknowledgedPlainHttp">The operator confirmed that LAN access is plain HTTP.</param>
+    Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp);
+}
+
+/// <summary>
 /// Facts about the running application shown on the status page.
 /// </summary>
 /// <param name="McpUrl">URL of the MCP endpoint, null when MCP is off.</param>
@@ -120,7 +170,8 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// huge value so that no refresh tick can re-render a page between a lookup and an event.</param>
 /// <param name="Token">Token operations (null without a token service, e.g. in tests).</param>
 /// <param name="Clipboard">Native clipboard of the desktop shell; null in a browser session (the page copies in the browser).</param>
+/// <param name="Configuration">Settings access (null without a service, e.g. in tests).</param>
 /// <param name="Desktop">True in the desktop window: no login, no session cookie.</param>
 public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject>? MqttStatus,
     IStartupConfigSaver? Saver, IFileActions? Files = null, int? RefreshMs = null, ITokenAccess? Token = null,
-    IClipboardService? Clipboard = null, bool Desktop = false);
+    IClipboardService? Clipboard = null, bool Desktop = false, ISettingsAccess? Configuration = null);

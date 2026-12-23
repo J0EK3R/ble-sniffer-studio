@@ -36,12 +36,14 @@ public sealed class UiModule(Settings settings) : Module
         builder.Register(c => new TokenService(settings, settings.DataDir is null ? null : new TokenStore(settings.DataDir), c.ResolveOptional<WebAuth>(),
             c.ResolveOptional<McpHttp>(), c.Resolve<LoginCodes>(), c.Resolve<ILoggerFactory>().CreateLogger("token"))).AsSelf().As<ITokenAccess>().SingleInstance();
         builder.Register(c => new ConfigFileSaver(ConfigPath(c))).As<IStartupConfigSaver>().SingleInstance();
+        builder.Register(c => new SettingsService(settings, ConfigPath(c), c.Resolve<SnifferEngine>(), c.Resolve<ILoggerFactory>().CreateLogger("settings")))
+            .AsSelf().As<ISettingsAccess>().SingleInstance();
         // Built when first needed, which is after the listener is bound: the facts contain the port.
         builder.Register(c =>
         {
             var mqtt = c.ResolveOptional<MqttPublisher>();
             return new StudioContext(c.Resolve<SnifferEngine>(), c.Resolve<ActivityLog>(), Info(c), mqtt is null ? null : mqtt.Status,
-                c.Resolve<IStartupConfigSaver>(), Token: c.Resolve<ITokenAccess>());
+                c.Resolve<IStartupConfigSaver>(), Token: c.Resolve<ITokenAccess>(), Configuration: c.Resolve<ISettingsAccess>());
         }).AsSelf().SingleInstance();
     }
 
