@@ -20,11 +20,22 @@ out=$(cd "$out" && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-# Signs every Mach-O file below a directory (libraries first, the executables last), without a timestamp server.
+# Signs one file ad hoc, without a timestamp server. Hosted runners sometimes report "timestamps differ ... check your system clock" for a
+# single file; the second attempt works, so a failure is only reported after three tries.
+sign_file() {
+    for attempt in 1 2 3; do
+        codesign --force --sign - --timestamp=none "$1" && return 0
+        echo "codesign of $1 failed (attempt $attempt)" >&2
+        sleep 3
+    done
+    return 1
+}
+
+# Signs every Mach-O file below a directory (libraries and executables).
 sign_tree() {
     find "$1" -type f | while read -r file; do
         case "$(file -b "$file")" in
-            *Mach-O*) codesign --force --sign - --timestamp=none "$file" ;;
+            *Mach-O*) sign_file "$file" ;;
         esac
     done
 }
@@ -53,7 +64,7 @@ done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/ble-sniffer-studio.icns"
 
 sign_tree "$content"
-codesign --force --sign - --timestamp=none "$app"
+sign_file "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$out/ble-sniffer-studio-app-$rid.zip"
 echo "wrote $out/ble-sniffer-studio-app-$rid.zip"
