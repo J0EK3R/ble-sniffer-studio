@@ -78,6 +78,12 @@ public sealed partial class SimulatedDongle
     public volatile bool ErrorAfterCompleteCopy;
 
     /// <summary>
+    /// The command is answered with OK, but the reset into the bootloader does not happen: the dongle just restarts into its
+    /// application (the port drops and comes back, no drive appears).
+    /// </summary>
+    public volatile bool IgnoreResetMagic;
+
+    /// <summary>
     /// After a write the dongle stays in the bootloader (provokes <c>NoReturn</c>).
     /// </summary>
     public volatile bool StayInBootloader;
@@ -134,7 +140,17 @@ public sealed partial class SimulatedDongle
         _ = Task.Run(async () =>
         {
             await Task.Delay(100);
-            PressButton();
+            if (IgnoreResetMagic)
+            {
+                lock (_lock)
+                {
+                    _session?.Close(); // a plain restart: the host loses the port, the application is back at once
+                }
+            }
+            else
+            {
+                PressButton();
+            }
         });
     }
 

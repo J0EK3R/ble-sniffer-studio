@@ -32,6 +32,16 @@ public static class FirmwareLimits
     public const string Board = "nrf52840_mdk_usb_dongle";
 
     /// <summary>
+    /// The <c>Model:</c> line of the bootloader of this dongle (also used for a local file, which has no manifest).
+    /// </summary>
+    public const string BootloaderModel = "nRF52840 MDK USB Dongle";
+
+    /// <summary>
+    /// The <c>Board-ID:</c> line of the bootloader of this dongle.
+    /// </summary>
+    public const string BootloaderBoardId = "nRF52840-Dongle-v1";
+
+    /// <summary>
     /// Repository the releases come from.
     /// </summary>
     public const string Repository = "J0EK3R/ble-sniffer-firmware";

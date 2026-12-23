@@ -1,0 +1,102 @@
+// Tests of the real boot drive locator and the directory drive, on temporary directories that play the part of drives.
+
+using BleSnifferStudio.Firmware;
+using Xunit;
+
+namespace BleSnifferStudio.Core.Tests;
+
+public sealed class FirmwareDriveTests : IDisposable
+{
+    private const string Info = "UF2 Bootloader 0.2.13-42-g82464f9-dirty lib/nrfx (v2.0.0)\r\nModel: nRF52840 MDK USB Dongle\r\nBoard-ID: nRF52840-Dongle-v1\r\nDate: Feb  3 2020\r\n";
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "bss-drives-" + Guid.NewGuid().ToString("N"));
+
+    public FirmwareDriveTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose() => Directory.Delete(_root, true);
+
+    private string Drive(string name, string? info = Info)
+    {
+        var dir = Path.Combine(_root, name);
+        Directory.CreateDirectory(dir);
+        if (info is not null)
+        {
+            File.WriteAllText(Path.Combine(dir, "INFO_UF2.TXT"), info);
+        }
+
+        return dir;
+    }
+
+    [Fact]
+    public void TheInfoFileIsParsedByItsLines()
+    {
+        Assert.Equal(("nRF52840 MDK USB Dongle", "nRF52840-Dongle-v1"), Uf2BootDrives.ParseInfo(Info));
+        Assert.Null(Uf2BootDrives.ParseInfo("Model: only a model\n"));
+        Assert.Null(Uf2BootDrives.ParseInfo(""));
+    }
+
+    [Fact]
+    public async Task OnlyDirectoriesWithAnInfoFileAreDrives()
+    {
+        var uf2 = Drive("uf2");
+        Drive("plain", null);
+        Drive("broken", "no useful line\n");
+        var locator = new Uf2BootDrives(() => [uf2, Path.Combine(_root, "plain"), Path.Combine(_root, "broken"), Path.Combine(_root, "missing")]);
+
+        var drive = Assert.Single(await locator.FindAsync(default));
+
+        Assert.Equal(uf2, drive.Path);
+        Assert.Equal("nRF52840-Dongle-v1", drive.BoardId);
+        Assert.True(drive.IsPresent());
+    }
+
+    [Fact]
+    public async Task TheVolumeLabelIsNotTheCriterion()
+    {
+        var drive = Drive("UF2BOOT", null); // right name, no INFO_UF2.TXT
+        Assert.Empty(await new Uf2BootDrives(() => [drive]).FindAsync(default));
+    }
+
+    [Fact]
+    public async Task TheImageIsWrittenIntoTheRootOfTheDrive()
+    {
+        var dir = Drive("uf2");
+        var drive = Assert.Single(await new Uf2BootDrives(() => [dir]).FindAsync(default));
+        var image = SimulatedImage();
+
+        await drive.CopyAsync("fw.uf2", image, default);
+
+        Assert.Equal(image, await File.ReadAllBytesAsync(Path.Combine(dir, "fw.uf2")));
+    }
+
+    [Theory]
+    [InlineData("../evil.uf2")]
+    [InlineData("sub/fw.uf2")]
+    [InlineData("")]
+    public async Task APathInsteadOfAFileNameIsRefused(string name)
+    {
+        var drive = new DirectoryBootDrive(Drive("uf2"), "m", "b");
+        await Assert.ThrowsAsync<ArgumentException>(() => drive.CopyAsync(name, SimulatedImage(), default));
+    }
+
+    [Fact]
+    public async Task AMissingDriveIsACopyErrorWithNothingWritten()
+    {
+        var drive = new DirectoryBootDrive(Path.Combine(_root, "gone"), "m", "b");
+        var error = await Assert.ThrowsAsync<BootDriveCopyException>(() => drive.CopyAsync("fw.uf2", SimulatedImage(), default));
+        Assert.False(error.AllBytesWritten);
+        Assert.False(drive.IsPresent());
+    }
+
+    [Fact]
+    public async Task ACancelBeforeTheCopyWritesNothing()
+    {
+        var dir = Drive("uf2");
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new DirectoryBootDrive(dir, "m", "b").CopyAsync("fw.uf2", SimulatedImage(), cts.Token));
+        Assert.False(File.Exists(Path.Combine(dir, "fw.uf2")));
+    }
+
+    private static byte[] SimulatedImage() => BleSnifferStudio.Simulation.SimulatedFirmware.Image("2.2.0");
+}
