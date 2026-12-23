@@ -7,7 +7,9 @@
     <ConfigInfoCard />
     <FieldsCard Group="@SettingsCatalog.GroupListener" />
     <FieldsCard Group="@SettingsCatalog.GroupDongle" />
-    <FieldsCard Group="@SettingsCatalog.GroupMqtt" />
+    <FieldsCard Group="@SettingsCatalog.GroupMqtt">
+        <Extra Context="values"><MqttExtras Values="values" /></Extra>
+    </FieldsCard>
     <FieldsCard Group="@SettingsCatalog.GroupDissect" />
     <FieldsCard Group="@SettingsCatalog.GroupLog" />
 </div>

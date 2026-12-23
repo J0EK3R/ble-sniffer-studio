@@ -181,6 +181,15 @@ public sealed class SnifferEngine : ISnifferEngine, IAsyncDisposable
         }
     }
 
+    /// <inheritdoc />
+    public void Unsubscribe(IFrameSubscriber subscriber)
+    {
+        lock (_gate)
+        {
+            _subscribers = [.. _subscribers.Where(s => s != subscriber)];
+        }
+    }
+
     // ------------------------------------------------------- reader thread
 
     // Decodes one data line and publishes its frames (reader thread, must never block).

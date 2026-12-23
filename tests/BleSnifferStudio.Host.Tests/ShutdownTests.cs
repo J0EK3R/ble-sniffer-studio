@@ -64,8 +64,8 @@ public class ShutdownTests
         });
         await rig.App.Engine.StartAsync();
         Assert.True(rig.Dongle.Running);
-        Assert.True(await Polling.UntilAsync(() => rig.App.Context.MqttStatus!()["connect_failures"]!.Num() >= 1));
-        Assert.Contains("cannot set up", rig.App.Context.MqttStatus!()["last_error"]!.GetValue<string>());
+        Assert.True(await Polling.UntilAsync(() => rig.App.Context.MqttStatus!()!["connect_failures"]!.Num() >= 1));
+        Assert.Contains("cannot set up", rig.App.Context.MqttStatus!()!["last_error"]!.GetValue<string>());
 
         await rig.App.StopAsync(); // must not throw
         Assert.False(rig.Dongle.Running);

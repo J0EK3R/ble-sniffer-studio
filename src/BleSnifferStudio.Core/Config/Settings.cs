@@ -277,6 +277,11 @@ public sealed class Settings
     public string? McpToken { get; set; }
 
     /// <summary>
+    /// The MQTT password comes from <c>BLE_SNIFFER_MQTT_PASSWORD</c>: it wins over the stored one and cannot be changed in the UI.
+    /// </summary>
+    public bool MqttPasswordFromEnvironment { get; set; }
+
+    /// <summary>
     /// Where <see cref="McpToken"/> comes from.
     /// </summary>
     public TokenSource TokenSource { get; set; }

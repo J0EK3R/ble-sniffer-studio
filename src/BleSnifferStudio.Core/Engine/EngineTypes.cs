@@ -210,4 +210,9 @@ public interface ISnifferEngine
     /// Registers a consumer of the frame stream.
     /// </summary>
     void Subscribe(IFrameSubscriber subscriber);
+
+    /// <summary>
+    /// Removes a subscriber (no frame is offered to it afterwards, a call in flight may still finish).
+    /// </summary>
+    void Unsubscribe(IFrameSubscriber subscriber);
 }

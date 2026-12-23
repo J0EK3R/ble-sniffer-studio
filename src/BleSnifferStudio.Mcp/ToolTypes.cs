@@ -28,8 +28,8 @@ public sealed record Limits(int MaxResponseChars = 30000, double MaxWaitS = 120)
 /// </summary>
 /// <param name="Engine">The capture engine.</param>
 /// <param name="Limits">Answer size and wait limits.</param>
-/// <param name="MqttStatus">Describes the MQTT publisher for the status tool (null = MQTT not configured).</param>
-public sealed record ToolContext(ISnifferEngine Engine, Limits Limits, Func<JsonNode>? MqttStatus = null);
+/// <param name="MqttStatus">Describes the MQTT publisher for the status tool (null, or a provider that returns null = MQTT is off).</param>
+public sealed record ToolContext(ISnifferEngine Engine, Limits Limits, Func<JsonNode?>? MqttStatus = null);
 
 /// <summary>
 /// One MCP tool: name, description, input schema and the handler.

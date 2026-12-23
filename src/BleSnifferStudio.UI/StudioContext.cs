@@ -130,6 +130,20 @@ public sealed record SettingsView(string ConfigPath, bool ConfigExists, string C
 public sealed record SaveOutcome(bool Ok, string Message, IReadOnlyList<string> Restart);
 
 /// <summary>
+/// Whether an MQTT password exists. The password itself never leaves the host.
+/// </summary>
+/// <param name="FromEnvironment">It comes from <c>BLE_SNIFFER_MQTT_PASSWORD</c> and cannot be changed here.</param>
+/// <param name="Stored">A password is stored by the application.</param>
+public sealed record MqttPasswordView(bool FromEnvironment, bool Stored);
+
+/// <summary>
+/// Result of the MQTT connection test.
+/// </summary>
+/// <param name="Ok">The broker accepted the connection.</param>
+/// <param name="Message">What happened; never contains the password.</param>
+public sealed record ConnectionTestResult(bool Ok, string Message);
+
+/// <summary>
 /// Reads and changes the settings. Only the UI layer has it: no MCP tool can reach it.
 /// </summary>
 public interface ISettingsAccess
@@ -145,6 +159,26 @@ public interface ISettingsAccess
     /// <param name="values">Submitted values; locked settings are ignored.</param>
     /// <param name="acknowledgedPlainHttp">The operator confirmed that LAN access is plain HTTP.</param>
     Task<SaveOutcome> SaveAsync(IReadOnlyDictionary<string, string> values, bool acknowledgedPlainHttp);
+
+    /// <summary>
+    /// Whether an MQTT password is set and where it comes from.
+    /// </summary>
+    MqttPasswordView MqttPassword();
+
+    /// <summary>
+    /// Stores or removes the MQTT password and applies it at once.
+    /// </summary>
+    /// <param name="password">The new password; null or empty keeps the current one unless <paramref name="remove"/> is set.</param>
+    /// <param name="remove">Delete the stored password.</param>
+    Task<SaveOutcome> SetMqttPasswordAsync(string? password, bool remove);
+
+    /// <summary>
+    /// Connects once to the broker described by the (possibly unsaved) MQTT <paramref name="values"/> and reports.
+    /// Nothing is saved or published.
+    /// </summary>
+    /// <param name="values">The MQTT form values (id to text).</param>
+    /// <param name="typedPassword">A password typed in the form, null = the stored one.</param>
+    Task<ConnectionTestResult> TestMqttAsync(IReadOnlyDictionary<string, string> values, string? typedPassword);
 }
 
 /// <summary>
@@ -163,7 +197,7 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// <param name="Engine">The capture engine.</param>
 /// <param name="Activity">Recent MCP calls and log lines.</param>
 /// <param name="Info">Static facts about the application.</param>
-/// <param name="MqttStatus">Provider of the MQTT state, null when MQTT is off.</param>
+/// <param name="MqttStatus">Provider of the MQTT state; it returns null while MQTT is off (MQTT can be switched on at run time).</param>
 /// <param name="Saver">Startup configuration persistence.</param>
 /// <param name="Files">Local file actions; set by the desktop shell, null in a browser session.</param>
 /// <param name="RefreshMs">Refresh period of every live page in milliseconds; null keeps the page's own period. Tests set a
@@ -172,6 +206,6 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// <param name="Clipboard">Native clipboard of the desktop shell; null in a browser session (the page copies in the browser).</param>
 /// <param name="Configuration">Settings access (null without a service, e.g. in tests).</param>
 /// <param name="Desktop">True in the desktop window: no login, no session cookie.</param>
-public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject>? MqttStatus,
+public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject?>? MqttStatus,
     IStartupConfigSaver? Saver, IFileActions? Files = null, int? RefreshMs = null, ITokenAccess? Token = null,
     IClipboardService? Clipboard = null, bool Desktop = false, ISettingsAccess? Configuration = null);

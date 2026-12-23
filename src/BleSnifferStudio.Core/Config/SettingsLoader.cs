@@ -441,6 +441,7 @@ public static class SettingsLoader
         }
 
         settings.Mqtt.Password = env.GetValueOrDefault(EnvMqttPassword) is { Length: > 0 } pw ? pw : null;
+        settings.MqttPasswordFromEnvironment = settings.Mqtt.Password is not null;
         overrides?.Invoke(settings);
         // a command line value is relative to the working directory: make every path absolute so it can be shown and reused
         settings.Sniffer.RecordDir = Path.GetFullPath(settings.Sniffer.RecordDir);

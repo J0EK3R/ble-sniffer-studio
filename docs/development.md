@@ -53,6 +53,7 @@ python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 | System.Management | 10.0.16 | MIT | WMI port enumeration (Windows app) |
 | bunit (tests only) | 2.15.2 | MIT | Razor component tests |
 | Microsoft.Extensions.Validation (tests only) | 10.0.16 | MIT | pin of a bunit dependency with a known vulnerability in 10.0.13 |
+| System.Security.Cryptography.ProtectedData | 10.0.16 | MIT | DPAPI for the stored MQTT password (Windows) |
 | MQTTnet.Server (tests only) | 5.2.0.1603 | MIT | in-process broker for tests |
 | Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | logging interfaces in Core |
 | System.IO.Ports | 10.0.16 | MIT | serial port |

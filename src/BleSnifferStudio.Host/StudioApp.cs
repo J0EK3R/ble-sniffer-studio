@@ -96,7 +96,6 @@ public sealed class StudioApp : IAsyncDisposable
             _log = _container.Resolve<ILoggerFactory>().CreateLogger("studio");
             _activity = _container.Resolve<ActivityLog>();
             Engine = _container.Resolve<SnifferEngine>();
-            _container.ResolveOptional<MqttPublisher>(); // created (and subscribed) now, started in StartAsync
             _dispatcher = _container.ResolveOptional<McpDispatcher>();
         }
         catch
@@ -229,7 +228,7 @@ public sealed class StudioApp : IAsyncDisposable
         Engine.Open();
         // desired state: applied when the dongle is (or becomes) available
         await Engine.ConfigureAsync(_settings.Sniffer.Initial, _settings.Sniffer.Autostart, ct);
-        _container.ResolveOptional<MqttPublisher>()?.Start();
+        await _container.Resolve<MqttHost>().StartAsync(); // builds, subscribes and starts the publisher when MQTT is on
         if (web is not null)
         {
             _log.LogInformation("MCP endpoint: http://{Host}:{Port}/mcp", _settings.Mcp.Host, Port);

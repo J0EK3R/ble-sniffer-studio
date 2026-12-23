@@ -1,0 +1,103 @@
+@* MQTT card extras: the password (write only, never shown), the connection test and the live state of the publisher. *@
+@inherits StudioComponent
+<div class="mqtt-extra">
+    <h4>Password</h4>
+    @if (_password is { } state)
+    {
+        <p class="muted" id="mqtt-password-state">
+            @if (state.FromEnvironment) { <text>Set by the environment variable BLE_SNIFFER_MQTT_PASSWORD; change it there.</text> }
+            else if (state.Stored) { <text>A password is stored (protected for this user). It is never shown.</text> }
+            else { <text>No password is stored.</text> }
+        </p>
+        @if (!state.FromEnvironment)
+        {
+            <div class="toolbar">
+                <input id="mqtt-password" class="w-md" type="password" autocomplete="new-password" placeholder="new password" @bind="_typed" @bind:event="oninput" />
+                <button type="button" @onclick="SavePassword" disabled="@string.IsNullOrEmpty(_typed)">Save password</button>
+                @if (state.Stored)
+                {
+                    <button type="button" @onclick="RemovePassword">Remove password</button>
+                }
+            </div>
+        }
+    }
+    @if (_passwordMessage is not null)
+    {
+        <p class="@(_passwordOk ? "info" : "error")" role="status" id="mqtt-password-message">@_passwordMessage</p>
+    }
+
+    <h4>Connection</h4>
+    <p class="muted" id="mqtt-live">@LiveText</p>
+    <div class="toolbar">
+        <button type="button" @onclick="Test" disabled="@_testing">Test connection</button>
+    </div>
+    @if (_test is not null)
+    {
+        <p class="@(_test.Ok ? "info" : "error")" role="status" id="mqtt-test-result">@_test.Message</p>
+    }
+    <p class="muted">The test connects with the values above (also unsaved ones) and the password you typed, or the stored one. It does not
+        save or publish anything.</p>
+</div>
+
+@code {
+    private MqttPasswordView? _password;
+    private string? _typed;
+    private string? _passwordMessage;
+    private bool _passwordOk;
+    private ConnectionTestResult? _test;
+    private bool _testing;
+    private JsonObject? _live;
+
+    /// <summary>The current values of the MQTT card (the test uses them).</summary>
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Values { get; set; } = null!;
+
+    protected override int RefreshMs => 1000;
+
+    protected override void OnInitialized() => Load();
+
+    protected override bool Refresh()
+    {
+        var before = _live?.ToJsonString();
+        Load();
+        return before != _live?.ToJsonString();
+    }
+
+    private void Load()
+    {
+        _password = Studio.Configuration?.MqttPassword();
+        _live = Studio.MqttStatus?.Invoke();
+    }
+
+    private string LiveText => _live is null ? "MQTT is off."
+        : $"{(_live["connected"]?.GetValue<bool>() == true ? "Connected" : "Not connected")}; published {_live["published"]}, suppressed {_live["suppressed"]}, dropped {_live["dropped"]}"
+          + (string.IsNullOrEmpty(_live["last_error"]?.ToString()) ? "" : $"; last error: {_live["last_error"]}");
+
+    private async Task SavePassword()
+    {
+        var outcome = await Studio.Configuration!.SetMqttPasswordAsync(_typed, false);
+        (_passwordOk, _passwordMessage) = (outcome.Ok, outcome.Message);
+        _typed = null; // the field is cleared whatever happened
+        Load();
+    }
+
+    private async Task RemovePassword()
+    {
+        var outcome = await Studio.Configuration!.SetMqttPasswordAsync(null, true);
+        (_passwordOk, _passwordMessage) = (outcome.Ok, outcome.Message);
+        Load();
+    }
+
+    private async Task Test()
+    {
+        _testing = true;
+        _test = null;
+        try
+        {
+            _test = await Studio.Configuration!.TestMqttAsync(Values, _typed);
+        }
+        finally
+        {
+            _testing = false;
+        }
+    }
+}

@@ -34,6 +34,7 @@ generated from the Python code.
 | D23 | simulation | the simulated dongle additionally sends four vendor sample frames (one per half second); the three existing advertisers are unchanged |
 | D24 | MQTT / export | decoded topics, `export_decoded` and `get_decoded_frames` add a `flags` list (warning, inferred, ...) whenever the content of a frame is not certain |
 | D25 | simulation | the simulated GATT session carries a hub text protocol session (handshake, version, speed, position) instead of neutral ASCII text |
+| D30 | Settings | The Settings page writes `[mqtt]` and the other sections into the config file (no `token`/`password` keys), stores the MQTT password in a separate secret store and applies MQTT and dongle changes without a restart; there is no counterpart in the Python bridge |
 | D29 | Token | The CLI creates and stores a token on the first start instead of exiting with code 2 (`--show-token`, `--regenerate-token`); a login link replaces typing the token in a browser. Without a token source the Python bridge still exits with 2 |
 
 ## Known limits (not fixed, reviewed)

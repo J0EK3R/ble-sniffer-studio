@@ -66,6 +66,13 @@ on the Configure page. LAN access is one button in the listener card (it asks fo
 desktop window). A small script in the head of every page applies the choice before the first paint, so a dark choice
 never flashes white while the page loads.
 
+### MQTT card
+
+The MQTT card applies at once: saving connects, reconnects or stops the publisher without a restart. The password is
+write-only: it is stored in the secret store (see [config.md](config.md)), never sent back to the browser and never written
+to the config file, the logs or any MCP answer. **Test connection** connects with the values on the card (also unsaved ones)
+and the typed or stored password, reports the result and publishes nothing. Tests are limited to one per two seconds.
+
 ## Web access and login
 
 Without a token the web UI is only offered on loopback (`--no-auth`). With a token the browser first shows a login

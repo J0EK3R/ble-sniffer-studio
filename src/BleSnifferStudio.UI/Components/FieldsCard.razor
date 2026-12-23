@@ -28,7 +28,7 @@
         {
             @Lan()
         }
-        @Extra
+        @Extra?.Invoke(_values)
         <div class="toolbar">
             <button type="button" class="primary" @onclick="Save" disabled="@(_fields.All(f => f.Locked))">Save</button>
         </div>
@@ -49,8 +49,8 @@
     /// <summary>The card (group) caption; selects the catalog entries.</summary>
     [Parameter, EditorRequired] public string Group { get; set; } = "";
 
-    /// <summary>Extra content under the fields (for example the MQTT password and test).</summary>
-    [Parameter] public RenderFragment? Extra { get; set; }
+    /// <summary>Extra content under the fields (for example the MQTT password and test); receives the current form values.</summary>
+    [Parameter] public RenderFragment<IReadOnlyDictionary<string, string>>? Extra { get; set; }
 
     private string Id => new string(Group.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
 

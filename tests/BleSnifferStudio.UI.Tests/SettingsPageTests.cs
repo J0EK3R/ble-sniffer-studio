@@ -29,6 +29,24 @@ public sealed class SettingsPageTests : BunitContext
             return Task.FromResult(new SaveOutcome(true, "Saved to the test file.", []));
         }
 
+        public string? PasswordSet { get; private set; }
+
+        public MqttPasswordView MqttPassword() => new(false, PasswordSet is not null);
+
+        public Task<SaveOutcome> SetMqttPasswordAsync(string? password, bool remove)
+        {
+            PasswordSet = remove ? null : password;
+            return Task.FromResult(new SaveOutcome(true, "Password stored.", []));
+        }
+
+        public Dictionary<string, string>? Tested { get; private set; }
+
+        public Task<ConnectionTestResult> TestMqttAsync(IReadOnlyDictionary<string, string> values, string? typedPassword)
+        {
+            Tested = new Dictionary<string, string>(values);
+            return Task.FromResult(new ConnectionTestResult(true, "Connected to the test broker."));
+        }
+
         private static string Text(SettingField f) => f.Get(new Settings()) switch
         {
             null => "",
@@ -109,5 +127,34 @@ public sealed class SettingsPageTests : BunitContext
         cut.Find("#card-dongle-and-capture button.primary").Click();
         Assert.Equal("/data/rec", fake.Saved!["sniffer.record_dir"]);
         Assert.Equal("false", fake.Saved["sniffer.autostart"]);
+    }
+
+    /// <summary>
+    /// The MQTT password is written but never rendered; saving clears the field and sends the typed value to the service only.
+    /// </summary>
+    [Fact]
+    public async Task MqttPasswordIsWriteOnly()
+    {
+        var (cut, fake) = await RenderAsync();
+        Assert.Contains("No password is stored", cut.Find("#mqtt-password-state").TextContent);
+        cut.Find("#mqtt-password").Input("s3cret-pass");
+        cut.FindAll("button").Single(b => b.TextContent == "Save password").Click();
+        Assert.Equal("s3cret-pass", fake.PasswordSet);
+        Assert.DoesNotContain("s3cret-pass", cut.Markup);
+        Assert.Contains("A password is stored", cut.Find("#mqtt-password-state").TextContent);
+        cut.FindAll("button").Single(b => b.TextContent == "Remove password").Click();
+        Assert.Null(fake.PasswordSet);
+    }
+
+    /// <summary>
+    /// The connection test sends the values of the card and shows the result.
+    /// </summary>
+    [Fact]
+    public async Task MqttTestShowsTheResult()
+    {
+        var (cut, fake) = await RenderAsync();
+        cut.FindAll("button").Single(b => b.TextContent == "Test connection").Click();
+        Assert.Equal("Connected to the test broker.", cut.Find("#mqtt-test-result").TextContent);
+        Assert.Contains("mqtt.host", fake.Tested!.Keys);
     }
 }

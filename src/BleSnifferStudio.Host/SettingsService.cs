@@ -3,6 +3,7 @@
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
+using BleSnifferStudio.Mqtt;
 using BleSnifferStudio.UI;
 using Microsoft.Extensions.Logging;
 
@@ -12,12 +13,18 @@ namespace BleSnifferStudio.Host;
 /// Implements <see cref="ISettingsAccess"/>. The config file stays the source of truth: a save merges the changed keys into
 /// it (with a backup), a view shows what the file says unless the command line or the environment overrides a value.
 /// </summary>
-public sealed class SettingsService(Settings live, string configPath, SnifferEngine engine, ILogger log) : ISettingsAccess
+public sealed class SettingsService(Settings live, string configPath, SnifferEngine engine, MqttHost mqtt, MqttConnectionSource connections, ILogger log) : ISettingsAccess
 {
+    private static readonly TimeSpan TestInterval = TimeSpan.FromSeconds(2); // the test connects to a user supplied host: not faster than this
+
+    private DateTime _lastTest = DateTime.MinValue;
     private static readonly string[] Loopback = ["127.0.0.1", "localhost", "::1"];
 
     private readonly object _lock = new();
-    private readonly HashSet<string> _restartPending = [];
+
+    // Settings whose running value differs from the file at the start: the command line or the environment forces them.
+    // Fixed once, before the page changes anything, so a saved-but-not-yet-applied value is never mistaken for a forced one.
+    private readonly HashSet<string> _forced = FindForced(live, configPath);
 
     /// <inheritdoc />
     public SettingsView View()
@@ -72,10 +79,6 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 return new SaveOutcome(false, $"cannot write {Path.GetFullPath(configPath)}: {ex.Message}", []);
             }
 
-            foreach (var field in changed.Where(f => f.Apply == ApplyMode.Restart))
-            {
-                _restartPending.Add(field.Id);
-            }
         }
 
         var reconnect = changed.Any(f => f.Id is "sniffer.port" or "sniffer.usb_ids");
@@ -84,11 +87,24 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             await ApplyDongleAsync();
         }
 
+        if (changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
+        {
+            await ApplyMqttAsync();
+        }
+
         log.LogInformation("settings saved: {Keys}", string.Join(", ", changed.Select(f => f.Id))); // keys only, never values
         var restart = changed.Where(f => f.Apply == ApplyMode.Restart).Select(f => f.Id).ToList();
         var message = $"Saved to {Path.GetFullPath(configPath)}" + (backup is null ? " (new file)." : $"; the previous file is kept as {backup}.")
             + (restart.Count > 0 ? " Restart to apply: " + string.Join(", ", restart) + "." : " Applied at once.");
         return new SaveOutcome(true, message, restart);
+    }
+
+    // The ids of the settings the running program holds differently from the file.
+    private static HashSet<string> FindForced(Settings live, string configPath)
+    {
+        var exists = File.Exists(configPath);
+        var file = SettingsLoader.Build(exists ? SettingsLoader.ReadFile(configPath) : [], exists ? configPath : null, live.DataDir ?? "");
+        return [.. SettingsCatalog.Fields.Where(f => f.Get(live)?.ToJsonString() != f.Get(file)?.ToJsonString()).Select(f => f.Id)];
     }
 
     // The file content and the settings it describes (no environment, no command line).
@@ -104,8 +120,8 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
     {
         var effective = field.Get(live)?.ToJsonString();
         var saved = field.Get(file)?.ToJsonString();
-        var pending = _restartPending.Contains(field.Id);
-        var overridden = effective != saved && !pending;
+        var overridden = _forced.Contains(field.Id);
+        var pending = !overridden && effective != saved; // saved, but the running program still has the old value
         var inFile = FileHas(data, field);
         var source = overridden ? "command line or environment" : inFile ? "file" : "default";
         return new FieldView(field, Format(field, (overridden ? field.Get(live) : field.Get(file))), source, overridden, pending);
@@ -214,6 +230,118 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
         }
 
         return null;
+    }
+
+    /// <inheritdoc />
+    public MqttPasswordView MqttPassword() => new(live.MqttPasswordFromEnvironment, mqtt.HasStoredPassword);
+
+    /// <inheritdoc />
+    public async Task<SaveOutcome> SetMqttPasswordAsync(string? password, bool remove)
+    {
+        if (live.MqttPasswordFromEnvironment)
+        {
+            return new SaveOutcome(false, "The password comes from the environment variable " + SettingsLoader.EnvMqttPassword + "; change it there.", []);
+        }
+
+        if (!remove && string.IsNullOrEmpty(password))
+        {
+            return new SaveOutcome(true, "Nothing changed.", []);
+        }
+
+        try
+        {
+            mqtt.SetPassword(remove ? null : password);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+        {
+            return new SaveOutcome(false, "The password could not be stored: " + ex.Message, []); // the message never contains the value
+        }
+
+        await ApplyMqttAsync();
+        log.LogInformation("the MQTT password was {Action}", remove ? "removed" : "changed"); // never the value
+        return new SaveOutcome(true, remove ? "The stored password was removed." : "The password is stored (protected for this user) and in use.", []);
+    }
+
+    /// <inheritdoc />
+    public async Task<ConnectionTestResult> TestMqttAsync(IReadOnlyDictionary<string, string> values, string? typedPassword)
+    {
+        MqttSettings settings;
+        lock (_lock)
+        {
+            if (DateTime.UtcNow - _lastTest < TestInterval)
+            {
+                return new ConnectionTestResult(false, "Wait a moment before testing again.");
+            }
+
+            _lastTest = DateTime.UtcNow;
+            try
+            {
+                var (data, file) = ReadCurrent();
+                var (patch, _) = BuildPatch(values, data, file);
+                var result = SettingsLoader.Build(ConfigFileWriter.Merge(data, patch), File.Exists(configPath) ? configPath : null, live.DataDir ?? "");
+                settings = MqttWithLocked(result, data, file);
+            }
+            catch (Exception ex) when (ex is FormatException or ConfigFileException)
+            {
+                return new ConnectionTestResult(false, ex.Message);
+            }
+        }
+
+        settings.Password = string.IsNullOrEmpty(typedPassword) ? mqtt.Password() : typedPassword;
+        var outcome = await MqttConnectionTester.TestAsync(settings, connections.For(settings));
+        return new ConnectionTestResult(outcome.Ok, outcome.Message);
+    }
+
+    // The MQTT settings of the file with the values the command line or the environment forces.
+    private MqttSettings MqttWithLocked(Settings file, JsonObject data, Settings fileSettings)
+    {
+        var target = file.Mqtt;
+        foreach (var field in SettingsCatalog.Fields.Where(f => f.Section == "mqtt" && ViewOf(f, data, fileSettings).Locked))
+        {
+            CopyMqtt(field.Key, live.Mqtt, target);
+        }
+
+        return target;
+    }
+
+    // Rebuilds the publisher from the file (plus forced values): MQTT changes need no restart.
+    private async Task ApplyMqttAsync()
+    {
+        MqttSettings settings;
+        lock (_lock)
+        {
+            var (data, file) = ReadCurrent();
+            settings = MqttWithLocked(file, data, file);
+            live.Dissect.MqttDecoded = file.Dissect.MqttDecoded;
+        }
+
+        await mqtt.ApplyAsync(settings);
+    }
+
+    // One key from one MQTT settings object to another.
+    private static void CopyMqtt(string key, MqttSettings from, MqttSettings to)
+    {
+        switch (key)
+        {
+            case "enabled": to.Enabled = from.Enabled; break;
+            case "host": to.Host = from.Host; break;
+            case "port": to.Port = from.Port; break;
+            case "username": to.Username = from.Username; break;
+            case "tls": to.Tls = from.Tls; break;
+            case "cafile": to.Cafile = from.Cafile; break;
+            case "insecure": to.Insecure = from.Insecure; break;
+            case "client_id": to.ClientId = from.ClientId; break;
+            case "id": to.Id = from.Id; break;
+            case "prefix": to.Prefix = from.Prefix; break;
+            case "keepalive": to.Keepalive = from.Keepalive; break;
+            case "status_interval_s": to.StatusIntervalS = from.StatusIntervalS; break;
+            case "filter": to.Filter = from.Filter; break;
+            case "max_per_topic_per_s": to.MaxPerTopicPerS = from.MaxPerTopicPerS; break;
+            case "max_total_per_s": to.MaxTotalPerS = from.MaxTotalPerS; break;
+            case "adv_dedupe_ms": to.AdvDedupeMs = from.AdvDedupeMs; break;
+            case "queue_size": to.QueueSize = from.QueueSize; break;
+            default: throw new ArgumentOutOfRangeException(nameof(key), key, "unknown MQTT key");
+        }
     }
 
     // Port or id list changed: the engine opens the dongle again with the new selection (the selector reads the settings lazily).

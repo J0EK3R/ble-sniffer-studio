@@ -26,6 +26,7 @@ Windows `%APPDATA%\ble-sniffer-studio`, Linux/macOS `$XDG_CONFIG_HOME` or `~/.co
 
 | File | Content |
 |---|---|
+| `secrets/mqtt-password` | the MQTT password written on the Settings page (Windows: protected with DPAPI for the user; elsewhere a file with user-only permissions); `BLE_SNIFFER_MQTT_PASSWORD` wins over it |
 | `mcp-token.txt` | the stored access token (plain text, user-only permissions on Linux/macOS, usable as `token_file`) |
 | `keys/` | keys of the web session protection (antiforgery); user-only directory, DPAPI protected on Windows |
 | `config.toml` | created by the Settings page when no config file exists yet |
@@ -71,7 +72,7 @@ the application in order: MCP, MQTT (publishes `offline`), dongle.
 |---|---|
 | `BLE_SNIFFER_MCP_TOKEN` | bearer token; wins over `[mcp] token_file` and the stored token |
 | `BLE_SNIFFER_MQTT_USER` | MQTT user; wins over `[mqtt] username` |
-| `BLE_SNIFFER_MQTT_PASSWORD` | MQTT password, the only way to set it |
+| `BLE_SNIFFER_MQTT_PASSWORD` | MQTT password; wins over the one stored by the Settings page |
 | `BLE_SNIFFER_CONFIG` | config file path |
 
 Secrets never belong into the file: a `token` or `password` key is rejected.

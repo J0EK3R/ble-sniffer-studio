@@ -86,7 +86,11 @@ public sealed class MqttNetConnection : IMqttConnection
     {
         try
         {
-            await _client.ConnectAsync(_options, ct);
+            var result = await _client.ConnectAsync(_options, ct);
+            if (result.ResultCode != MqttClientConnectResultCode.Success)
+            {
+                throw new MqttConnectException($"connection refused: {result.ResultCode}"); // for example BadUserNameOrPassword
+            }
         }
         catch (MqttConnectingFailedException ex)
         {
