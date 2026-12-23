@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- macOS start project: the shared desktop shell (App.Desktop, Photino.Blazor / WKWebView) with the command lines of macOS.
+       Plain net10.0; scripts/package-macos.sh publishes it self-contained for osx-arm64 / osx-x64 and builds the .app bundle. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>BleSnifferStudio.App.MacOS</RootNamespace>
+    <AssemblyName>ble-sniffer-studio-app</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- _framework/blazor.web.js for browsers that open the web UI of this process (target in DesktopContent.targets) -->
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" GeneratePathProperty="true" />
+    <ProjectReference Include="..\BleSnifferStudio.App.Desktop\BleSnifferStudio.App.Desktop.csproj" />
+  </ItemGroup>
+  <Import Project="..\BleSnifferStudio.App.Desktop\DesktopContent.targets" />
+</Project>

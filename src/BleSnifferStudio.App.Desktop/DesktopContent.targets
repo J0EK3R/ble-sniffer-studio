@@ -1,0 +1,14 @@
+<Project>
+  <!-- Imported by the Linux and macOS start projects (they must reference Microsoft.AspNetCore.App.Internal.Assets with GeneratePathProperty).
+       blazor.web.js is served from wwwroot next to the executable when a browser opens the web UI of this process (same as the Windows app). -->
+  <Target Name="AddBlazorWebJsContent" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <BlazorWebJsSource>$(PkgMicrosoft_AspNetCore_App_Internal_Assets)/_framework/blazor.web.js</BlazorWebJsSource>
+    </PropertyGroup>
+    <Error Condition="'$(PkgMicrosoft_AspNetCore_App_Internal_Assets)' == '' OR !Exists('$(BlazorWebJsSource)')"
+           Text="blazor.web.js not found (package Microsoft.AspNetCore.App.Internal.Assets, expected at '$(BlazorWebJsSource)'). Run a restore and build again." />
+    <ItemGroup>
+      <Content Include="$(BlazorWebJsSource)" Link="wwwroot/_framework/blazor.web.js" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

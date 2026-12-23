@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Shell shared by the Linux and macOS start projects: starts the application host, shows the shared Razor UI in a native window
+       (Photino.Blazor: WebKitGTK on Linux, WKWebView on macOS) in-process, and implements the platform services both systems have in
+       common (processes, clipboard and file manager through command lines). Plain net10.0: builds on every OS without a workload. -->
+  <PropertyGroup>
+    <RootNamespace>BleSnifferStudio.App.Desktop</RootNamespace>
+    <!-- Razor generated code has no XML docs -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Photino.Blazor" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The host page of the window is the one of the Windows app (one file, no copy); favicons and the window icon come from the shared assets. -->
+    <Content Include="..\BleSnifferStudio.App.Windows\wwwroot\index.html" Link="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\icon\icon-small.svg" Link="wwwroot/favicon.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\icon\icon.ico" Link="wwwroot/favicon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\icon\icon-128.png" Link="app-icon.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
+    <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BleSnifferStudio.App.Desktop.Tests" />
+  </ItemGroup>
+</Project>
