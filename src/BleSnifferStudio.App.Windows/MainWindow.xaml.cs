@@ -27,30 +27,41 @@ public partial class MainWindow : Window
         WebView.BlazorWebViewInitialized += (_, e) =>
         {
             log.Write("webview-initialized");
-            e.WebView.CoreWebView2.NavigationCompleted += async (_, n) =>
+            e.WebView.CoreWebView2.NavigationCompleted += (_, n) =>
             {
                 log.Write(n.IsSuccess ? "navigation-completed" : "navigation-failed: " + n.WebErrorStatus);
-                if (n.IsSuccess)
+                // the UI probe is only for unattended runs; fire and forget, WaitForUiAsync never throws
+                if (n.IsSuccess && log.Enabled)
                 {
-                    await WaitForUiAsync(e.WebView.CoreWebView2, log);
+                    _ = WaitForUiAsync(e.WebView.CoreWebView2, log);
                 }
             };
         };
     }
 
-    // Writes "ui-rendered" once the Razor root component has put its markup into #app (up to 30 s).
+    // Writes "ui-rendered" once the navigation bar of MainLayout is in the page (the "Loading..." placeholder and the
+    // Blazor error UI are not inside #app nav, so they cannot satisfy it); gives up after 30 s. Never throws: the
+    // window may be closed while the script runs.
     private static async Task WaitForUiAsync(Microsoft.Web.WebView2.Core.CoreWebView2 view, StartupLog log)
     {
-        for (var i = 0; i < 60; i++)
+        try
         {
-            var count = await view.ExecuteScriptAsync("document.getElementById('app')?.children.length ?? 0");
-            if (count != "0")
+            for (var i = 0; i < 60; i++)
             {
-                log.Write("ui-rendered");
-                return;
-            }
+                var found = await view.ExecuteScriptAsync("document.querySelector('#app nav.nav') !== null");
+                if (found == "true")
+                {
+                    log.Write("ui-rendered");
+                    return;
+                }
 
-            await Task.Delay(500);
+                await Task.Delay(500);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException or ObjectDisposedException)
+        {
+            log.Write("ui-probe-aborted: " + ex.Message);
+            return;
         }
 
         log.Write("ui-not-rendered");
