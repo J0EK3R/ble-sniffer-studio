@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ble-sniffer-studio
+Comment=BLE / XN297L sniffer dongle: live view, MCP server, MQTT
+Exec=ble-sniffer-studio-app
+Icon=ble-sniffer-studio
+Terminal=false
+Categories=Development;Utility;

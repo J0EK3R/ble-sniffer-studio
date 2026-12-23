@@ -1,0 +1,32 @@
+# systemd unit of the headless ble-sniffer-studio (web UI + MCP + MQTT) for a Raspberry Pi or any Linux server.
+# Installed by install-linux.sh; the install script rewrites the --mcp-host argument for --no-lan.
+[Unit]
+Description=ble-sniffer-studio (BLE / XN297L sniffer: MCP server, web UI, MQTT)
+Documentation=https://github.com/J0EK3R/ble-sniffer-studio/blob/main/docs/raspberry-pi.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ble-sniffer
+# the dongle is a serial device; the udev rule gives it to the group dialout
+SupplementaryGroups=dialout
+# /var/lib/ble-sniffer-studio is created for the service; XDG_CONFIG_HOME=/var/lib makes it the data directory (token, config.toml, settings)
+StateDirectory=ble-sniffer-studio
+WorkingDirectory=/var/lib/ble-sniffer-studio
+Environment=XDG_CONFIG_HOME=/var/lib
+# always protected by the access token (see docs/lan-access.md); 127.0.0.1 keeps it on this machine
+ExecStart=/opt/ble-sniffer-studio/ble-sniffer-studio --mcp-host 0.0.0.0
+# the program shuts down in order on SIGTERM (stops the dongle, publishes MQTT offline)
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=5
+# hardening that cannot hurt a serial device and a network listener
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,63 @@
+#!/bin/sh
+# Publishes the macOS desktop app and the headless program and packs them (run on macOS: needs sips, iconutil, codesign, ditto).
+#
+# Usage: package-macos.sh RID [OUTDIR]     RID = osx-arm64 or osx-x64, OUTDIR defaults to artifacts
+# Produces below OUTDIR:
+#   ble-sniffer-studio-app-RID.zip    ble-sniffer-studio.app (self-contained, ad-hoc signed, NOT notarised)
+#   ble-sniffer-studio-cli-RID.tar.gz headless program (ad-hoc signed)
+# The icon comes from assets/icon/icon-256.png (the 256 px frame of icon.ico, upscaled for the 512 px sizes).
+# Ad-hoc signing ("-") gives every binary a valid signature without a developer account: Apple silicon refuses unsigned code, but Gatekeeper
+# still asks for an unsigned-by-Apple download once (see docs/macos.md).
+
+set -eu
+
+rid="${1:?usage: package-macos.sh osx-arm64|osx-x64 [OUTDIR]}"
+out="${2:-artifacts}"
+case "$rid" in osx-arm64|osx-x64) ;; *) echo "unknown runtime identifier: $rid" >&2; exit 1 ;; esac
+root=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+
+# Signs every Mach-O file below a directory (libraries first, the executables last), without a timestamp server.
+sign_tree() {
+    find "$1" -type f | while read -r file; do
+        case "$(file -b "$file")" in
+            *Mach-O*) codesign --force --sign - --timestamp=none "$file" ;;
+        esac
+    done
+}
+
+# --- the app bundle ---------------------------------------------------------------------------------------------
+app="$stage/ble-sniffer-studio.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+dotnet publish "$root/src/BleSnifferStudio.App.MacOS" -c Release -r "$rid" --self-contained -o "$app/Contents/MacOS"
+for file in ble-sniffer-studio-app wwwroot/index.html wwwroot/_framework/blazor.web.js; do
+    [ -e "$app/Contents/MacOS/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
+done
+cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
+
+# icon: an iconset from the 256 px drawing
+iconset="$stage/ble-sniffer-studio.iconset"
+mkdir -p "$iconset"
+for size in 16 32 128 256 512; do
+    sips -z "$size" "$size" "$root/assets/icon/icon-256.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+    double=$((size * 2))
+    sips -z "$double" "$double" "$root/assets/icon/icon-256.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/ble-sniffer-studio.icns"
+
+sign_tree "$app/Contents/MacOS"
+codesign --force --sign - --timestamp=none "$app"
+codesign --verify --deep --strict "$app"
+ditto -c -k --keepParent "$app" "$out/ble-sniffer-studio-app-$rid.zip"
+echo "wrote $out/ble-sniffer-studio-app-$rid.zip"
+
+# --- the headless program ---------------------------------------------------------------------------------------
+cli="$stage/cli"
+dotnet publish "$root/src/BleSnifferStudio.Cli" -c Release -r "$rid" --self-contained -o "$cli"
+[ -e "$cli/ble-sniffer-studio" ] || { echo "published program lacks ble-sniffer-studio" >&2; exit 1; }
+sign_tree "$cli"
+tar -C "$cli" -czf "$out/ble-sniffer-studio-cli-$rid.tar.gz" .
+echo "wrote $out/ble-sniffer-studio-cli-$rid.tar.gz"

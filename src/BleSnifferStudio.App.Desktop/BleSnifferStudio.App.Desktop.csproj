@@ -13,13 +13,6 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView" />
   </ItemGroup>
   <ItemGroup>
-    <!-- The host page of the window is the one of the Windows app (one file, no copy); favicons and the window icon come from the shared assets. -->
-    <Content Include="..\BleSnifferStudio.App.Windows\wwwroot\index.html" Link="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\assets\icon\icon-small.svg" Link="wwwroot/favicon.svg" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\assets\icon\icon.ico" Link="wwwroot/favicon.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\assets\icon\icon-128.png" Link="app-icon.png" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-  <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
     <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />
   </ItemGroup>

@@ -1,0 +1,6 @@
+# udev rule for the XN297L sniffer dongle (USB 2fe3:0100, "XN297L Sniffer").
+# - the group dialout may use it (the service runs as ble-sniffer in that group)
+# - ModemManager must not probe it as a modem
+# - /dev/ble-sniffer is a stable name
+# The UF2 bootloader (firmware update) is not covered: a desktop mounts that drive for you.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0100", GROUP="dialout", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1", SYMLINK+="ble-sniffer"

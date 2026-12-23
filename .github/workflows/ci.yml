@@ -1,5 +1,6 @@
-# Build and test on Linux and Windows for every push to main or a task branch and for pull requests.
-# The Windows job also publishes the desktop app and the CLI as downloadable artifacts.
+# Build and test on Linux (x64, arm64), Windows and macOS for every push to main or a task branch and for pull requests.
+# The publish jobs build the desktop apps and the CLI as downloadable artifacts and start them for real (Windows: the window;
+# Linux: the window on a virtual X display, with a screenshot; macOS: a best effort start test, see the job).
 name: ci
 
 on:
@@ -12,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +27,15 @@ jobs:
         run: dotnet build BleSnifferStudio.sln -c Release --no-restore
       - name: Test
         run: dotnet test BleSnifferStudio.sln -c Release --no-build
+      # the packaging files of the Raspberry Pi / Linux server install
+      - name: Check shell scripts and the systemd unit
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          shellcheck scripts/*.sh
+          # verify needs the program and the user the unit names
+          sudo useradd --system --no-create-home ble-sniffer
+          sudo install -D /bin/true /opt/ble-sniffer-studio/ble-sniffer-studio
+          systemd-analyze verify packaging/linux/ble-sniffer-studio.service
 
   publish-windows:
     needs: build-test
@@ -54,3 +64,94 @@ jobs:
         with:
           name: ble-sniffer-studio-cli-win-x64
           path: artifacts/ble-sniffer-studio-cli-win-x64.zip
+
+  # The jobs below do not wait for build-test: they publish and start the apps, which is feedback of its own.
+  publish-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: ubuntu-latest
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      # the window needs GTK + WebKitGTK; Xvfb is the virtual display of the smoke test, ImageMagick takes its screenshot
+      - name: Install window libraries and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth imagemagick libgtk-3-0 libwebkit2gtk-4.1-0 libnotify4
+          # Ubuntu 24.04 blocks the user namespaces that the WebKit sandbox (bubblewrap) needs; the sandbox itself stays on
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Publish
+        run: scripts/publish-linux.sh ${{ matrix.arch }} artifacts
+      # really starts the self-contained app: window, WebKitGTK, /healthz, the rendered UI, then SIGTERM
+      - name: Smoke test of the published window app (Xvfb)
+        run: |
+          mkdir -p unpack/app && tar -xzf artifacts/ble-sniffer-studio-app-linux-${{ matrix.arch }}.tar.gz -C unpack/app
+          scripts/smoke-unix-app.sh unpack/app/ble-sniffer-studio-app --xvfb --screenshot artifacts/screenshot-linux-${{ matrix.arch }}.png
+      - name: Smoke test of the published headless program
+        run: |
+          mkdir -p unpack/cli && tar -xzf artifacts/ble-sniffer-studio-cli-linux-${{ matrix.arch }}.tar.gz -C unpack/cli
+          scripts/smoke-unix-cli.sh unpack/cli/ble-sniffer-studio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-app-linux-${{ matrix.arch }}
+          path: artifacts/ble-sniffer-studio-app-linux-${{ matrix.arch }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-cli-linux-${{ matrix.arch }}
+          path: artifacts/ble-sniffer-studio-cli-linux-${{ matrix.arch }}.tar.gz
+      # to look at: the UI must really be rendered, not a white window
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshot-linux-${{ matrix.arch }}
+          path: artifacts/screenshot-linux-${{ matrix.arch }}.png
+          if-no-files-found: ignore
+
+  publish-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        # osx-x64 is built on the arm64 runner and never started (no Intel hardware in CI): it is published untested
+        rid: [osx-arm64, osx-x64]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Package (publish, bundle, ad-hoc signature)
+        run: scripts/package-macos.sh ${{ matrix.rid }} artifacts
+      # BEST EFFORT, NOT BLOCKING: whether a hosted macOS runner can open a WKWebView window is unverified. The step is marked
+      # continue-on-error and a failure is reported as a warning annotation below; it is never hidden.
+      - name: Start test of the app bundle (best effort, non-blocking)
+        id: macstart
+        if: matrix.rid == 'osx-arm64'
+        continue-on-error: true
+        run: |
+          mkdir -p unpack && ditto -x -k artifacts/ble-sniffer-studio-app-${{ matrix.rid }}.zip unpack
+          scripts/smoke-unix-app.sh unpack/ble-sniffer-studio.app/Contents/MacOS/ble-sniffer-studio-app --screenshot artifacts/screenshot-macos.png
+      - name: Report the result of the start test
+        if: matrix.rid == 'osx-arm64' && steps.macstart.outcome == 'failure'
+        run: echo "::warning title=macOS start test failed::The app bundle did not reach the UI on the hosted runner (see the log of the step above). The package is published, but it is not proven to start."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-app-${{ matrix.rid }}
+          path: artifacts/ble-sniffer-studio-app-${{ matrix.rid }}.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ble-sniffer-studio-cli-${{ matrix.rid }}
+          path: artifacts/ble-sniffer-studio-cli-${{ matrix.rid }}.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.rid == 'osx-arm64'
+        with:
+          name: screenshot-macos
+          path: artifacts/screenshot-macos.png
+          if-no-files-found: ignore
