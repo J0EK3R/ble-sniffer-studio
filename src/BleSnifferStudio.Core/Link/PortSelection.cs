@@ -83,7 +83,7 @@ public static class PortSelection
     /// <summary>
     /// Port of one dongle of a multi dongle setup: 1. its <c>port</c> as typed, 2. the port whose serial number equals its
     /// <c>serial</c>, 3. (entry without both) the usual automatic rules over the ports that no other dongle owns or names.
-    /// The result is claimed for <paramref name="dongleId"/>. Throws <see cref="PortException"/> with a text that names the problem.
+    /// The result is claimed for <paramref name="dongleId"/> (its earlier claim is dropped first). Throws <see cref="PortException"/> with a text that names the problem.
     /// </summary>
     /// <param name="infos">Ports of the machine.</param>
     /// <param name="own">What this dongle names.</param>
@@ -93,6 +93,7 @@ public static class PortSelection
     /// <param name="claims">Port ownership.</param>
     public static string SelectFor(IReadOnlyList<PortInfo> infos, Pin own, IEnumerable<string> usbIds, string dongleId, IEnumerable<Pin> others, PortClaims claims)
     {
+        claims.Release(dongleId); // a selection starts without a claim: a failing one must not keep (and shadow) an old port
         string port;
         if (!string.IsNullOrEmpty(own.Port))
         {
@@ -117,12 +118,11 @@ public static class PortSelection
             port = Select(free, null, usbIds);
         }
 
-        if (claims.IsClaimedByOther(port, dongleId))
+        if (!claims.TryClaim(dongleId, port, out var owner))
         {
-            throw new PortException($"port {port} is already used by dongle '{claims.OwnerOf(port)}'");
+            throw new PortException($"port {port} is already used by dongle '{owner}'");
         }
 
-        claims.Claim(dongleId, port);
         return port;
     }
 

@@ -257,6 +257,77 @@ public sealed class MultiEngineTests
         Assert.True(await Polling.UntilAsync(() => engine.Primary.Link.Port == "COM9" && engine.Primary.Link.State == LinkStates.Connected));
     }
 
+    /// <summary>
+    /// Two dongles whose ports are swapped by a replug both find their own port again (their old claims must not lock them out).
+    /// </summary>
+    [Fact]
+    public async Task SwappedPortsAreFoundAgainBySerial()
+    {
+        var a = new SimulatedDongle { Serial = "SER-A" };
+        var b = new SimulatedDongle { Serial = "SER-B" };
+        var ports = new MutablePorts([new PortInfo("COM5", 0x2FE3, 0x0100, "XN297L Sniffer", "", "SER-A"), new PortInfo("COM6", 0x2FE3, 0x0100, "XN297L Sniffer", "", "SER-B")]);
+        var claims = new PortClaims();
+        var opener = new SerialOpener(ports, a, b);
+        DongleSpec Spec(string id, string serial) => new(id, "", opener, () => PortSelection.SelectFor(ports.List(), new PortSelection.Pin(null, serial), PortSelection.DefaultUsbIds, id, [], claims));
+        await using var engine = new SnifferEngine([Spec("d1", "SER-A"), Spec("d2", "SER-B")],
+            new EngineOptions { RetryInitial = TimeSpan.FromMilliseconds(30), RetryMax = TimeSpan.FromMilliseconds(100), Claims = claims });
+        engine.Open();
+        Assert.True(await Polling.UntilAsync(() => engine.Units.All(u => u.Link.State == LinkStates.Connected)));
+        a.Unplug();
+        b.Unplug();
+        Assert.True(await Polling.UntilAsync(() => engine.Units.All(u => u.Link.State != LinkStates.Connected)));
+        ports.Set([new PortInfo("COM6", 0x2FE3, 0x0100, "XN297L Sniffer", "", "SER-A"), new PortInfo("COM5", 0x2FE3, 0x0100, "XN297L Sniffer", "", "SER-B")]);
+        a.Replug();
+        b.Replug();
+        Assert.True(await Polling.UntilAsync(() => engine.Units.All(u => u.Link.State == LinkStates.Connected)));
+        Assert.Equal("COM6", engine.Units[0].Link.Port);
+        Assert.Equal("COM5", engine.Units[1].Link.Port);
+    }
+
+    /// <summary>
+    /// A dongle that fails its startup configuration does not stop the others, and the call completes; only when every dongle
+    /// fails does it throw. A single dongle keeps throwing.
+    /// </summary>
+    [Fact]
+    public async Task OneFailingDongleDoesNotAbortTheStartup()
+    {
+        await using var rig = await MultiRig.CreateAsync(2, initial: new JsonObject { ["mode"] = "ble" });
+        rig.Set.Dongles[1].Silent = true;
+        await rig.Engine.StartupAsync();
+        Assert.Equal("ble", rig.Engine.Units[0].Config.Mode);
+        rig.Set.Dongles[0].Silent = true;
+        await Assert.ThrowsAnyAsync<Exception>(() => rig.Engine.StartupAsync());
+    }
+
+    /// <summary>
+    /// A marker stays visible when the frames are filtered by dongle.
+    /// </summary>
+    [Fact]
+    public async Task MarkersPassTheDongleFilter()
+    {
+        await using var rig = await MultiRig.CreateAsync(2);
+        rig.Engine.Mark("here");
+        var frames = rig.Engine.GetFrames(0, 10, new JsonObject { ["dongle"] = "d2" }, "asc").Frames;
+        Assert.Contains(frames, f => f.Kind == FrameKinds.Mark);
+    }
+
+    /// <summary>
+    /// A single dongle entry whose id is not d1 still works with the dongle filter and by name.
+    /// </summary>
+    [Fact]
+    public async Task ASingleEntryWithAnotherIdIsFilterable()
+    {
+        var dongle = new SimulatedDongle();
+        var spec = new DongleSpec("left", "", dongle, () => "SIM0");
+        await using var engine = new SnifferEngine([spec], new EngineOptions());
+        engine.Open();
+        Assert.True(await Polling.UntilAsync(() => engine.Settled));
+        await engine.ConfigureAsync(new JsonObject { ["mode"] = "ble" }, true);
+        new SimulatedAir([dongle]).EmitBle(1_000, 37, -50, Adv);
+        Assert.True(await Polling.UntilAsync(() => engine.GetFrames(0, 10, new JsonObject { ["dongle"] = "left", ["kind"] = "ble" }, "asc").Frames.Count > 0));
+        Assert.Equal("connected", engine.Status("left")["link"]!.GetValue<string>());
+    }
+
     private sealed class Collector(List<Frame> into) : IFrameSubscriber
     {
         public void Offer(Frame frame)
@@ -275,6 +346,13 @@ public sealed class MultiEngineTests
         public IReadOnlyList<PortInfo> List() => _ports;
 
         public void Set(IReadOnlyList<PortInfo> ports) => _ports = ports;
+    }
+
+    // Opens the dongle whose serial number the port currently reports (so a swap of port names moves the dongles).
+    private sealed class SerialOpener(MutablePorts ports, params SimulatedDongle[] dongles) : ISerialOpener
+    {
+        public ISerialTransport Open(string port) =>
+            dongles.First(d => d.Serial == ports.List().First(p => p.Device == port).Serial).Open(port);
     }
 
     // Opens the one simulated dongle whatever the port is called (the port name is the thing that changes).

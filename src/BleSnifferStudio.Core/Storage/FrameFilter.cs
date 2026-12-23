@@ -143,7 +143,7 @@ public sealed class FrameFilter
         if (spec.TryGetPropertyValue(DongleKey, out var dongleNode))
         {
             var ids = AsList(dongleNode).Select(PyStr).ToHashSet(StringComparer.Ordinal);
-            _checks.Add(f => (f.Dongle ?? _defaultDongle) is { } id && ids.Contains(id));
+            _checks.Add(f => f.Kind == FrameKinds.Mark || ((f.Dongle ?? _defaultDongle) is { } id && ids.Contains(id))); // a marker belongs to no dongle: it stays visible
         }
 
         if (spec.TryGetPropertyValue("mac", out var macNode))

@@ -49,6 +49,12 @@ generated from the Python code.
 - The login throttle is per client address only; there is no minimum token length.
 - `Microsoft.AspNetCore.App.Internal.Assets` (blazor.web.js in the Windows app) is pinned separately from the runtime;
   keep both on the same 10.0 patch level when updating.
+- Several dongles (task 168): the second dongle on one connection sees frames that were dropped as duplicates, so its
+  analyzer can show sequence number 0 in request/response links. Concurrent `follow_device` calls without `dongle` can pick
+  the same idle dongle. A host stall of more than 2 s re-anchors the clock of a dongle and the slew limit (1 ms per second)
+  needs a long time to recover. The duplicate table keeps the newest sighting per key, so in an XN297L burst with repeats
+  closer than the window the dongle that heard more repeats loses its extra copies, and copies that arrive later than the
+  window pass as separate frames.
 
 ## Implementation choices
 

@@ -253,7 +253,17 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
             _log.LogError(ex, "closing the recording failed during shutdown");
         }
 
-        await Task.WhenAll(_units.Select(u => u.CloseAsync()));
+        await Task.WhenAll(_units.Select(async u =>
+        {
+            try
+            {
+                await u.CloseAsync();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _log.LogError(ex, "closing dongle '{Id}' failed during shutdown", u.Id); // the others are still closed
+            }
+        }));
     }
 
     /// <inheritdoc />
@@ -367,8 +377,34 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     /// <summary>
     /// Applies the startup configuration of every enabled dongle (its <c>initial</c> keys and autostart flag), all in parallel.
     /// </summary>
-    public async Task StartupAsync(CancellationToken ct = default) =>
-        await Task.WhenAll(_units.Select(u => u.ConfigureAsync(u.Spec.Initial, u.Spec.Autostart, ct)));
+    public async Task StartupAsync(CancellationToken ct = default)
+    {
+        if (!Multi)
+        {
+            await Primary.ConfigureAsync(Primary.Spec.Initial, Primary.Spec.Autostart, ct); // one dongle: its error is the error
+            return;
+        }
+
+        // several dongles: a failing one (old firmware, silent) must not stop the others nor the application; the unit keeps
+        // its error and applies its configuration again after the next reconnect
+        var outcomes = await Task.WhenAll(_units.Select(async unit =>
+        {
+            try
+            {
+                await unit.ConfigureAsync(unit.Spec.Initial, unit.Spec.Autostart, ct);
+                return (Exception?)null;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                _log.LogWarning("dongle '{Id}': startup configuration failed: {Message}", unit.Id, ex.Message);
+                return ex;
+            }
+        }));
+        if (outcomes.All(e => e is not null))
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(outcomes[0]!).Throw(); // every dongle failed
+        }
+    }
 
     // Runs a control operation on every enabled dongle in parallel and combines the answers: one failing dongle is reported
     // under its id and does not fail the others; the call fails only when every dongle failed.
@@ -380,7 +416,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
             {
                 return (unit.Id, Result: await operation(unit), Error: (Exception?)null);
             }
-            catch (Exception ex) when (ex is ConfigException or DongleException)
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {
                 return (unit.Id, Result: (JsonObject?)null, Error: ex);
             }
@@ -480,7 +516,14 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
             var stopped = new JsonObject();
             foreach (var unit in following)
             {
-                stopped[unit.Id] = await unit.FollowDeviceAsync("off", null, ct);
+                try
+                {
+                    stopped[unit.Id] = await unit.FollowDeviceAsync("off", null, ct);
+                }
+                catch (Exception ex) when (ex is ConfigException or DongleException)
+                {
+                    stopped[unit.Id] = new JsonObject { ["error"] = ex.Message }; // reported per dongle, the others still stop
+                }
             }
 
             return new JsonObject { ["follow"] = "off", ["applied"] = true, ["pending"] = false, ["dongles"] = stopped };
@@ -509,7 +552,23 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
 
     /// <inheritdoc />
     public Task DisconnectAsync(string? dongle) =>
-        dongle is null ? Task.WhenAll(_units.Select(u => u.DisconnectAsync())) : UnitOf(dongle).DisconnectAsync();
+        dongle is null ? DisconnectAllAsync() : UnitOf(dongle).DisconnectAsync();
+
+    // Releases every port; one dongle that fails to let go is logged and does not keep the others from doing so.
+    private async Task DisconnectAllAsync()
+    {
+        await Task.WhenAll(_units.Select(async u =>
+        {
+            try
+            {
+                await u.DisconnectAsync();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _log.LogWarning("dongle '{Id}': releasing the port failed: {Message}", u.Id, ex.Message);
+            }
+        }));
+    }
 
     /// <inheritdoc />
     public void Connect() => Connect(null);
@@ -764,7 +823,7 @@ public sealed class SnifferEngine : ISnifferEngine, IUnitHost, IAsyncDisposable
     }
 
     // A frame filter; frames of the single dongle setup count as dongle d1 for the 'dongle' key.
-    private FrameFilter CompileFilter(JsonNode? filter) => FrameFilter.Compile(filter, Multi ? null : DefaultDongleId);
+    private FrameFilter CompileFilter(JsonNode? filter) => FrameFilter.Compile(filter, Multi ? null : Primary.Id);
 
     // True while at least one dongle is connected.
     private bool AnyConnected => _units.Any(u => u.Link.State == LinkStates.Connected);

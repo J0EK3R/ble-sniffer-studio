@@ -145,6 +145,7 @@ public sealed class DongleUnit
             {
                 _running = false;
                 _dirty = true;
+                options.Claims?.Release(spec.Id); // the port is free for the other dongles (a replug may hand it to one of them)
             }
 
             _host.StateChanged(this, state);
