@@ -42,6 +42,8 @@ public sealed class InstallScriptTests : IDisposable
         }
         File.WriteAllText(Path.Combine(dir, "lib.dll"), "x");
         File.WriteAllText(Path.Combine(dir, "README-raspberry-pi.md"), "docs");
+        File.WriteAllText(Path.Combine(dir, "LICENSE"), "MIT");
+        File.WriteAllText(Path.Combine(dir, "THIRD-PARTY-NOTICES.txt"), "notices");
         File.Copy(Path.Combine(root, "scripts", "install-linux.sh"), Path.Combine(dir, "install-linux.sh"));
         foreach (var file in new[] { "ble-sniffer-studio.service", "99-ble-sniffer.rules" })
         {
@@ -139,6 +141,64 @@ public sealed class InstallScriptTests : IDisposable
         Directory.CreateDirectory(mine);
         File.WriteAllText(Path.Combine(mine, "precious"), "x");
         Assert.Equal(0, Run(Tarball(), "--dest-root", root, "--uninstall").Code);
+        Assert.True(File.Exists(Path.Combine(mine, "precious")));
+    }
+
+    /// <summary>
+    /// A foreign file at the link path is neither replaced by the install nor removed by the uninstall; the installer warns.
+    /// </summary>
+    [Fact]
+    public void ForeignFileAtTheLinkPathIsLeftAlone()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var foreign = Path.Combine(root, "usr/local/bin/ble-sniffer-studio");
+        Directory.CreateDirectory(Path.GetDirectoryName(foreign)!);
+        File.WriteAllText(foreign, "mine");
+        var tarball = Tarball();
+        var (code, output) = Run(tarball, "--dest-root", root);
+        Assert.True(code == 0, output);
+        Assert.Contains("left alone", output);
+        Assert.Equal("mine", File.ReadAllText(foreign));
+        Assert.Equal(0, Run(tarball, "--dest-root", root, "--uninstall").Code);
+        Assert.Equal("mine", File.ReadAllText(foreign));
+    }
+
+    /// <summary>
+    /// An update replaces the program directory (stale files of the old version go, the licence files arrive) and asks for a restart of a running service.
+    /// </summary>
+    [Fact]
+    public void UpdateRemovesStaleFilesAndRestarts()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var tarball = Tarball();
+        Assert.Equal(0, Run(tarball, "--dest-root", root).Code);
+        var stale = Path.Combine(root, "opt/ble-sniffer-studio/old-version.dll");
+        File.WriteAllText(stale, "x");
+        var (code, output) = Run(tarball, "--dest-root", root);
+        Assert.True(code == 0, output);
+        Assert.False(File.Exists(stale));
+        Assert.True(File.Exists(Path.Combine(root, "opt/ble-sniffer-studio/lib.dll")));
+        Assert.True(File.Exists(Path.Combine(root, "opt/ble-sniffer-studio/LICENSE")));
+        Assert.True(File.Exists(Path.Combine(root, "opt/ble-sniffer-studio/THIRD-PARTY-NOTICES.txt")));
+        Assert.Contains("systemctl try-restart ble-sniffer-studio", output);
+    }
+
+    /// <summary>
+    /// A non-empty program directory without the marker is refused, nothing is overwritten.
+    /// </summary>
+    [Fact]
+    public void ForeignProgramDirectoryIsRefused()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var mine = Path.Combine(root, "opt/ble-sniffer-studio");
+        Directory.CreateDirectory(mine);
+        File.WriteAllText(Path.Combine(mine, "precious"), "x");
+        var (code, output) = Run(Tarball(), "--dest-root", root);
+        Assert.NotEqual(0, code);
+        Assert.Contains("not created by this script", output);
         Assert.True(File.Exists(Path.Combine(mine, "precious")));
     }
 

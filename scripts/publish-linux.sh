@@ -23,6 +23,7 @@ dotnet publish "$root/src/BleSnifferStudio.App.Linux" -c Release -r "linux-$arch
 for file in wwwroot/index.html wwwroot/_framework/blazor.web.js wwwroot/_framework/blazor.webview.js ble-sniffer-studio-app app-icon.png; do
     [ -e "$stage/app/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
 done
+cp "$root/LICENSE" "$root/packaging/THIRD-PARTY-NOTICES.txt" "$root/packaging/LICENSE-Apache-2.0.txt" "$stage/app/"
 cp "$root/packaging/linux/README-linux.txt" "$root/packaging/linux/ble-sniffer-studio.desktop" "$stage/app/"
 tar -C "$stage/app" -czf "$out/ble-sniffer-studio-app-linux-$arch.tar.gz" .
 echo "wrote $out/ble-sniffer-studio-app-linux-$arch.tar.gz"
@@ -33,6 +34,7 @@ for file in ble-sniffer-studio wwwroot/_framework/blazor.web.js; do
     [ -e "$stage/cli/$file" ] || { echo "published program lacks $file" >&2; exit 1; }
 done
 mkdir -p "$stage/cli/packaging"
+cp "$root/LICENSE" "$root/packaging/THIRD-PARTY-NOTICES.txt" "$root/packaging/LICENSE-Apache-2.0.txt" "$stage/cli/"
 cp "$root/scripts/install-linux.sh" "$stage/cli/install-linux.sh"
 cp "$root/packaging/linux/ble-sniffer-studio.service" "$root/packaging/linux/99-ble-sniffer.rules" "$stage/cli/packaging/"
 cp "$root/docs/raspberry-pi.md" "$stage/cli/README-raspberry-pi.md"

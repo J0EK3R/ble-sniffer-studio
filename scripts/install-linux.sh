@@ -46,6 +46,11 @@ real=1
 [ -n "$dest" ] && real=0
 [ "$real" = 0 ] || [ "$(id -u)" = 0 ] || die "run as root (sudo ./install-linux.sh)"
 
+# True when the path is a symbolic link to this installation's program (the only thing at that path that this script may replace or remove).
+is_our_link() {
+    [ -L "$1" ] && [ "$(readlink "$1")" = "$prefix/ble-sniffer-studio" ]
+}
+
 # Runs a system command; with --dest-root it is only printed.
 system() {
     if [ "$real" = 1 ]; then "$@"; else echo "(dest-root) would run: $*"; fi
@@ -55,7 +60,12 @@ if [ "$uninstall" = 1 ]; then
     if [ "$real" = 1 ] && command -v systemctl >/dev/null 2>&1; then
         systemctl disable --now ble-sniffer-studio 2>/dev/null || true
     fi
-    rm -f "$unit_path" "$rules_path" "$link_path"
+    rm -f "$unit_path" "$rules_path"
+    if is_our_link "$link_path"; then
+        rm -f "$link_path"
+    elif [ -e "$link_path" ] || [ -L "$link_path" ]; then
+        echo "Left $link_path alone: it is not a link to $prefix/ble-sniffer-studio." >&2
+    fi
     # only the program directory this script created
     [ -f "$prefix_path/.installed-by-install-linux" ] && rm -rf "$prefix_path"
     if [ "$real" = 1 ]; then
@@ -70,11 +80,24 @@ fi
 [ -x "$here/ble-sniffer-studio" ] || die "ble-sniffer-studio not found next to this script: run it from the unpacked tarball"
 [ -f "$here/packaging/ble-sniffer-studio.service" ] || die "packaging/ble-sniffer-studio.service not found next to this script"
 
-# program files
+# program files. An update replaces the program directory completely, so files of the old version do not stay; that is only done in a
+# directory that carries this script's marker (data and settings live in /var/lib/ble-sniffer-studio, never here).
+if [ -d "$prefix_path" ] && [ ! -f "$prefix_path/.installed-by-install-linux" ] && [ -n "$(ls -A "$prefix_path")" ]; then
+    die "$prefix exists and was not created by this script; choose another --prefix or remove it"
+fi
+if [ -f "$prefix_path/.installed-by-install-linux" ]; then
+    find "$prefix_path" -mindepth 1 -delete
+fi
 mkdir -p "$prefix_path" "$dest$bindir" "$(dirname "$unit_path")" "$(dirname "$rules_path")"
-(cd "$here" && tar -cf - --exclude=./install-linux.sh --exclude=./packaging --exclude='./README*' .) | tar -xf - -C "$prefix_path"
+# --no-same-owner: the files belong to the installing user (root), not to the uid that built the tarball
+(cd "$here" && tar -cf - --exclude=./install-linux.sh --exclude=./packaging --exclude='./README*' --exclude='./LICENSE*' --exclude='./THIRD-PARTY*' .) | tar -xf - --no-same-owner -C "$prefix_path"
+cp "$here"/LICENSE* "$here"/THIRD-PARTY* "$prefix_path/" 2>/dev/null || true
 : > "$prefix_path/.installed-by-install-linux"
-ln -sf "$prefix/ble-sniffer-studio" "$link_path"
+if [ ! -e "$link_path" ] && [ ! -L "$link_path" ] || is_our_link "$link_path"; then
+    ln -sfn "$prefix/ble-sniffer-studio" "$link_path"
+else
+    echo "Warning: $link_path exists and is not a link to $prefix/ble-sniffer-studio: left alone. Start the program as $prefix/ble-sniffer-studio." >&2
+fi
 
 # service user: no login, member of dialout (serial ports)
 if [ "$real" = 1 ]; then
@@ -95,6 +118,8 @@ system udevadm trigger --subsystem-match=tty
 
 if [ "$enable" = 1 ]; then
     system systemctl enable --now ble-sniffer-studio
+else
+    system systemctl try-restart ble-sniffer-studio # an update restarts the service only if it was running
 fi
 
 echo "Installed $("$prefix_path/ble-sniffer-studio" --version 2>/dev/null || echo ble-sniffer-studio) to $prefix."

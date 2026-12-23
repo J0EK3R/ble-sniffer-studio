@@ -90,7 +90,7 @@ public sealed class LinuxPortEnumerator : IPortEnumerator
             }
 
             dir = Path.GetDirectoryName(dir);
-            if (dir is not null && !dir.StartsWith(sysRoot, StringComparison.Ordinal))
+            if (dir is not null && !IsWithin(dir, sysRoot))
             {
                 return null;
             }
@@ -98,6 +98,10 @@ public sealed class LinuxPortEnumerator : IPortEnumerator
 
         return null;
     }
+
+    // True when path is root itself or below it (a separator boundary: "/sysX" is not inside "/sys").
+    private static bool IsWithin(string path, string root) =>
+        path == root || path.StartsWith(root.TrimEnd('/') + "/", StringComparison.Ordinal);
 
     // True for a file or directory, also through a symlink (a dangling link does not exist).
     private static bool Exists(string path) => Directory.Exists(path) || File.Exists(path);

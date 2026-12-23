@@ -116,7 +116,7 @@
     {
         var ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
         (_failed, _fallback) = ok ? (false, null) : (true, text);
-        _message = ok ? $"Copied the {what} to the clipboard." : $"The browser refused to copy. Select the text below and press Ctrl+C ({what}).";
+        _message = ok ? $"Copied the {what} to the clipboard." : $"{(Studio.Clipboard is null ? "The browser refused to copy" : "The clipboard could not be used")}. Select the text below and press Ctrl+C ({what}).";
     }
 
     private Task SelectAll() => JS.InvokeVoidAsync("eval", "document.getElementById('copy-fallback').select()").AsTask();

@@ -48,6 +48,7 @@ dotnet publish "$root/src/BleSnifferStudio.App.MacOS" -c Release -r "$rid" --sel
 for file in ble-sniffer-studio-app wwwroot/index.html wwwroot/_framework/blazor.web.js wwwroot/_framework/blazor.webview.js; do
     [ -e "$content/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
 done
+cp "$root/LICENSE" "$root/packaging/THIRD-PARTY-NOTICES.txt" "$root/packaging/LICENSE-Apache-2.0.txt" "$content/"
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"
 # the main executable is a small launcher (see launcher.sh for why the program itself is in Resources/app)
 cp "$root/packaging/macos/launcher.sh" "$app/Contents/MacOS/ble-sniffer-studio"
@@ -73,6 +74,7 @@ echo "wrote $out/ble-sniffer-studio-app-$rid.zip"
 cli="$stage/cli"
 dotnet publish "$root/src/BleSnifferStudio.Cli" -c Release -r "$rid" --self-contained -o "$cli"
 [ -e "$cli/ble-sniffer-studio" ] || { echo "published program lacks ble-sniffer-studio" >&2; exit 1; }
+cp "$root/LICENSE" "$root/packaging/THIRD-PARTY-NOTICES.txt" "$root/packaging/LICENSE-Apache-2.0.txt" "$cli/"
 sign_tree "$cli"
 tar -C "$cli" -czf "$out/ble-sniffer-studio-cli-$rid.tar.gz" .
 echo "wrote $out/ble-sniffer-studio-cli-$rid.tar.gz"
