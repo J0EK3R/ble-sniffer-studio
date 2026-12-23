@@ -30,9 +30,6 @@ public sealed class Uf2Image
     /// <summary>Flag: the block carries a family id.</summary>
     public const uint FlagFamilyId = 0x2000;
 
-    /// <summary>Largest payload of one block.</summary>
-    public const int MaxPayload = 476;
-
     private Uf2Image(byte[] bytes, uint start, uint end, int blocks, string sha256)
     {
         Bytes = bytes;
@@ -130,9 +127,14 @@ public sealed class Uf2Image
 
         var address = Word(block, 3);
         var size = Word(block, 4);
-        if (size is 0 or > MaxPayload)
+        if (size is 0 or > FirmwareLimits.MaxBlockPayload)
         {
             throw Bad($"block {index} has an impossible payload size {size}");
+        }
+
+        if (address % FirmwareLimits.BlockAlignment != 0)
+        {
+            throw Bad($"block {index} is at 0x{address:X}, not aligned to {FirmwareLimits.BlockAlignment} bytes");
         }
 
         if (Word(block, 5) != index || Word(block, 6) != count)

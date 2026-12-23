@@ -16,10 +16,10 @@ public static class FirmwareLimits
     public const uint AppStart = 0x1000;
 
     /// <summary>
-    /// First address the studio never writes (exclusive upper bound). From here on the bootloader region of the board starts,
-    /// so an image must end at or below it.
+    /// First address the studio never writes (exclusive upper bound). The bootloader of the dongle only accepts application
+    /// blocks below it (confirmed in its source); an image must end at or below it.
     /// </summary>
-    public const uint AppEnd = 0xE0000;
+    public const uint AppEnd = 0xAD000;
 
     /// <summary>
     /// UF2 family id of the nRF52840 application images of this dongle.
@@ -40,6 +40,16 @@ public static class FirmwareLimits
     /// Name of the project in the manifest.
     /// </summary>
     public const string ProjectName = "ble-sniffer-firmware";
+
+    /// <summary>
+    /// Largest payload of one block the bootloader accepts.
+    /// </summary>
+    public const int MaxBlockPayload = 256;
+
+    /// <summary>
+    /// Alignment of every block address the bootloader accepts.
+    /// </summary>
+    public const uint BlockAlignment = 256;
 
     /// <summary>
     /// Largest manifest the studio reads (bytes).

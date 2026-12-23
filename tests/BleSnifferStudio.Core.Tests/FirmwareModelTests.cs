@@ -75,7 +75,7 @@ public sealed class FirmwareModelTests
     [InlineData("uf2.family_id", "0x12345678")]
     [InlineData("uf2.flash_start", "0x0")]
     [InlineData("uf2.flash_start", "0xFFF")]
-    [InlineData("uf2.flash_end", "0xE0100")]
+    [InlineData("uf2.flash_end", "0xAD100")]
     [InlineData("uf2.flash_end", "0x1000")]
     [InlineData("uf2.flash_start", "1000")]
     [InlineData("caps", "ble")]
@@ -157,12 +157,13 @@ public sealed class FirmwareModelTests
         { "flags without family id", WithWord(3, 2, 0) },
         { "family id", WithWord(3, 7, 0xADA52841) },
         { "payload zero", WithWord(3, 4, 0) },
-        { "payload too large", WithWord(3, 4, 477) },
+        { "payload too large", WithWord(3, 4, 257) },
+        { "address not aligned", WithWord(3, 3, 0x1000 + 3 * 256 + 4) },
         { "block number", WithWord(3, 5, 4) },
         { "block count", WithWord(3, 6, 187) },
         { "address zero (MBR)", WithWord(0, 3, 0) },
         { "address below the application", WithWord(0, 3, 0xFFF) },
-        { "address above the limit", WithWord(5, 3, 0xE0000) },
+        { "address above the limit", WithWord(5, 3, 0xAD000) },
         { "address wraps around", WithWord(5, 3, 0xFFFFFF00) },
         { "bootloader region", WithWord(5, 3, 0xF4000) },
     };
