@@ -14,6 +14,10 @@ public class ConnectionTesterTests
 
         public event Action<string>? Lost { add { } remove { } }
 
+        public event Action<MqttInbound>? MessageReceived { add { } remove { } }
+
+        public Task<bool> SubscribeAsync(string topic, int qos, CancellationToken ct) => throw new InvalidOperationException("a test never subscribes");
+
         public Task ConnectAsync(CancellationToken ct) => connect(ct);
 
         public Task PublishAsync(string topic, string payload, int qos, bool retain, CancellationToken ct) => throw new InvalidOperationException("a test never publishes");

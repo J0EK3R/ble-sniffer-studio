@@ -31,6 +31,8 @@ public sealed class FakeConnection(FakeFactory owner, string willTopic) : IMqttC
 
     public event Action<string>? Lost;
 
+    public event Action<MqttInbound>? MessageReceived;
+
     public Task ConnectAsync(CancellationToken ct)
     {
         owner.Attempts++;
@@ -51,13 +53,27 @@ public sealed class FakeConnection(FakeFactory owner, string willTopic) : IMqttC
             await gate.Task.WaitAsync(ct); // the announcement is held up after "online" was published
         }
 
-        if (owner.Stalled)
+        if (owner.Stalled || owner.StallWhen?.Invoke(topic) == true)
         {
             await Task.Delay(Timeout.Infinite, ct); // a broker that never acknowledges
         }
 
         owner.Messages.Enqueue(new Published(topic, payload, qos, retain));
     }
+
+    public Task<bool> SubscribeAsync(string topic, int qos, CancellationToken ct)
+    {
+        owner.Subscriptions.Enqueue(topic);
+        return Task.FromResult(owner.RefuseSubscription?.Invoke(topic) != true);
+    }
+
+    // Delivers a message as the broker would (the handler of the publisher runs on the caller's thread).
+    public void Receive(string topic, string payload, bool retain = false) =>
+        MessageReceived?.Invoke(new MqttInbound(topic, System.Text.Encoding.UTF8.GetBytes(payload), retain, false));
+
+    // Delivers raw bytes (invalid UTF-8) or an oversize notice.
+    public void ReceiveRaw(string topic, byte[] payload, bool retain = false, bool oversize = false) =>
+        MessageReceived?.Invoke(new MqttInbound(topic, payload, retain, oversize));
 
     public Task DisconnectAsync() => Task.CompletedTask;
 
@@ -83,6 +99,15 @@ public sealed class FakeFactory : IMqttConnectionFactory
     public volatile TaskCompletionSource? StatusGate;
 
     public volatile FakeConnection? Current;
+
+    // Topic filters subscribed so far (all sessions).
+    public ConcurrentQueue<string> Subscriptions { get; } = new();
+
+    // When set, publishing to a topic it accepts never completes (a broker that stalls only for some topics).
+    public volatile Func<string, bool>? StallWhen;
+
+    // When set, a subscription to a topic it accepts is refused by the broker.
+    public volatile Func<string, bool>? RefuseSubscription;
 
     // Set to make Create fail like a client that cannot be set up (unreadable CA file).
     public volatile bool FailCreate;
