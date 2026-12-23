@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- MQTT publisher (MQTTnet). Depends on Core only. -->
   <ItemGroup>
+    <!-- The Home Assistant classes are internal; their tests look at them directly. -->
+    <InternalsVisibleTo Include="BleSnifferStudio.Mqtt.Tests" />
+    <InternalsVisibleTo Include="BleSnifferStudio.Host" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="MQTTnet" />
     <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />
   </ItemGroup>

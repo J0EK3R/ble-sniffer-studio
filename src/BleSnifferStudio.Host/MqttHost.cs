@@ -131,7 +131,8 @@ public sealed class MqttHost(Settings settings, SnifferEngine engine, MqttConnec
                 return;
             }
 
-            var publisher = new MqttPublisher(mqtt, engine.Status, connections.For(mqtt), null, null, log, settings.Dissect.MqttDecoded ? engine.Dissection : null);
+            var publisher = new MqttPublisher(mqtt, engine.Status, connections.For(mqtt), null, null, log, settings.Dissect.MqttDecoded ? engine.Dissection : null,
+                new EngineHaControl(engine), settings.DataDir);
             engine.Subscribe(publisher);
             publisher.Start();
             _current = publisher;
