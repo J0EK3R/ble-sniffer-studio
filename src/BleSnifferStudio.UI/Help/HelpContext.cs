@@ -35,6 +35,10 @@ internal static class HelpContext
     /// </summary>
     public const string CardFirmware = "Firmware";
 
+    /// <summary>Caption of the card groups of the interim page (replaced by the tree nodes in a later step).</summary>
+    public const string GroupListener = "MCP and web listener", GroupDongle = "Dongle and capture", GroupMqtt = "MQTT", GroupHomeAssistant = "Home Assistant",
+        GroupDissect = "Protocol dissection", GroupFirmware = "Firmware updates", GroupLog = "Logging";
+
     // base relative path of a page -> topic
     private static readonly Dictionary<string, string> Pages = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -55,14 +59,14 @@ internal static class HelpContext
         [CardAppearance] = "settings/appearance",
         [CardFiles] = "pages/settings",
         [CardDongles] = "settings/dongles",
-        [SettingsCatalog.GroupListener] = "settings/listener",
-        [SettingsCatalog.GroupDongle] = "settings/dongle",
-        [SettingsCatalog.GroupMqtt] = "settings/mqtt",
-        [SettingsCatalog.GroupHomeAssistant] = "settings/home-assistant",
-        [SettingsCatalog.GroupDissect] = "settings/dissection",
+        [GroupListener] = "settings/listener",
+        [GroupDongle] = "settings/dongle",
+        [GroupMqtt] = "settings/mqtt",
+        [GroupHomeAssistant] = "settings/home-assistant",
+        [GroupDissect] = "settings/dissection",
         [CardFirmware] = "settings/firmware",
-        [SettingsCatalog.GroupFirmware] = "settings/firmware",
-        [SettingsCatalog.GroupLog] = "settings/logging",
+        [GroupFirmware] = "settings/firmware",
+        [GroupLog] = "settings/logging",
     };
 
     /// <summary>

@@ -1,19 +1,20 @@
 @page "/settings"
 @inject StudioContext Studio
+@using BleSnifferStudio.UI.Help
 <h2>Settings</h2>
 <div class="cards">
     <TokenCard />
     <ThemeCard />
     <ConfigInfoCard />
-    <FieldsCard Group="@SettingsCatalog.GroupListener" />
-    <FieldsCard Group="@SettingsCatalog.GroupDongle" />
+    <FieldsCard Group="@HelpContext.GroupListener" Topics="@(new[] { "access/mcp", "access/web", "access/token" })" />
+    <FieldsCard Group="@HelpContext.GroupDongle" Topics="@(new[] { "dongles/connection", "capture/recording", "capture/buffer" })" />
     <DonglesCard />
-    <FieldsCard Group="@SettingsCatalog.GroupMqtt">
+    <FieldsCard Group="@HelpContext.GroupMqtt" Topics="@(new[] { "mqtt/broker", "mqtt/topics" })">
         <Extra Context="values"><MqttExtras Values="values" /></Extra>
     </FieldsCard>
-    <FieldsCard Group="@SettingsCatalog.GroupHomeAssistant" />
-    <FieldsCard Group="@SettingsCatalog.GroupDissect" />
-    <FieldsCard Group="@SettingsCatalog.GroupFirmware" />
+    <FieldsCard Group="@HelpContext.GroupHomeAssistant" Topics="@(new[] { "mqtt/home-assistant" })" />
+    <FieldsCard Group="@HelpContext.GroupDissect" Topics="@(new[] { "capture/dissection" })" />
+    <FieldsCard Group="@HelpContext.GroupFirmware" Topics="@(new[] { "dongles/firmware" })" />
     <FirmwareCard />
-    <FieldsCard Group="@SettingsCatalog.GroupLog" />
+    <FieldsCard Group="@HelpContext.GroupLog" Topics="@(new[] { "general/logging" })" />
 </div>

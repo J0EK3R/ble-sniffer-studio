@@ -25,7 +25,7 @@
                 }
             </details>
         }
-        @if (Group == SettingsCatalog.GroupListener)
+        @if (Group == HelpContext.GroupListener)
         {
             @Lan()
         }
@@ -47,8 +47,11 @@
     private bool _ok;
     private bool _ack;
 
-    /// <summary>The card (group) caption; selects the catalog entries.</summary>
+    /// <summary>The card caption.</summary>
     [Parameter, EditorRequired] public string Group { get; set; } = "";
+
+    /// <summary>The leaves of the settings tree whose fields the card shows.</summary>
+    [Parameter, EditorRequired] public string[] Topics { get; set; } = [];
 
     /// <summary>Extra content under the fields (for example the MQTT password and test); receives the current form values.</summary>
     [Parameter] public RenderFragment<IReadOnlyDictionary<string, string>>? Extra { get; set; }
@@ -60,7 +63,7 @@
     // Takes the current values from the service.
     private void Load()
     {
-        _fields = Studio.Configuration?.View().Fields.Where(f => f.Field.Group == Group).ToList() ?? [];
+        _fields = Studio.Configuration?.View().Fields.Where(f => Topics.Contains(f.Field.Topic)).ToList() ?? [];
         _values.Clear();
         foreach (var view in _fields)
         {

@@ -70,10 +70,9 @@ public sealed class HelpContextTests
     [Fact]
     public void EverySettingsGroupHasItsOwnTopic()
     {
-        foreach (var group in SettingsCatalog.Fields.Select(f => f.Group).Distinct())
+        foreach (var topic in SettingsCatalog.Fields.Select(f => f.Topic).Distinct())
         {
-            Assert.True(HelpContext.HasCard(group), group);
-            Assert.NotEqual("pages/settings", HelpContext.TopicForCard(group));
+            Assert.NotNull(BleSnifferStudio.UI.SettingsPanel.SettingsTree.Find(topic));
         }
     }
 }
