@@ -266,7 +266,7 @@ public class TokenAndLoginTests
 
         var activity = string.Join("\n", rig.App.Container.Resolve<ActivityLog>().Lines());
         await rig.DisposeAsync(); // flushes the log file
-        var file = File.ReadAllText(logFile);
+        var file = HostRig.ReadShared(logFile);
         foreach (var secret in new[] { HostRig.Token, newToken, code, ticket, ticket[1..] })
         {
             Assert.DoesNotContain(secret, activity);

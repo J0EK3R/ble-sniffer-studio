@@ -144,8 +144,15 @@ public sealed class MqttSettingsTests : IAsyncLifetime
 
         // the secret is in the secret store only
         var secretFile = Directory.GetFiles(Path.Combine(dir, "secrets")).Single();
-        Assert.Equal(password, File.ReadAllText(secretFile));
-        if (!OperatingSystem.IsWindows())
+        Assert.Equal(password, rig.App.Container.Resolve<ISecretStore>().Read(Path.GetFileNameWithoutExtension(secretFile)));
+        if (OperatingSystem.IsWindows())
+        {
+            // a DPAPI blob: the plain password is in the file neither as UTF-8 nor as UTF-16
+            var raw = File.ReadAllBytes(secretFile);
+            Assert.False(raw.AsSpan().IndexOf(Encoding.UTF8.GetBytes(password)) >= 0);
+            Assert.False(raw.AsSpan().IndexOf(Encoding.Unicode.GetBytes(password)) >= 0);
+        }
+        else
         {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(secretFile));
         }
@@ -159,7 +166,7 @@ public sealed class MqttSettingsTests : IAsyncLifetime
         Assert.False(service.MqttPassword().Stored);
         Assert.Empty(Directory.GetFiles(Path.Combine(dir, "secrets")));
         await rig.DisposeAsync();
-        var file = File.ReadAllText(logFile);
+        var file = HostRig.ReadShared(logFile);
         foreach (var text in new[] { status, view, activity, config, context, file })
         {
             Assert.DoesNotContain(password, text);
