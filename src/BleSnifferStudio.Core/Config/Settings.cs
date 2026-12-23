@@ -228,6 +228,32 @@ public sealed class MqttSettings
     /// Size of the publish queue.
     /// </summary>
     public int QueueSize { get; set; } = 2000;
+
+    /// <summary>
+    /// Publish Home Assistant MQTT discovery and a low-rate state (needs <see cref="Enabled"/>).
+    /// </summary>
+    public bool HaDiscovery { get; set; } = true;
+
+    /// <summary>
+    /// Let Home Assistant operate the sniffer (capture on/off, recording): subscribes to the command topics. Off by default,
+    /// because everybody who can write to the broker could operate the dongle.
+    /// </summary>
+    public bool HaControl { get; set; }
+
+    /// <summary>
+    /// Discovery prefix of Home Assistant (its MQTT integration setting, default <c>homeassistant</c>).
+    /// </summary>
+    public string HaDiscoveryPrefix { get; set; } = "homeassistant";
+
+    /// <summary>
+    /// Seconds between two Home Assistant state messages that only differ in continuous values (frames per second, CRC errors).
+    /// </summary>
+    public int HaStateIntervalS { get; set; } = 10;
+
+    /// <summary>
+    /// Name of the device in Home Assistant; empty = <c>BLE Sniffer &lt;id&gt;</c>.
+    /// </summary>
+    public string HaDeviceName { get; set; } = "";
 }
 
 /// <summary>

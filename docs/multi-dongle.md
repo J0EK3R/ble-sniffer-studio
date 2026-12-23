@@ -93,7 +93,7 @@ does not end the recording. Single dongle recordings are byte-identical to earli
   dongle is unchanged.
 - MQTT: frame, event and decoded payloads carry `dongle`; topics are unchanged. Retained
   `<base>/dongles/<id>/status` and `<base>/dongles/<id>/availability` are added, and the retained status has a
-  `dongles` list. After a crash the retained per-dongle availability can be stale until the next start.
+  `dongles` list. Home Assistant gets one set of entities per dongle ([home-assistant.md](home-assistant.md#several-dongles)). After a crash the retained per-dongle availability can be stale until the next start.
 - UI: the status bar shows one chip per dongle, the Live table a `dongle` column and filter, and a Dongles page lists
   state, counters and actions. Mode and capture settings per dongle are on the Configure page (dongle select).
 

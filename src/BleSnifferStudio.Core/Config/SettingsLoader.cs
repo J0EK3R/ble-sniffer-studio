@@ -148,7 +148,12 @@ public static class SettingsLoader
         .Add("max_per_topic_per_s", Kind.Int, (s, v) => s.MaxPerTopicPerS = (int)Json.AsLong(v))
         .Add("max_total_per_s", Kind.Int, (s, v) => s.MaxTotalPerS = (int)Json.AsLong(v))
         .Add("adv_dedupe_ms", Kind.Int, (s, v) => s.AdvDedupeMs = (int)Json.AsLong(v))
-        .Add("queue_size", Kind.Int, (s, v) => s.QueueSize = (int)Json.AsLong(v));
+        .Add("queue_size", Kind.Int, (s, v) => s.QueueSize = (int)Json.AsLong(v))
+        .Add("ha_discovery", Kind.Bool, (s, v) => s.HaDiscovery = v.GetValue<bool>())
+        .Add("ha_control", Kind.Bool, (s, v) => s.HaControl = v.GetValue<bool>())
+        .Add("ha_discovery_prefix", Kind.Str, (s, v) => s.HaDiscoveryPrefix = Text(v))
+        .Add("ha_state_interval_s", Kind.Int, (s, v) => s.HaStateIntervalS = (int)Json.AsLong(v))
+        .Add("ha_device_name", Kind.Str, (s, v) => s.HaDeviceName = Text(v));
 
     private static readonly Section<LogSettings> LogSection = new Section<LogSettings>("log")
         .Add("level", Kind.Str, (s, v) => s.Level = Text(v))
@@ -310,12 +315,43 @@ public static class SettingsLoader
             throw new ConfigFileException(ex.Message);
         }
 
+        ValidateHomeAssistant(mqtt);
         ValidateDongles(sniffer);
         mqtt.Port = mqtt.Port != 0 ? mqtt.Port : mqtt.Tls ? 8883 : 1883;
         mqtt.Id = SanitizeId(mqtt.Id.Length > 0 ? mqtt.Id : Environment.MachineName);
         mqtt.ClientId = mqtt.ClientId.Length > 0 ? mqtt.ClientId : $"ble-sniffer-{mqtt.Id}";
         mqtt.Prefix = mqtt.Prefix.Trim('/');
     }
+
+    // The Home Assistant keys of [mqtt] (the same texts appear in the file loader and on the Settings page).
+    private static void ValidateHomeAssistant(MqttSettings mqtt)
+    {
+        mqtt.HaDiscoveryPrefix = mqtt.HaDiscoveryPrefix.Trim();
+        if (!IsValidDiscoveryPrefix(mqtt.HaDiscoveryPrefix))
+        {
+            throw new ConfigFileException("[mqtt] ha_discovery_prefix must be 1-64 characters of A-Z a-z 0-9 _ - and / (no leading or trailing /, no empty part)");
+        }
+
+        if (mqtt.HaStateIntervalS is < 5 or > 3600)
+        {
+            throw new ConfigFileException("[mqtt] ha_state_interval_s must be 5..3600");
+        }
+
+        mqtt.HaDeviceName = mqtt.HaDeviceName.Trim();
+        if (mqtt.HaDeviceName.Length > 64 || mqtt.HaDeviceName.Any(char.IsControl))
+        {
+            throw new ConfigFileException("[mqtt] ha_device_name must be at most 64 characters without control characters");
+        }
+    }
+
+    /// <summary>
+    /// True when the text is a usable Home Assistant discovery prefix (also used to check what is read back from the state file).
+    /// </summary>
+    public static bool IsValidDiscoveryPrefix(string prefix) => HaDiscoveryPrefixPattern.IsMatch(prefix);
+
+    // Discovery prefix: slash separated parts of [A-Za-z0-9_-]; no wildcard, no empty part, at most 64 characters in all.
+    private static readonly System.Text.RegularExpressions.Regex HaDiscoveryPrefixPattern =
+        new("^(?=.{1,64}$)[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$");
 
     // The rules of [[sniffer.dongle]] (the same texts appear in the file loader, the Settings page and --port handling).
     private static void ValidateDongles(SnifferSettings sniffer)

@@ -1,0 +1,138 @@
+{
+  "dev": {
+    "ids": [
+      "ble_sniffer_pc1"
+    ],
+    "name": "BLE Sniffer pc1",
+    "mf": "ble-sniffer-studio",
+    "mdl": "BLE / 2.4 GHz sniffer",
+    "sw": "{version}"
+  },
+  "o": {
+    "name": "ble-sniffer-studio",
+    "sw": "{version}",
+    "url": "https://github.com/J0EK3R/ble-sniffer-studio"
+  },
+  "qos": 1,
+  "cmps": {
+    "connected": {
+      "p": "binary_sensor",
+      "unique_id": "ble_sniffer_pc1_connected",
+      "name": "Dongle connected",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ 'ON' if value_json.connected else 'OFF' }}",
+      "payload_on": "ON",
+      "payload_off": "OFF",
+      "device_class": "connectivity",
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "mode": {
+      "p": "sensor",
+      "unique_id": "ble_sniffer_pc1_mode",
+      "name": "Mode",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ value_json.mode }}",
+      "icon": "mdi:radio-tower",
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "fps": {
+      "p": "sensor",
+      "unique_id": "ble_sniffer_pc1_fps",
+      "name": "Frames per second",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ value_json.fps }}",
+      "unit_of_measurement": "frames/s",
+      "state_class": "measurement",
+      "icon": "mdi:pulse",
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "crc_errors": {
+      "p": "sensor",
+      "unique_id": "ble_sniffer_pc1_crc_errors",
+      "name": "CRC errors",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ value_json.crc_errors }}",
+      "state_class": "total_increasing",
+      "entity_category": "diagnostic",
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "following": {
+      "p": "sensor",
+      "unique_id": "ble_sniffer_pc1_following",
+      "name": "Followed device",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ value_json.following }}",
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "version": {
+      "p": "sensor",
+      "unique_id": "ble_sniffer_pc1_version",
+      "name": "App version",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ value_json.version }}",
+      "entity_category": "diagnostic",
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "capture": {
+      "p": "switch",
+      "unique_id": "ble_sniffer_pc1_capture",
+      "name": "Capture",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ 'ON' if value_json.capturing else 'OFF' }}",
+      "state_on": "ON",
+      "state_off": "OFF",
+      "command_topic": "ble-sniffer/pc1/ha/capture/set",
+      "payload_on": "ON",
+      "payload_off": "OFF",
+      "retain": false,
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "recording": {
+      "p": "switch",
+      "unique_id": "ble_sniffer_pc1_recording",
+      "name": "Recording",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ 'ON' if value_json.recording else 'OFF' }}",
+      "state_on": "ON",
+      "state_off": "OFF",
+      "command_topic": "ble-sniffer/pc1/ha/record/set",
+      "payload_on": "ON",
+      "payload_off": "OFF",
+      "retain": false,
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    },
+    "recording_name": {
+      "p": "text",
+      "unique_id": "ble_sniffer_pc1_recording_name",
+      "name": "Recording name",
+      "state_topic": "ble-sniffer/pc1/ha/state",
+      "value_template": "{{ value_json.recording_name }}",
+      "command_topic": "ble-sniffer/pc1/ha/record_name/set",
+      "min": 0,
+      "max": 64,
+      "pattern": "^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$|^$",
+      "mode": "text",
+      "entity_category": "config",
+      "retain": false,
+      "availability_topic": "ble-sniffer/pc1/availability",
+      "payload_available": "online",
+      "payload_not_available": "offline"
+    }
+  }
+}

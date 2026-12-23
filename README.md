@@ -16,6 +16,7 @@ Claude, MQTT publisher and pcapng recording. It runs as a Windows desktop app, a
   remote controls are decoded ([vendor protocols](docs/vendor-protocols.md))
 - MCP server (16 tools plus 5 dissection tools) on `127.0.0.1:8780` with bearer token
 - MQTT publisher with retained status and last will ([topics](docs/config.md#mqtt-topics))
+- Home Assistant: the sniffer shows up by itself (MQTT discovery), optional control of capture and recording ([guide](docs/home-assistant.md))
 - Same behaviour as the Python `ble-sniffer-bridge` ([parity](docs/parity.md))
 - Several dongles at once (per-channel capture, two followed hubs, BLE plus XN297L), one pcapng with an interface per dongle
 - Works without hardware: `--simulate` runs a simulated dongle

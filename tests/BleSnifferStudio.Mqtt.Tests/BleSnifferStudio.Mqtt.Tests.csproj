@@ -12,6 +12,10 @@
     <PackageReference Include="MQTTnet.Server" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Golden discovery documents of the Home Assistant device. -->
+    <None Include="golden/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../src/BleSnifferStudio.Mqtt/BleSnifferStudio.Mqtt.csproj" />
     <ProjectReference Include="../BleSnifferStudio.TestSupport/BleSnifferStudio.TestSupport.csproj" />
   </ItemGroup>

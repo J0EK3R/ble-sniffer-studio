@@ -91,7 +91,10 @@ the `configure` tool, applied after every (re)connect. `[[sniffer.dongle]]` entr
 only while MCP is enabled.
 
 `[mqtt]`: `enabled`, `host`, `port` (0 = 1883, or 8883 with TLS), `username`, `tls`, `cafile`, `insecure`, `client_id`,
-`id` (topic id, default host name), `prefix` (`ble-sniffer`), `keepalive`, `status_interval_s`. `[mqtt.limits]`:
+`id` (topic id, default host name), `prefix` (`ble-sniffer`), `keepalive`, `status_interval_s`. Home Assistant (see
+[home-assistant.md](home-assistant.md)): `ha_discovery` (true), `ha_control` (false), `ha_discovery_prefix` (`homeassistant`;
+1-64 characters of `A-Za-z0-9_-` and `/`, no wildcard), `ha_state_interval_s` (10; 5..3600), `ha_device_name` (empty = `BLE Sniffer <id>`;
+at most 64 characters). They apply at once from the Settings page (card "Home Assistant"). `[mqtt.limits]`:
 `filter`, `max_per_topic_per_s` (10), `max_total_per_s` (100), `adv_dedupe_ms` (1000), `queue_size` (2000).
 
 `[dissect]`: `enabled` (true). `false` switches the whole dissection off: no analysis on the reader path, no Info column
@@ -106,6 +109,10 @@ Below `<prefix>/<id>`: `availability` (`online`/`offline`, retained, last will),
 `frames/ble/conn/<access address>`, `frames/ble/_other`, `frames/xn297l/<address>` (`_raw`), `marker`, `event`.
 Frames are filtered, de-duplicated (advertising only) and rate limited per topic and globally; markers and events are
 not. A missing or stalled broker never slows the capture: frames are dropped and counted in `status.mqtt`.
+
+Home Assistant adds (additive, details in [home-assistant.md](home-assistant.md)): `<base>/ha/state` (retained), `<base>/ha/result`,
+and with `ha_control` the command topics `<base>/ha/capture/set`, `record/set`, `record_name/set` (and `<base>/ha/<dongle>/capture/set`
+with several dongles); discovery goes to `<discovery prefix>/device/<node id>/config`. `status.mqtt.ha` counts commands.
 
 ## HTTP endpoint
 

@@ -10,6 +10,7 @@ using System.Threading.Channels;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
 using BleSnifferStudio.Dissection;
+using BleSnifferStudio.Mqtt.HomeAssistant;
 using BleSnifferStudio.Model;
 using BleSnifferStudio.Storage;
 using Microsoft.Extensions.Logging;
@@ -33,6 +34,24 @@ public sealed class MqttPublisherOptions
 
     /// <summary>A failing broker is logged at most this often.</summary>
     public TimeSpan FailLogInterval { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>A Home Assistant message that the broker does not accept in this time ends the session (it reconnects).</summary>
+    public TimeSpan HaPublishTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>A command from Home Assistant that takes longer is reported as timed out.</summary>
+    public TimeSpan HaCommandTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>Shortest time between two executed commands.</summary>
+    public TimeSpan HaCommandSpacing { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Fixed part of the delay between a Home Assistant birth message and the new discovery.</summary>
+    public TimeSpan HaRepublishDelay { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Random part (0 up to this) of that delay, so a restart of Home Assistant does not make every client answer at once.</summary>
+    public TimeSpan HaRepublishJitter { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>A birth message closer than this to the previous one is ignored.</summary>
+    public TimeSpan HaBirthGap { get; init; } = TimeSpan.FromSeconds(2);
 }
 
 /// <summary>
@@ -61,8 +80,10 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly object _statusLock = new();
     private readonly IDissectionSource? _decoded; // opt-in: dissected summaries next to the raw frames
+    private readonly HaBridge _ha; // Home Assistant discovery, state and commands
 
     private volatile IMqttConnection? _connection; // set while connected and announced
+    private volatile IMqttConnection? _session; // the established client from the start of the session (even while it is being announced) until the session disposed it
     private volatile bool _accepting; // a session is being announced or served: frames may be queued
     private volatile TaskCompletionSource? _announced; // completed when the session is announced (or over)
     private Task? _connectionTask;
@@ -87,8 +108,11 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     /// <param name="options">Timings.</param>
     /// <param name="log">Logger.</param>
     /// <param name="decoded">When set, published BLE frames also get a summary on the decoded topics (off by default).</param>
+    /// <param name="haControl">What Home Assistant may operate; without it (or with <c>ha_control</c> off) no command topic is subscribed.</param>
+    /// <param name="haStateDirectory">Directory of the file that remembers the published Home Assistant device; null = not remembered.</param>
     public MqttPublisher(MqttSettings settings, Func<JsonObject> statusProvider, IMqttConnectionFactory factory, IClock? clock = null,
-        MqttPublisherOptions? options = null, ILogger? log = null, IDissectionSource? decoded = null)
+        MqttPublisherOptions? options = null, ILogger? log = null, IDissectionSource? decoded = null, IHaControl? haControl = null,
+        string? haStateDirectory = null)
     {
         _decoded = decoded;
         _settings = settings;
@@ -105,6 +129,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         _filter = FrameFilter.Compile(settings.Filter);
         _global = new TokenBucket(settings.MaxTotalPerS, settings.MaxTotalPerS, _clock);
         _dedupe = new Dedupe(settings.AdvDedupeMs, _clock);
+        _ha = new HaBridge(settings, _base, statusProvider, haControl, _clock, _options, _log, haStateDirectory);
     }
 
     /// <summary>
@@ -141,7 +166,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     {
         ["enabled"] = true, ["connected"] = Connected, ["published"] = Interlocked.Read(ref _published),
         ["suppressed"] = Interlocked.Read(ref _suppressed), ["dropped"] = Interlocked.Read(ref _dropped),
-        ["connect_failures"] = _connectFailures, ["last_error"] = _lastError,
+        ["connect_failures"] = _connectFailures, ["last_error"] = _lastError, ["ha"] = _ha.Counters(),
     };
 
     /// <summary>
@@ -157,10 +182,11 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         await _stop.CancelAsync();
         _queue.Writer.TryComplete();
         await Task.WhenAll(Quiet(_pumpTask), Quiet(_connectionTask)).ConfigureAwait(false);
-        var connection = _connection;
+        var connection = _session; // also a session that was cancelled while "online" was out but the status was not
+        _connection = null;
+        _session = null;
         if (connection is not null)
         {
-            _connection = null;
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -296,20 +322,25 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     // Announce, then publish the status periodically until the connection is lost.
     private async Task ServeSessionAsync(IMqttConnection connection, Task<string> lost, TaskCompletionSource announced)
     {
+        await using var ha = _ha.Begin(connection, lost, _stop.Token);
+        _session = connection; // from here on DisposeAsync is responsible for it (offline, disconnect, dispose) if the session is cancelled
         try
         {
             _lastStatusKey = null; // force a status publish
             _dongleKeys.Clear();
+            await ha.AnnounceDiscoveryAsync(); // entities first, so they exist before they become available
             await connection.PublishAsync($"{_base}/availability", "online", QosEvents, true, _stop.Token);
             await PublishStatusAsync(connection, false);
             _connection = connection; // the pump publishes frames from now on
             announced.TrySetResult();
+            await ha.StartAsync();
             while (!_stop.IsCancellationRequested && !lost.IsCompleted)
             {
                 await Task.WhenAny(lost, Task.Delay(_options.StatusCheck, _stop.Token));
                 if (!lost.IsCompleted)
                 {
                     await PublishStatusAsync(connection, DateTime.UtcNow - _lastStatusAt < TimeSpan.FromSeconds(_settings.StatusIntervalS));
+                    await ha.TickAsync();
                 }
             }
         }
@@ -334,6 +365,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
 
         _log.LogWarning("MQTT disconnected: {Error}", _lastError);
         _connection = null;
+        _session = null; // disposed here: DisposeAsync must not use it again
         await connection.DisposeAsync();
     }
 

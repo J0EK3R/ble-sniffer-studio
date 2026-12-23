@@ -1,5 +1,6 @@
 // IMqttConnection on top of MQTTnet (MQTT 3.1.1, like the Python bridge).
 
+using System.Buffers;
 using BleSnifferStudio.Config;
 using MQTTnet;
 using MQTTnet.Adapter;
@@ -67,6 +68,7 @@ public sealed class MqttNetConnection : IMqttConnection
         }
 
         _options = builder.Build();
+        _client.ApplicationMessageReceivedAsync += OnReceived;
         _client.DisconnectedAsync += e =>
         {
             if (!_closing)
@@ -80,6 +82,27 @@ public sealed class MqttNetConnection : IMqttConnection
 
     /// <inheritdoc />
     public event Action<string>? Lost;
+
+    /// <inheritdoc />
+    public event Action<MqttInbound>? MessageReceived;
+
+    // Hands a received message to the subscribers; never throws and never keeps a payload longer than the limit.
+    private Task OnReceived(MqttApplicationMessageReceivedEventArgs args)
+    {
+        try
+        {
+            var message = args.ApplicationMessage;
+            var oversize = message.Payload.Length > MqttInbound.MaxInboundBytes;
+            var payload = oversize ? [] : message.Payload.ToArray();
+            MessageReceived?.Invoke(new MqttInbound(message.Topic, payload, message.Retain, oversize));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // a faulty handler must not break the receive loop of the client
+        }
+
+        return Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct)
@@ -116,6 +139,16 @@ public sealed class MqttNetConnection : IMqttConnection
             .WithRetainFlag(retain)
             .Build();
         await _client.PublishAsync(message, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SubscribeAsync(string topic, int qos, CancellationToken ct)
+    {
+        var result = await _client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder()
+            .WithTopicFilter(topic, (MqttQualityOfServiceLevel)qos).Build(), ct);
+        // 0x00..0x02 are the granted QoS levels, 0x80 is a refusal (MQTT 3.1.1)
+        return result.Items.All(i => i.ResultCode is MqttClientSubscribeResultCode.GrantedQoS0 or MqttClientSubscribeResultCode.GrantedQoS1
+            or MqttClientSubscribeResultCode.GrantedQoS2);
     }
 
     /// <inheritdoc />
