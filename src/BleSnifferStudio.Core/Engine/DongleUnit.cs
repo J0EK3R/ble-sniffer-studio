@@ -14,6 +14,7 @@
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Dissection;
+using BleSnifferStudio.Firmware;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Model;
 using BleSnifferStudio.Protocol;
@@ -527,6 +528,80 @@ public sealed class DongleUnit
     /// Takes the serial port again.
     /// </summary>
     public void Connect() => Link.Reacquire();
+
+    /// <summary>
+    /// Firmware update, command path: stops the receiver, sends <c>bootloader uf2</c> and lets go of the port, which is about to
+    /// vanish. The wish to capture (<c>WantRunning</c>) and the configuration are kept, so the on-connect apply restores them
+    /// after the new firmware has come back (it is not <see cref="StopAsync"/>, which would forget the wish).
+    /// </summary>
+    public async Task EnterBootloaderAsync(CancellationToken ct = default)
+    {
+        if (!Connected)
+        {
+            throw new FirmwareException(FirmwareError.NotReady, "The dongle is not connected.");
+        }
+
+        if (!Link.SupportsBootloaderCommand)
+        {
+            throw new FirmwareException(FirmwareError.CommandRejected, "This firmware has no bootloader command.");
+        }
+
+        await _ctl.WaitAsync(ct);
+        try
+        {
+            await Link.CommandAsync("stop", ct: ct);
+            _running = false;
+            try
+            {
+                await Link.CommandAsync("bootloader uf2", ct: ct);
+            }
+            catch (DongleException ex) when (ex is not (LinkDownException or DongleTimeoutException))
+            {
+                throw new FirmwareException(FirmwareError.CommandRejected, "The dongle refused the bootloader command.", ex);
+            }
+
+            // the dongle resets about 100 ms after its OK; letting go now keeps the supervisor from reopening a vanished port
+            await Link.ReleaseAsync();
+        }
+        catch (DongleException ex)
+        {
+            throw new FirmwareException(FirmwareError.NotReady, $"The dongle stopped answering: {ex.Message}", ex);
+        }
+        finally
+        {
+            _ctl.Release();
+        }
+    }
+
+    /// <summary>
+    /// Firmware update, guided path: stops the receiver and lets go of the port; the user presses the button next.
+    /// The wish to capture is kept (see <see cref="EnterBootloaderAsync"/>).
+    /// </summary>
+    public async Task PrepareManualBootloaderAsync(CancellationToken ct = default)
+    {
+        await _ctl.WaitAsync(ct);
+        try
+        {
+            if (Connected)
+            {
+                try
+                {
+                    await Link.CommandAsync("stop", ct: ct);
+                    _running = false;
+                }
+                catch (DongleException ex)
+                {
+                    throw new FirmwareException(FirmwareError.NotReady, $"The dongle stopped answering: {ex.Message}", ex);
+                }
+            }
+
+            await Link.ReleaseAsync();
+        }
+        finally
+        {
+            _ctl.Release();
+        }
+    }
 
     // --------------------------------------------------------------- status
 
