@@ -62,7 +62,9 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     private readonly object _statusLock = new();
     private readonly IDissectionSource? _decoded; // opt-in: dissected summaries next to the raw frames
 
-    private volatile IMqttConnection? _connection; // set while connected
+    private volatile IMqttConnection? _connection; // set while connected and announced
+    private volatile bool _accepting; // a session is being announced or served: frames may be queued
+    private volatile TaskCompletionSource? _announced; // completed when the session is announced (or over)
     private Task? _connectionTask;
     private Task? _pumpTask;
     private long _published;
@@ -122,7 +124,9 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     /// </summary>
     public void Offer(Frame frame)
     {
-        if (_connection is null || !_queue.Writer.TryWrite(frame))
+        // Frames are accepted as soon as the connection exists, also while "online" and the status are still being published:
+        // a client that waits for the availability message may start sending at once (the pump holds them until announced).
+        if (!_accepting || !_queue.Writer.TryWrite(frame))
         {
             Interlocked.Increment(ref _dropped);
         }
@@ -265,15 +269,33 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
         }
     }
 
-    // One established session: announce, then publish the status periodically until the connection is lost.
+    // One established session; frames are accepted while it lasts.
     private async Task ServeAsync(IMqttConnection connection, Task<string> lost)
+    {
+        var announced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _announced = announced;
+        _accepting = true;
+        try
+        {
+            await ServeSessionAsync(connection, lost, announced);
+        }
+        finally
+        {
+            _accepting = false;
+            announced.TrySetResult(); // releases a pump that waits for the announcement of a session that failed
+        }
+    }
+
+    // Announce, then publish the status periodically until the connection is lost.
+    private async Task ServeSessionAsync(IMqttConnection connection, Task<string> lost, TaskCompletionSource announced)
     {
         try
         {
             _lastStatusKey = null; // force a status publish
             await connection.PublishAsync($"{_base}/availability", "online", QosEvents, true, _stop.Token);
             await PublishStatusAsync(connection, false);
-            _connection = connection; // frames are accepted from now on
+            _connection = connection; // the pump publishes frames from now on
+            announced.TrySetResult();
             while (!_stop.IsCancellationRequested && !lost.IsCompleted)
             {
                 await Task.WhenAny(lost, Task.Delay(_options.StatusCheck, _stop.Token));
@@ -357,6 +379,12 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
             await foreach (var frame in _queue.Reader.ReadAllAsync(_stop.Token))
             {
                 var connection = _connection;
+                if (connection is null && _accepting && _announced is { } announced)
+                {
+                    await announced.Task.WaitAsync(_stop.Token); // queued while "online" and the status were being published
+                    connection = _connection;
+                }
+
                 if (connection is null)
                 {
                     Interlocked.Increment(ref _dropped); // the broker went away while the frame was queued
