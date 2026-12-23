@@ -3,6 +3,7 @@
 using System.Reflection;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.UI.Help;
+using BleSnifferStudio.UI.SettingsPanel;
 using Microsoft.AspNetCore.Components;
 using Xunit;
 
@@ -18,9 +19,16 @@ public sealed class HelpContextTests
     [InlineData("configure", "pages/configure")]
     [InlineData("recordings", "pages/recordings")]
     [InlineData("status", "pages/status")]
-    [InlineData("settings", "pages/settings")]
-    [InlineData("settings/", "pages/settings")]
-    [InlineData("Settings?x=1", "pages/settings")]
+    [InlineData("settings", "settings/general")]
+    [InlineData("settings/", "settings/general")]
+    [InlineData("Settings?x=1", "settings/general")]
+    [InlineData("settings/mqtt", "settings/mqtt")]
+    [InlineData("settings/mqtt/broker", "settings/mqtt")]
+    [InlineData("settings/mqtt/home-assistant?x=1", "settings/home-assistant")]
+    [InlineData("settings/dongles/firmware", "settings/firmware")]
+    [InlineData("settings/access/token", "settings/token")]
+    [InlineData("settings/general/appearance", "settings/appearance")]
+    [InlineData("settings/nowhere", "pages/settings")]
     [InlineData("configure?dongle=d1", "pages/configure")]
     [InlineData("?x=1", "pages/live")]
     [InlineData("help", "index")]
@@ -39,6 +47,7 @@ public sealed class HelpContextTests
             .SelectMany(t => t.GetCustomAttributes<RouteAttribute>())
             .Select(r => r.Template.Trim('/'))
             .Where(t => t != "help" && !t.StartsWith("help/", StringComparison.Ordinal))
+            .Where(t => t != "settings/{*Path}") // the catch-all of the settings tree: its nodes are checked below
             .ToList();
         Assert.Contains("", routes);
         Assert.Contains("dongles", routes);
@@ -48,5 +57,7 @@ public sealed class HelpContextTests
         }
 
         Assert.Equal(routes.Order(), HelpContext.PagePaths.Order()); // the table has no entry without a page either
+        Assert.Contains(typeof(HelpContext).Assembly.GetTypes().SelectMany(t => t.GetCustomAttributes<RouteAttribute>()), r => r.Template == "/settings/{*Path}");
+        Assert.All(SettingsTree.All, n => Assert.Equal(n.HelpTopic, HelpContext.TopicForPath("settings/" + n.Path)));
     }
 }

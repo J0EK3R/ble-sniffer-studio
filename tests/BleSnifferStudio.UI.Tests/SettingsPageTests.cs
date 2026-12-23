@@ -3,6 +3,7 @@
 using BleSnifferStudio.Config;
 using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.UI.Pages;
+using BleSnifferStudio.UI.SettingsPanel;
 using BleSnifferStudio.UI.Tests.SettingsPanel;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,12 +13,12 @@ namespace BleSnifferStudio.UI.Tests;
 
 public sealed class SettingsPageTests : BunitContext
 {
-    private async Task<(IRenderedComponent<SettingsPage> Cut, FakeSettingsAccess Fake)> RenderAsync(string locked = "", bool unreadable = false, string? notice = null)
+    private async Task<(IRenderedComponent<SettingsPage> Cut, FakeSettingsAccess Fake)> RenderAsync(string path = "", string locked = "", bool unreadable = false, string? notice = null)
     {
         var rig = await EngineRig.CreateAsync();
         var fake = new FakeSettingsAccess(locked) { Unreadable = unreadable, Notice = notice };
         this.AddStudio(rig.Engine, rig.Dir, fake);
-        return (Render<SettingsPage>(), fake);
+        return (Render<SettingsPage>(p => p.Add(x => x.Path, path)), fake);
     }
 
     /// <summary>
@@ -26,16 +27,22 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task EveryCatalogFieldIsOnThePage()
     {
-        var (cut, _) = await RenderAsync();
-        foreach (var field in SettingsCatalog.Fields)
-        {
-            var row = cut.Find($"[data-key='{field.Id}']");
-            Assert.Equal(field.Advanced, row.ParentElement!.TagName == "DETAILS"); // advanced: collapsed area, common: visible
-        }
-
+        var (cut, _) = await RenderAsync("general");
         Assert.Contains("config.toml", cut.Markup);
         Assert.Contains("no config file yet", cut.Markup);
-        Assert.Equal(SettingsCatalog.Fields.Count, cut.FindAll("[data-key]").Count); // none twice
+        var seen = new List<string>();
+        foreach (var root in SettingsTree.Roots)
+        {
+            cut.Render(p => p.Add(x => x.Path, root.Path));
+            foreach (var row in cut.FindAll("[data-key]"))
+            {
+                var field = SettingsCatalog.Fields.Single(f => f.Id == row.GetAttribute("data-key"));
+                Assert.Equal(field.Advanced, row.ParentElement!.TagName == "DETAILS"); // advanced: collapsed area, common: visible
+                seen.Add(field.Id);
+            }
+        }
+
+        Assert.Equal(SettingsCatalog.Fields.Select(f => f.Id).Order(), seen.Order()); // every setting once, none twice
     }
 
     /// <summary>
@@ -44,12 +51,11 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task LockedFieldsAreDisabledAndLabelled()
     {
-        var (cut, _) = await RenderAsync("mcp.port");
+        var (cut, _) = await RenderAsync("access", "mcp.port");
         var port = cut.Find("[data-key='mcp.port']");
         Assert.Contains("set by command line or environment", port.TextContent);
         Assert.True(port.QuerySelector("input")!.HasAttribute("disabled"));
         Assert.Contains("needs a restart", port.TextContent);
-        Assert.DoesNotContain("needs a restart", cut.Find("[data-key='sniffer.port']").TextContent);
         Assert.False(cut.Find("[data-key='mcp.host']").QuerySelector("input")!.HasAttribute("disabled"));
     }
 
@@ -59,7 +65,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task LanHelperOffersTheFirewallCommandAndSendsTheConfirmation()
     {
-        var (cut, fake) = await RenderAsync();
+        var (cut, fake) = await RenderAsync("access/web");
         Assert.Empty(cut.FindAll("#firewall-command"));
         await cut.FindAll("button").Single(b => b.TextContent.StartsWith("Allow other PCs")).ClickAsync();
         Assert.Contains("-LocalPort 8780", cut.Find("#firewall-command").TextContent);
@@ -77,20 +83,22 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task SaveBarFollowsTheEdits()
     {
-        var (cut, fake) = await RenderAsync();
+        var (cut, fake) = await RenderAsync("dongles/connection");
         Assert.Contains("empty", cut.Find("#savebar").ClassList);
-        cut.Find("#f-sniffer\\.record_dir").Change("/data/rec");
         cut.Find("#f-sniffer\\.autostart").Change(false);
+        cut.Render(p => p.Add(x => x.Path, "capture/recording")); // another area: the edit is kept
+        cut.Find("#f-sniffer\\.record_dir").Change("/data/rec");
         Assert.Equal("2 changes", cut.Find("#savebar-count").TextContent);
         Assert.Contains("restart needed", cut.Find("#savebar").TextContent);
         await cut.Find("#savebar-discard").ClickAsync();
         Assert.Contains("empty", cut.Find("#savebar").ClassList);
-        Assert.Equal("true", cut.Find("#f-sniffer\\.autostart").GetAttribute("checked") is null ? "false" : "true");
+        Assert.Equal("recordings", cut.Find("#f-sniffer\\.record_dir").GetAttribute("value")); // the default again
 
         cut.Find("#f-sniffer\\.record_dir").Change("/data/rec");
+        cut.Render(p => p.Add(x => x.Path, "dongles/connection"));
         cut.Find("#f-sniffer\\.autostart").Change(false);
         await cut.Find("#savebar-save").ClickAsync();
-        cut.WaitForAssertion(() => Assert.Single(fake.Saves));
+        cut.WaitForAssertion(() => Assert.Single(fake.Saves)); // one save for both areas
         Assert.Equal("/data/rec", fake.Saves[0].Values["sniffer.record_dir"]);
         Assert.Equal("false", fake.Saves[0].Values["sniffer.autostart"]);
         Assert.Equal(2, fake.Saves[0].Values.Count);
@@ -103,7 +111,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task MqttPasswordIsWriteOnly()
     {
-        var (cut, fake) = await RenderAsync();
+        var (cut, fake) = await RenderAsync("mqtt/broker");
         Assert.Contains("No password is stored", cut.Find("#mqtt-password-state").TextContent);
         cut.Find("#mqtt-password").Input("s3cret-pass");
         Assert.DoesNotContain("s3cret-pass", cut.Markup);
@@ -128,7 +136,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task MqttTestUsesTheDraft()
     {
-        var (cut, fake) = await RenderAsync();
+        var (cut, fake) = await RenderAsync("mqtt");
         cut.Find("#f-mqtt\\.host").Change("other-broker");
         cut.Find("#mqtt-password").Input("tYp3d-secret");
         await cut.FindAll("button").Single(b => b.TextContent == "Test connection").ClickAsync();
@@ -144,7 +152,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task UnreadablePasswordAsksForANewOne()
     {
-        var (cut, _) = await RenderAsync(unreadable: true);
+        var (cut, _) = await RenderAsync("mqtt", unreadable: true);
         Assert.Contains("cannot be read", cut.Find("#mqtt-password-state").TextContent);
         Assert.Contains(cut.FindAll("button"), b => b.TextContent == "Remove password");
     }
@@ -155,7 +163,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task RefusedSaveShowsTheMessageAndFocusesTheField()
     {
-        var (cut, fake) = await RenderAsync();
+        var (cut, fake) = await RenderAsync("mqtt");
         fake.Next = new SaveOutcome(false, "[mqtt] keepalive: expected a whole number", [], "mqtt.keepalive");
         cut.Find("#f-mqtt\\.keepalive").Change("abc");
         await cut.Find("#savebar-save").ClickAsync();
@@ -172,7 +180,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task PortNameInTheSerialFieldIsRefusedBeforeSending()
     {
-        var (cut, fake) = await RenderAsync();
+        var (cut, fake) = await RenderAsync("dongles/list");
         await cut.FindAll("button").First(b => b.TextContent == "Add").ClickAsync();
         cut.Find("input[aria-label='serial of d1']").Change("COM8");
         await cut.Find("#savebar-save").ClickAsync();
@@ -186,7 +194,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task FirstSaveNoticeIsShown()
     {
-        var (cut, _) = await RenderAsync(notice: "kept once as config.toml.orig");
+        var (cut, _) = await RenderAsync("general/files", notice: "kept once as config.toml.orig");
         Assert.Contains("config.toml.orig", cut.Find("#first-save-notice").TextContent);
     }
 
@@ -196,7 +204,7 @@ public sealed class SettingsPageTests : BunitContext
     [Fact]
     public async Task NoNoticeWhenNotNeeded()
     {
-        var (cut, _) = await RenderAsync();
+        var (cut, _) = await RenderAsync("general/files");
         Assert.Empty(cut.FindAll("#first-save-notice"));
     }
 }

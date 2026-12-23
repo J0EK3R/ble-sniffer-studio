@@ -87,6 +87,18 @@ window.studio = {
     var el = document.getElementById(id);
     if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
   },
+  // Settings tree: catches the keys of an ARIA tree before the browser acts on them (scrolling, page keys) and hands them to the
+  // component. Called once per tree element; other keys are left alone.
+  treeKeys: function (el, ref) {
+    if (!el || el._bssTree) { return; }
+    el._bssTree = true;
+    var keys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' '];
+    el.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || keys.indexOf(e.key) < 0 || !e.target.closest('[role=treeitem]')) { return; }
+      e.preventDefault();
+      ref.invokeMethodAsync('OnKey', e.key);
+    });
+  },
   historyBack: function () { history.back(); },
   historyForward: function () { history.forward(); },
   helpTop: function () {

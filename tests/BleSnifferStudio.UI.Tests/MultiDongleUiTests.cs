@@ -204,7 +204,7 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<SettingsPage>();
+        var cut = Render<SettingsPage>(p => p.Add(x => x.Path, "dongles/list"));
         Assert.Single(cut.FindAll("[aria-label='dongle entries'] .dongle-entry"));
         Assert.Contains("ignored", cut.Markup); // the port setting is shadowed while entries exist
         cut.FindAll("button").First(b => b.TextContent == "Add").Click();
@@ -223,7 +223,7 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<SettingsPage>();
+        var cut = Render<SettingsPage>(p => p.Add(x => x.Path, "dongles/list"));
         cut.Find("button[aria-label='Remove d1']").Click();
         Assert.Contains("Not saved yet", cut.Markup); // the removal is only pending until Save
         Assert.Null(config.SavedEntries);
@@ -240,7 +240,7 @@ public sealed class MultiDongleUiTests : BunitContext
     {
         await using var rig = await MultiRig.CreateAsync(2);
         Register(rig.Engine, rig.Dir, new FakeConfig());
-        var cut = Render<SettingsPage>();
+        var cut = Render<SettingsPage>(p => p.Add(x => x.Path, "dongles/list"));
         cut.Find("button[aria-label='Remove d1']").Click();
         Assert.Contains("d1 will be removed", cut.Markup);
         cut.FindAll("button").First(b => b.TextContent == "Add").Click();
@@ -267,7 +267,7 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<SettingsPage>();
+        var cut = Render<SettingsPage>(p => p.Add(x => x.Path, "dongles/list"));
         Assert.DoesNotContain("neither a serial nor a port", cut.Markup); // a lone entry is fine
         cut.FindAll("button").First(b => b.TextContent == "Add").Click();
         Assert.Contains("neither a serial nor a port", cut.Find(".dongle-entry [role=note]").TextContent); // at the entry
@@ -285,7 +285,7 @@ public sealed class MultiDongleUiTests : BunitContext
         await using var rig = await MultiRig.CreateAsync(2);
         var config = new FakeConfig();
         Register(rig.Engine, rig.Dir, config);
-        var cut = Render<SettingsPage>();
+        var cut = Render<SettingsPage>(p => p.Add(x => x.Path, "dongles/list"));
         cut.Find("input[aria-label='serial of d1']").Change(typed);
         await cut.Find("#savebar-save").ClickAsync();
         cut.WaitForAssertion(() => Assert.Contains("port field", cut.Find("#savebar-error").TextContent));

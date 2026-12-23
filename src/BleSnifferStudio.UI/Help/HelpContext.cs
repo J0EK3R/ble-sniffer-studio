@@ -1,12 +1,11 @@
-// Which help topic belongs to which page and which card of the Settings page. One table for the layout icon, the card
-// links and the tests.
+// Which help topic belongs to which page and to which node of the Settings tree. One table for the layout icon and the tests.
 
 using BleSnifferStudio.UI.SettingsPanel;
 
 namespace BleSnifferStudio.UI.Help;
 
 /// <summary>
-/// Maps pages and Settings cards to their help topic.
+/// Maps pages and Settings nodes to their help topic.
 /// </summary>
 internal static class HelpContext
 {
@@ -20,7 +19,7 @@ internal static class HelpContext
         ["configure"] = "pages/configure",
         ["recordings"] = "pages/recordings",
         ["status"] = "pages/status",
-        ["settings"] = "pages/settings",
+        ["settings"] = "pages/settings", // the overview; the page itself answers with the topic of its node (see TopicForPath)
     };
 
     /// <summary>
@@ -38,11 +37,17 @@ internal static class HelpContext
         var path = relativePath ?? "";
         var cut = path.IndexOfAny(['?', '#']);
         path = (cut >= 0 ? path[..cut] : path).Trim('/');
-        return Pages.GetValueOrDefault(path, HelpTopics.Index);
+        if (path.StartsWith("settings/", StringComparison.OrdinalIgnoreCase))
+        {
+            // a node of the settings tree has its own topic; an unknown address shows the overview
+            return SettingsTree.Find(path["settings/".Length..])?.HelpTopic ?? "pages/settings";
+        }
+
+        return string.Equals(path, "settings", StringComparison.OrdinalIgnoreCase) ? SettingsTree.Default.HelpTopic : Pages.GetValueOrDefault(path, HelpTopics.Index);
     }
 
     /// <summary>
-    /// Every topic that a page or card points to.
+    /// Every topic that a page or a node of the settings tree points to.
     /// </summary>
     public static IEnumerable<string> MappedTopics => SettingsTree.All.Select(n => n.HelpTopic).Concat(Pages.Values).Distinct();
 }

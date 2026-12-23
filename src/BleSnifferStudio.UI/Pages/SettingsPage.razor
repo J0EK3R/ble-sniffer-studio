@@ -1,35 +1,97 @@
-@* Settings: every setting of the application in one shared draft and one save bar. *@
+@* Settings: a tree of topics on the left, the settings of the selected topic on the right, one shared draft and one save bar. *@
 @page "/settings"
+@page "/settings/{*Path}"
 @inherits StudioComponent
-@using BleSnifferStudio.UI.SettingsPanel
+@using BleSnifferStudio.UI.Help
 @inject SettingsDraft Draft
 @inject SettingsViewState View
 @inject IJSRuntime JS
-<h2>Settings</h2>
-<div class="settings-main">
-    @foreach (var leaf in SettingsTree.Leaves)
-    {
-        <SettingsLeaf Node="@leaf" @key="leaf.Path" />
-    }
+@inject NavigationManager Nav
+<div class="settings-layout">
+    <aside class="settings-side">
+        <button type="button" class="topics-toggle" aria-expanded="@(_panelOpen ? "true" : "false")" aria-controls="settings-tree-panel" @onclick="() => _panelOpen = !_panelOpen">
+            Topics: <b>@Breadcrumb</b>
+        </button>
+        <div id="settings-tree-panel" class="tree-panel @(_panelOpen ? "open" : "")">
+            <SettingsTreeView Selected="@_node" HealthOf="HealthOf" />
+        </div>
+    </aside>
+    <div class="settings-content">
+        <div class="settings-main">
+            @if (_node.IsLeaf)
+            {
+                <SettingsLeaf Node="@_node" HeadingLevel="2" @key="_node.Path" />
+            }
+            else
+            {
+                <h2>@_node.Title <HelpLink Topic="@_node.HelpTopic" Caption="@_node.Title" /></h2>
+                @foreach (var leaf in SettingsTree.LeavesBelow(_node))
+                {
+                    <SettingsLeaf Node="@leaf" @key="leaf.Path" />
+                }
+            }
+        </div>
+        <SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="0" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
+    </div>
 </div>
-<SaveBar Message="@View.Message" MessageOk="@View.MessageOk" OutsideFilter="0" OnSave="SaveAsync" OnDiscard="DiscardAsync" OnDismiss="Dismiss" />
 
 @code {
+    private SettingsNode _node = SettingsTree.Default;
+    private bool _panelOpen;
+    private Dictionary<string, SettingsHealthMark?> _health = [];
     private string? _focusId;
 
     protected override int RefreshMs => 2000;
+
+    /// <summary>The path below <c>/settings</c>; empty = the first topic.</summary>
+    [Parameter] public string? Path { get; set; }
+
+    private string Breadcrumb => SettingsTree.Parent(_node) is { } parent ? $"{parent.Title} / {_node.Title}" : _node.Title;
 
     protected override void OnInitialized()
     {
         Draft.EnsureLoaded();
         Draft.Changed += OnDraftChanged;
+        LoadHealth();
     }
+
+    // The address names the node; an unknown address goes back to /settings. The node and its parent are opened in the tree.
+    protected override void OnParametersSet()
+    {
+        var node = string.IsNullOrEmpty(Path) ? SettingsTree.Default : SettingsTree.Find(Path);
+        if (node is null)
+        {
+            Nav.NavigateTo("settings", replace: true);
+            node = SettingsTree.Default;
+        }
+
+        _node = node;
+        View.Expanded.Add((SettingsTree.Parent(node) ?? node).Path);
+        _panelOpen = false; // choosing a topic closes the panel of a narrow window
+    }
+
+    // The dots of the leaves from the live state.
+    private void LoadHealth()
+    {
+        var engine = Studio.Engine.Status();
+        var mqtt = Studio.MqttStatus?.Invoke();
+        _health = SettingsTree.Leaves.ToDictionary(l => l.Path, l => SettingsHealth.Of(l.Health, engine, mqtt));
+    }
+
+    // A leaf shows its own mark, a parent the most important one of its leaves.
+    private SettingsHealthMark? HealthOf(SettingsNode node) =>
+        SettingsHealth.Worst(SettingsTree.LeavesBelow(node).Select(l => _health.GetValueOrDefault(l.Path)));
 
     // The draft changed (an edit, a save): render again, from whatever thread the change came.
     private void OnDraftChanged() => _ = InvokeAsync(StateHasChanged);
 
-    // Takes over what changed in the file outside this page.
-    protected override bool Refresh() => Draft.Reconcile();
+    // Takes over what changed in the file outside this page, and refreshes the dots.
+    protected override bool Refresh()
+    {
+        var before = string.Join("|", _health.Values.Select(m => m?.Text));
+        LoadHealth();
+        return Draft.Reconcile() | before != string.Join("|", _health.Values.Select(m => m?.Text));
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -71,6 +133,10 @@
             }
 
             _focusId = target.ElementId;
+            if (!SettingsTree.LeavesBelow(_node).Contains(target.Leaf))
+            {
+                Nav.NavigateTo("settings/" + target.Leaf.Path); // the setting is on another topic: open it
+            }
         }
     }
 
