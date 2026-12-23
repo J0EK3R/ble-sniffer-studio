@@ -33,7 +33,7 @@ sign_tree() {
 app="$stage/ble-sniffer-studio.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 dotnet publish "$root/src/BleSnifferStudio.App.MacOS" -c Release -r "$rid" --self-contained -o "$app/Contents/MacOS"
-for file in ble-sniffer-studio-app wwwroot/index.html wwwroot/_framework/blazor.web.js; do
+for file in ble-sniffer-studio-app wwwroot/index.html wwwroot/_framework/blazor.web.js wwwroot/_framework/blazor.webview.js; do
     [ -e "$app/Contents/MacOS/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
 done
 cp "$root/packaging/macos/Info.plist" "$app/Contents/Info.plist"

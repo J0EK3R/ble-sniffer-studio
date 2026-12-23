@@ -27,7 +27,10 @@ public sealed class LinuxCommands(IReadOnlyDictionary<string, string> env, Execu
 
     /// <inheritdoc />
     public ProcessCall ShowLocation(PathTarget target) =>
-        new("xdg-open", [target.Kind == PathKind.Directory ? target.Path : Path.GetDirectoryName(target.Path) ?? "/"]);
+        new("xdg-open", [target.Kind == PathKind.Directory ? target.Path : ParentOf(target.Path)]);
+
+    // The folder of a file path ("/" for a file in the root); string based so that it means the same on every host.
+    private static string ParentOf(string path) => path.LastIndexOf('/') is var i and > 0 ? path[..i] : "/";
 
     /// <inheritdoc />
     public ProcessCall? CopyToClipboard(string text)

@@ -20,7 +20,7 @@ trap 'rm -rf "$stage"' EXIT
 
 # the app: window executable, shared UI, native Photino library for this architecture
 dotnet publish "$root/src/BleSnifferStudio.App.Linux" -c Release -r "linux-$arch" --self-contained -o "$stage/app"
-for file in wwwroot/index.html wwwroot/_framework/blazor.web.js ble-sniffer-studio-app app-icon.png; do
+for file in wwwroot/index.html wwwroot/_framework/blazor.web.js wwwroot/_framework/blazor.webview.js ble-sniffer-studio-app app-icon.png; do
     [ -e "$stage/app/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
 done
 cp "$root/packaging/linux/README-linux.txt" "$root/packaging/linux/ble-sniffer-studio.desktop" "$stage/app/"

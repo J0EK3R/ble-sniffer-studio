@@ -61,8 +61,14 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
 
     private LinuxPortEnumerator Enumerator(params string[] names) => new(_sys, () => names);
 
+    // The enumerator reads Unix paths; Windows runs of the suite skip these tests.
     private static bool CanLink()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            return false;
+        }
+
         var dir = Path.Combine(Path.GetTempPath(), "bss-linkprobe-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         try
@@ -86,7 +92,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void AcmPortReadsIdsFromTheUsbDeviceAboveTheInterface()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         Acm("ttyACM0", "1-2", "SN123");
         var port = Assert.Single(Enumerator("/dev/ttyACM0").List());
         Assert.Equal("/dev/ttyACM0", port.Device);
@@ -104,7 +110,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void UsbSerialPortReadsIdsOneLevelDeeper()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         var usb = UsbDevice("1-3", "10c4", "ea60", "CP2102 USB to UART", "Silicon Labs", "0001");
         var iface = Path.Combine(usb, "1-3:1.0");
         var port = Path.Combine(iface, "ttyUSB0");
@@ -122,7 +128,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void NonUsbPortWithDeviceLinkHasNoIds()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         var platform = Path.Combine(_sys, "devices", "platform", "soc", "fe201000.serial");
         Directory.CreateDirectory(platform);
         Tty("ttyAMA0", platform, "..");
@@ -136,7 +142,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void PhantomSerialPortsAreHidden()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         Directory.CreateDirectory(Path.Combine(_sys, "class", "tty", "ttyS1"));
         var uart = Path.Combine(_sys, "devices", "platform", "serial8250");
         Directory.CreateDirectory(uart);
@@ -152,7 +158,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void MissingAttributesAreEmpty()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         var usb = UsbDevice("1-4", "2fe3", "0100", null, null, null);
         var iface = Path.Combine(usb, "1-4:1.0");
         Directory.CreateDirectory(iface);
@@ -178,7 +184,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void BrokenIdFileIsIgnored()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         Acm("ttyACM2", "1-5", "S");
         File.WriteAllText(Path.Combine(_sys, "devices", "pci0000:00", "0000:00:14.0", "usb1", "1-5", "idVendor"), "zzzz");
         var info = Assert.Single(Enumerator("/dev/ttyACM2").List());
@@ -192,7 +198,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void TwoDonglesKeepTheirOwnSerials()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         Acm("ttyACM0", "1-2", "AAA");
         Acm("ttyACM1", "1-6", "BBB");
         var list = Enumerator("/dev/ttyACM1", "/dev/ttyACM0").List();
@@ -206,7 +212,7 @@ public sealed class LinuxPortEnumeratorTests : IDisposable
     [Fact]
     public void SelectionFindsTheDongleWithoutConfiguration()
     {
-        Assert.SkipUnless(CanLink(), "symbolic links are not allowed here");
+        Assert.SkipUnless(CanLink(), "needs Unix paths and symbolic links");
         Acm("ttyACM0", "1-2", "AAA");
         var names = new[] { "/dev/ttyACM0" }.Concat(Enumerable.Range(0, 32).Select(i => "/dev/ttyS" + i)).ToArray();
         var list = Enumerator(names).List();

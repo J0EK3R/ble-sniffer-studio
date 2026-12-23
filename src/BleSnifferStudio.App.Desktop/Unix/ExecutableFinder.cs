@@ -28,8 +28,8 @@ public sealed class ExecutableFinder(Func<string, bool> IsExecutable)
         }
 
         return pathVariable.Split(':', StringSplitOptions.RemoveEmptyEntries)
-            .Where(Path.IsPathRooted) // a relative PATH entry would make the result depend on the current directory
-            .Select(dir => Path.Combine(dir, name))
+            .Where(dir => dir.StartsWith('/')) // a relative PATH entry would make the result depend on the current directory
+            .Select(dir => dir.TrimEnd('/') + "/" + name) // Unix paths: '/' on every host
             .FirstOrDefault(IsExecutable);
     }
 }

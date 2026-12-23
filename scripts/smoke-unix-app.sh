@@ -25,6 +25,10 @@ while [ $# -gt 0 ]; do
     shift
 done
 [ -x "$app" ] || { echo "app binary not found or not executable: $app" >&2; exit 1; }
+# the files the window loads (the page script comes from the static web assets of the WebView package)
+for file in wwwroot/index.html wwwroot/_framework/blazor.webview.js wwwroot/_framework/blazor.web.js; do
+    [ -f "$(dirname "$app")/$file" ] || { echo "published app lacks $file" >&2; exit 1; }
+done
 
 work=$(mktemp -d)
 log="$work/startup.log"

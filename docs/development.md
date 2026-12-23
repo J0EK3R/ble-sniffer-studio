@@ -56,6 +56,8 @@ There is no commit hash or build time in the application.
 | MQTTnet | 5.2.0.1603 | MIT | MQTT client |
 | Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | MIT | `_framework/blazor.web.js` for the browser UI |
 | Microsoft.AspNetCore.Components.WebView.Wpf | 10.0.130 | MIT | BlazorWebView in the Windows app |
+| Photino.Blazor | 4.0.13 | Apache-2.0 | BlazorWebView of the Linux and macOS window (WebKitGTK / WKWebView); brings Photino.NET and Photino.Native (Apache-2.0) |
+| Microsoft.AspNetCore.Components.WebView | 10.0.16 | MIT | Blazor in a web view (Linux / macOS window); raised from the 9.0.1 that Photino.Blazor asks for |
 | Microsoft.Web.WebView2 (transitive) | 1.0.4314.35 | Microsoft licence file (BSD style, redistributable) | WebView2 control |
 | System.Management | 10.0.16 | MIT | WMI port enumeration (Windows app) |
 | bunit (tests only) | 2.15.2 | MIT | Razor component tests |
@@ -88,7 +90,7 @@ whitelist), and BrickController2 and ble-sniffer-studio are both MIT licensed.
 A magnifier whose handle is a USB plug, with a packet trace in the lens. The drawings are `assets/icon/icon.svg` (48 px and larger) and
 `assets/icon/icon-small.svg` (simplified, up to 40 px, also the favicon and the logo in the navigation). After a change run
 `python tools/make-icons.py` (Pillow and Playwright) and commit the results: `icon.ico` (16 to 256 px; both executables, the window
-and `/favicon.ico`) and `icon-128.png` (README). The build itself only uses the committed files.
+and `/favicon.ico`) and `icon-128.png` (README). `icon-256.png` is the 256 px frame of `icon.ico` (extracted, for the macOS app icon). The build itself only uses the committed files.
 
 ## Dissectors
 

@@ -9,7 +9,13 @@ public sealed class InstallScriptTests : IDisposable
 {
     private readonly string _work = Path.Combine(Path.GetTempPath(), "bss-install-" + Guid.NewGuid().ToString("N"));
 
-    public void Dispose() => Directory.Delete(_work, true);
+    public void Dispose()
+    {
+        if (Directory.Exists(_work))
+        {
+            Directory.Delete(_work, true);
+        }
+    }
 
     private static string RepoRoot()
     {
