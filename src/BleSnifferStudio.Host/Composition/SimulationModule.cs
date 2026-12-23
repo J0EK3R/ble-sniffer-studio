@@ -1,6 +1,7 @@
 // Autofac module that replaces the real dongle by the simulated one (--simulate, tests).
 
 using Autofac;
+using BleSnifferStudio.Firmware;
 using BleSnifferStudio.Link;
 using BleSnifferStudio.Simulation;
 
@@ -16,6 +17,16 @@ public sealed class SimulationModule : Module
     private readonly IPortEnumerator _ports;
 
     /// <summary>
+    /// The stand-in release source (offers 2.2.0 and the pre-release 2.3.0; counts its calls).
+    /// </summary>
+    public SimulatedReleaseSource Releases { get; } = new();
+
+    /// <summary>
+    /// The boot drives of the simulated dongles.
+    /// </summary>
+    public SimulatedBootDrives Drives { get; }
+
+    /// <summary>
     /// The classic simulation: one dongle on the port SIM0.
     /// </summary>
     /// <param name="dongle">The simulated dongle.</param>
@@ -23,6 +34,7 @@ public sealed class SimulationModule : Module
     {
         _opener = dongle;
         _ports = new SimulatedPorts();
+        Drives = new SimulatedBootDrives([dongle]);
     }
 
     /// <summary>
@@ -33,6 +45,7 @@ public sealed class SimulationModule : Module
     {
         _opener = set;
         _ports = set.Ports;
+        Drives = new SimulatedBootDrives(set.Dongles);
     }
 
     /// <inheritdoc />
@@ -40,6 +53,11 @@ public sealed class SimulationModule : Module
     {
         builder.RegisterInstance(_opener).As<ISerialOpener>().ExternallyOwned();
         builder.RegisterInstance(_ports).As<IPortEnumerator>().ExternallyOwned();
+        // the whole update sequence runs without a network and without hardware
+        builder.RegisterInstance(Releases).As<IReleaseSource>().ExternallyOwned();
+        builder.RegisterInstance(Drives).As<IBootDriveLocator>().ExternallyOwned();
+        // stand-in images must never land in the folder of real downloads, where a later real run could offer them for flashing
+        builder.RegisterInstance(new FirmwareStore(Path.Combine(Path.GetTempPath(), "ble-sniffer-studio-simulated-firmware-" + Guid.NewGuid().ToString("N")))).AsSelf();
     }
 
     // Port list of the simulation: one dongle that always matches.

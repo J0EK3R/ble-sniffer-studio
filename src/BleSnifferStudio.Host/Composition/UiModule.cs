@@ -3,6 +3,7 @@
 using Autofac;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
+using BleSnifferStudio.Firmware;
 using BleSnifferStudio.UI;
 using Microsoft.Extensions.Logging;
 
@@ -38,11 +39,18 @@ public sealed class UiModule(Settings settings) : Module
         builder.Register(c => new SettingsService(settings, ConfigPath(c), c.Resolve<SnifferEngine>(), c.Resolve<MqttHost>(),
             c.Resolve<MqttConnectionSource>(), c.Resolve<ILoggerFactory>().CreateLogger("settings")))
             .AsSelf().As<ISettingsAccess>().SingleInstance();
+        // firmware update: the real release source and drive scan; the simulation module replaces both
+        builder.Register(c => new GitHubReleaseSource(StudioInfo.Version)).As<IReleaseSource>().SingleInstance();
+        builder.RegisterInstance(new Uf2BootDrives()).As<IBootDriveLocator>();
+        builder.Register(c => new FirmwareStore(Path.Combine(settings.DataDir ?? Path.Combine(Path.GetTempPath(), StudioPaths.DirectoryName), "firmware"))).AsSelf().SingleInstance();
+        builder.Register(c => new FirmwareService(settings, c.Resolve<SnifferEngine>(), c.Resolve<IReleaseSource>(), c.Resolve<IBootDriveLocator>(),
+            c.Resolve<FirmwareStore>(), c.Resolve<ActivityLog>(), c.Resolve<ILoggerFactory>().CreateLogger("firmware"), c.ResolveOptional<FlashTimings>()))
+            .AsSelf().As<IFirmwareAccess>().SingleInstance();
         // Built when first needed, which is after the listener is bound: the facts contain the port.
         builder.Register(c =>
         {
             return new StudioContext(c.Resolve<SnifferEngine>(), c.Resolve<ActivityLog>(), Info(c), c.Resolve<MqttHost>().Status,
-                c.Resolve<IStartupConfigSaver>(), Token: c.Resolve<ITokenAccess>(), Configuration: c.Resolve<ISettingsAccess>());
+                c.Resolve<IStartupConfigSaver>(), Token: c.Resolve<ITokenAccess>(), Configuration: c.Resolve<ISettingsAccess>(), Firmware: c.Resolve<IFirmwareAccess>());
         }).AsSelf().SingleInstance();
     }
 

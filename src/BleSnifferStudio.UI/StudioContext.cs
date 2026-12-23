@@ -3,6 +3,7 @@
 using System.Text.Json.Nodes;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.Engine;
+using BleSnifferStudio.Firmware;
 
 namespace BleSnifferStudio.UI;
 
@@ -221,6 +222,137 @@ public sealed record DongleEntry(string Id, string Label, string? Serial, string
 public sealed record DongleEntriesView(IReadOnlyList<DongleEntry> Entries, bool PortLocked);
 
 /// <summary>
+/// One dongle as the Firmware card shows it.
+/// </summary>
+/// <param name="Id">Identifier of the dongle.</param>
+/// <param name="Label">Free text of the configuration.</param>
+/// <param name="Port">Serial port in use, or null.</param>
+/// <param name="Version">Installed firmware version, or null when unknown.</param>
+/// <param name="Link">Link state (connected, disconnected, released).</param>
+/// <param name="SupportsCommand">The firmware can enter its bootloader by command (otherwise the button is needed).</param>
+/// <param name="Capturing">The dongle is capturing now.</param>
+public sealed record FirmwareDongleView(string Id, string Label, string? Port, string? Version, string Link, bool SupportsCommand, bool Capturing);
+
+/// <summary>
+/// A release found on the server.
+/// </summary>
+/// <param name="Version">Firmware version.</param>
+/// <param name="Prerelease">Marked as pre-release.</param>
+/// <param name="Downloaded">A verified copy is stored on this computer.</param>
+public sealed record FirmwareReleaseView(string Version, bool Prerelease, bool Downloaded);
+
+/// <summary>
+/// The result of the last "Check for updates".
+/// </summary>
+/// <param name="At">When it was done.</param>
+/// <param name="Releases">The releases offered (newest first), empty when none.</param>
+/// <param name="Message">What to tell the user (also an error text).</param>
+/// <param name="Hint">What the user can do about an error, or null.</param>
+public sealed record FirmwareCheckView(DateTimeOffset At, IReadOnlyList<FirmwareReleaseView> Releases, string Message, string? Hint);
+
+/// <summary>
+/// A verified firmware file that can be flashed.
+/// </summary>
+/// <param name="Id">Identifier (the version, or <c>local-...</c> for a file the user supplied).</param>
+/// <param name="Version">The version when known (a local file has none), else null.</param>
+/// <param name="Source">Where it came from: GitHub, stored, or local file.</param>
+/// <param name="FileName">The file name.</param>
+/// <param name="Sha256">SHA-256 of the file (to compare by hand).</param>
+/// <param name="Blocks">Number of UF2 blocks.</param>
+/// <param name="Range">The flash range, for example <c>0x1000-0xCC00</c>.</param>
+/// <param name="Path">Where a copy is stored on this computer, or null.</param>
+/// <param name="HasCommand">The firmware supports the bootloader command (a hint for the user only).</param>
+public sealed record FirmwarePackageView(string Id, string? Version, string Source, string FileName, string Sha256, int Blocks, string Range, string? Path, bool HasCommand);
+
+/// <summary>
+/// A failed firmware operation as the card shows it.
+/// </summary>
+/// <param name="Code">The reason.</param>
+/// <param name="Message">What happened.</param>
+/// <param name="Hint">What the user can do.</param>
+public sealed record FirmwareFailureView(FirmwareError Code, string Message, string Hint);
+
+/// <summary>
+/// The running or last flash.
+/// </summary>
+/// <param name="DongleId">The dongle.</param>
+/// <param name="PackageId">The file.</param>
+/// <param name="Running">Still in progress.</param>
+/// <param name="Steps">What happened so far, oldest first.</param>
+/// <param name="Current">The step that is active, null when not started or finished.</param>
+/// <param name="Failure">Why it failed, or null.</param>
+/// <param name="Result">The outcome of a success, or null.</param>
+public sealed record FirmwareRunView(string DongleId, string PackageId, bool Running, IReadOnlyList<FlashProgress> Steps, FlashStep? Current,
+    FirmwareFailureView? Failure, FlashResult? Result);
+
+/// <summary>
+/// Everything the Firmware card shows.
+/// </summary>
+/// <param name="Dongles">The enabled dongles.</param>
+/// <param name="StudioVersion">Version of this studio.</param>
+/// <param name="Prereleases">Pre-releases are offered.</param>
+/// <param name="Check">The last check, or null before the first one.</param>
+/// <param name="Packages">Files that can be flashed (stored, downloaded, local).</param>
+/// <param name="Run">The running or last flash, or null.</param>
+/// <param name="Busy">An operation is running (no second one starts).</param>
+/// <param name="SavedFolder">The folder the downloads are kept in.</param>
+public sealed record FirmwareView(IReadOnlyList<FirmwareDongleView> Dongles, string StudioVersion, bool Prereleases, FirmwareCheckView? Check,
+    IReadOnlyList<FirmwarePackageView> Packages, FirmwareRunView? Run, bool Busy, string SavedFolder);
+
+/// <summary>
+/// The answer to a firmware action.
+/// </summary>
+/// <param name="Ok">The action was done (or started).</param>
+/// <param name="Message">What happened.</param>
+/// <param name="Hint">What the user can do, when it failed.</param>
+public sealed record FirmwareOutcome(bool Ok, string Message, string? Hint = null);
+
+/// <summary>
+/// Checks, downloads and flashes the dongle firmware. Only the UI layer has it: no MCP tool and no MQTT topic can reach it, and
+/// nothing here runs without a click (except an opted-in check at start, which never flashes).
+/// </summary>
+public interface IFirmwareAccess
+{
+    /// <summary>
+    /// A snapshot of the state (cheap; the card polls it).
+    /// </summary>
+    FirmwareView View();
+
+    /// <summary>
+    /// Asks the server for releases (the only call that uses the network besides <see cref="DownloadAsync"/>).
+    /// </summary>
+    Task<FirmwareOutcome> CheckAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Downloads, verifies and stores one release found by the last check.
+    /// </summary>
+    /// <param name="version">The version to download.</param>
+    /// <param name="ct">Cancels the download.</param>
+    Task<FirmwareOutcome> DownloadAsync(string version, CancellationToken ct = default);
+
+    /// <summary>
+    /// Takes a local <c>.uf2</c> file (uploaded by the user) after the same structure, family and range checks.
+    /// </summary>
+    /// <param name="fileName">Name of the file as the user has it.</param>
+    /// <param name="content">The file content (at most 1 MiB are read).</param>
+    /// <param name="ct">Cancels the reading.</param>
+    Task<FirmwareOutcome> ImportAsync(string fileName, Stream content, CancellationToken ct = default);
+
+    /// <summary>
+    /// Starts flashing <paramref name="packageId"/> onto one dongle; the work goes on in the background (a closed browser tab
+    /// does not interrupt a flash), progress is in <see cref="View"/>.
+    /// </summary>
+    /// <param name="dongleId">The dongle.</param>
+    /// <param name="packageId">One of <see cref="FirmwareView.Packages"/>.</param>
+    FirmwareOutcome StartFlash(string dongleId, string packageId);
+
+    /// <summary>
+    /// Cancels a running flash; only possible until the copy starts.
+    /// </summary>
+    void CancelFlash();
+}
+
+/// <summary>
 /// Facts about the running application shown on the status page.
 /// </summary>
 /// <param name="McpUrl">URL of the MCP endpoint, null when MCP is off.</param>
@@ -245,6 +377,7 @@ public sealed record StudioInfoView(string? McpUrl, bool AuthRequired, string Li
 /// <param name="Clipboard">Native clipboard of the desktop shell; null in a browser session (the page copies in the browser).</param>
 /// <param name="Configuration">Settings access (null without a service, e.g. in tests).</param>
 /// <param name="Desktop">True in the desktop window: no login, no session cookie.</param>
+/// <param name="Firmware">Firmware update (null without a service, e.g. in tests).</param>
 public sealed record StudioContext(ISnifferEngine Engine, ActivityLog Activity, StudioInfoView Info, Func<JsonObject?>? MqttStatus,
     IStartupConfigSaver? Saver, IFileActions? Files = null, int? RefreshMs = null, ITokenAccess? Token = null,
-    IClipboardService? Clipboard = null, bool Desktop = false, ISettingsAccess? Configuration = null);
+    IClipboardService? Clipboard = null, bool Desktop = false, ISettingsAccess? Configuration = null, IFirmwareAccess? Firmware = null);
