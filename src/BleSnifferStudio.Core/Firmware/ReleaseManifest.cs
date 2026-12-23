@@ -24,6 +24,9 @@ public sealed class ReleaseManifest
     {
     }
 
+    /// <summary>The text the manifest was parsed from (kept so a download can be stored unchanged).</summary>
+    public string Json { get; private init; } = "";
+
     /// <summary>Firmware version, <c>X.Y.Z</c>.</summary>
     public string Version { get; private init; } = "";
 
@@ -114,6 +117,7 @@ public sealed class ReleaseManifest
         var uf2 = Obj(root, "uf2");
         var manifest = new ReleaseManifest
         {
+            Json = json,
             Version = version,
             Tag = tag,
             BootloaderModel = NonEmpty(boot, "model"),
