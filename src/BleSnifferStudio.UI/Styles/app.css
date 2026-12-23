@@ -27,6 +27,7 @@ a { color: var(--accent); }
 .nav a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; }
 .nav a.active { background: var(--accent); color: var(--accent-text); }
 .nav form { margin-top: auto; }
+.nav .version { font-size: 0.75rem; opacity: 0.6; margin: -0.5rem 0 0.5rem 0.25rem; }
 .content { overflow: auto; padding: 14px 18px; min-width: 0; }
 .statusbar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 6px 14px; background: var(--panel); border-top: 1px solid var(--border); font-size: 12px; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--border); }
@@ -63,7 +64,7 @@ pre.hex { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word
 @media (max-width: 760px) {
   .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
   .nav { grid-row: 1; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border); padding: 6px; }
-  .nav h1 { display: none; } .nav form { margin-top: 0; margin-left: auto; }
+  .nav h1, .nav .version { display: none; } .nav form { margin-top: 0; margin-left: auto; }
   .split { grid-template-columns: 1fr; }
   .split .detail { order: -1; } /* the selected frame is shown above the long table */
   .content { padding: 10px; }

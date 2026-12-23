@@ -92,6 +92,10 @@ public sealed class MqttNetConnection : IMqttConnection
                 throw new MqttConnectException($"connection refused: {result.ResultCode}"); // for example BadUserNameOrPassword
             }
         }
+        catch (MqttConnectException)
+        {
+            throw; // already a readable refusal
+        }
         catch (MqttConnectingFailedException ex)
         {
             throw new MqttConnectException($"connection refused: {ex.Message}"); // the broker answered but said no (v5: no result code property)

@@ -73,6 +73,10 @@ write-only: it is stored in the secret store (see [config.md](config.md)), never
 to the config file, the logs or any MCP answer. **Test connection** connects with the values on the card (also unsaved ones)
 and the typed or stored password, reports the result and publishes nothing. Tests are limited to one per two seconds.
 
+![Settings page, light](images/settings-light.png)
+![Settings page, dark](images/settings-dark.png)
+![MQTT card](images/settings-mqtt.png)
+
 ## Web access and login
 
 Without a token the web UI is only offered on loopback (`--no-auth`). With a token the browser first shows a login

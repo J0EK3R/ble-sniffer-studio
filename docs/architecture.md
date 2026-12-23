@@ -28,9 +28,9 @@ libraries; the start projects add their platform module.
 |---|---|
 | `CoreModule` | settings, logger factory, `ActivityLog`, default serial access, `EngineOptions`, the `SnifferEngine` |
 | `DissectionModule` | the `IDissectorModule`s the engine receives (later plug-ins add theirs here) |
-| `MqttModule` | connection factory, `MqttPublisher` (subscribed to the engine); nothing when MQTT is off |
+| `MqttModule` | connection factory, `MqttHost` (owns the current `MqttPublisher`, applies changes live, also when MQTT starts off), the secret store for the MQTT password |
 | `McpModule` | `Limits`, `ToolContext`, `McpDispatcher`; nothing when MCP is off |
-| `UiModule` | `StudioContext`, config saver, `ListenerState` (the bound port) |
+| `UiModule` | `StudioContext`, `SettingsService` (Settings page: validation, merge into the config file, live apply), `TokenService`, `ListenerState` (the bound port) |
 | `WebModule` | `McpHttp`, `WebAuth`, `WebEndpoints`, `WebServer`; nothing when MCP is off |
 | `SimulationModule` | simulated dongle and port list (`--simulate`, tests) |
 | `CliModule` / `WindowsModule` | platform parts, see above |

@@ -40,6 +40,13 @@ records the Python package version and git commit.
 python tools/export-vectors.py <path to ble-sniffer-bridge checkout>
 ```
 
+## Versioning
+
+The application version is hand-maintained semver in `Directory.Build.props` (`<Version>`); `StudioInfo.Version` reads it from the
+assembly. Raise it in the same commit as the change: MAJOR for a breaking change, MINOR for a new function, tool, argument or
+field, PATCH for a fix. It is shown in the UI navigation, `--version`, the MCP `serverInfo` and `status`, and the MQTT status.
+There is no commit hash or build time in the application.
+
 ## Packages
 
 | Package | Version | Licence | Use |
