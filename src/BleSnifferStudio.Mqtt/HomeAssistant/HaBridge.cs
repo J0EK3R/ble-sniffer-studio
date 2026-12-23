@@ -70,7 +70,7 @@ internal sealed class HaBridge
     /// <summary>
     /// Starts the work for one broker connection.
     /// </summary>
-    public HaSession Begin(IMqttConnection connection, CancellationToken stop) => new(this, connection, stop);
+    public HaSession Begin(IMqttConnection connection, Task lost, CancellationToken stop) => new(this, connection, lost, stop);
 
     // Counts a rejected message and writes at most one warning per minute (never the payload).
     private void Rejected(string topic, string reason)
@@ -91,6 +91,7 @@ internal sealed class HaBridge
     {
         private readonly HaBridge _bridge;
         private readonly IMqttConnection _connection;
+        private readonly Task _lost; // completes when the broker connection is lost
         private readonly CancellationToken _stop;
         private readonly CancellationTokenSource _end;
         private readonly SemaphoreSlim _publishing = new(1, 1);
@@ -102,9 +103,9 @@ internal sealed class HaBridge
         private long _lastBirthUs = long.MinValue / 2; // far in the past, and subtracting from it cannot overflow
         private long _republishAtUs = long.MinValue;
 
-        internal HaSession(HaBridge bridge, IMqttConnection connection, CancellationToken stop)
+        internal HaSession(HaBridge bridge, IMqttConnection connection, Task lost, CancellationToken stop)
         {
-            (_bridge, _connection, _stop) = (bridge, connection, stop);
+            (_bridge, _connection, _lost, _stop) = (bridge, connection, lost, stop);
             _end = CancellationTokenSource.CreateLinkedTokenSource(stop);
             _identity = IdentityFor(bridge._status());
             _state = new HaState(bridge._clock, TimeSpan.FromSeconds(bridge._settings.HaStateIntervalS));
@@ -310,7 +311,14 @@ internal sealed class HaBridge
             using var limit = new CancellationTokenSource(timeout);
             try
             {
-                return await call(limit.Token).WaitAsync(timeout, _stop);
+                var work = call(limit.Token).WaitAsync(timeout, _stop);
+                if (await Task.WhenAny(work, _lost) != work)
+                {
+                    _ = work.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // nobody waits for it any more
+                    throw new IOException("the broker connection was lost");
+                }
+
+                return await work;
             }
             catch (OperationCanceledException) when (!_stop.IsCancellationRequested)
             {

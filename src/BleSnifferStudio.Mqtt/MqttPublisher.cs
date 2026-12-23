@@ -320,7 +320,7 @@ public sealed class MqttPublisher : IFrameSubscriber, IAsyncDisposable
     // Announce, then publish the status periodically until the connection is lost.
     private async Task ServeSessionAsync(IMqttConnection connection, Task<string> lost, TaskCompletionSource announced)
     {
-        await using var ha = _ha.Begin(connection, _stop.Token);
+        await using var ha = _ha.Begin(connection, lost, _stop.Token);
         try
         {
             _lastStatusKey = null; // force a status publish
