@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-Cli, App.Windows -> Host -> Mcp  -> Core
+Cli, App.Windows, App.Desktop -> Host -> Mcp  -> Core
                         -> Mqtt -> Core
                         -> UI   -> Core, Mcp
 ```
@@ -14,6 +14,8 @@ Cli, App.Windows -> Host -> Mcp  -> Core
 | `Mqtt` | `MqttPublisher` (frames, retained status, last will), token buckets, de-duplication; `IMqttConnection` abstracts MQTTnet. |
 | `UI` | Razor class library with all pages; depends on `Core` and `Mcp` (tool call records) only, talks to the engine through `StudioContext`. |
 | `App.Windows` | WPF window hosting the UI in a BlazorWebView; runs the same `StudioApp` as the CLI; `WindowsModule` (WMI port list, Explorer actions). |
+| `App.Desktop` | Shell shared by the Linux and macOS start projects: options, single instance, start / stop of `StudioApp`, the Photino.Blazor window (in-process, like the WPF one; `StudioApp.AddDesktopServices` hands it the desktop scope), the fallback without a window, and the file manager / clipboard services built on command lines (`IPlatformCommands`). |
+| `App.Linux`, `App.MacOS` | Thin start projects (`Program.cs` plus the command lines of the system: `xdg-open`, `wl-copy` / `xclip` / `xsel`; `open`, `pbcopy`). |
 | `Host` | `StudioApp`: builds the Autofac container from the modules in `Host/Composition`, runs start and the ordered shutdown; `WebServer` is the Kestrel listener (`/mcp`, `/healthz`, web UI). |
 | `Cli` | `ble-sniffer-studio` executable: argument parsing, exit codes, signal handling; `CliModule` (console logging). |
 

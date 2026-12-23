@@ -89,7 +89,7 @@ the last block is in); the version check then decides.
 | | |
 |---|---|
 | Windows (app and CLI) | the drive appears by itself; this is the tested target (see the [checklist](windows-checklist.md), section 11) |
-| Linux, macOS | the program never mounts anything. If your desktop mounts the UF2BOOT drive (`/media/<user>/...`, `/run/media/<user>/...`, `/Volumes/...`) the flash works like on Windows. Otherwise check and download work, the page shows the saved file and the sequence ends with "The UF2BOOT drive did not appear"; copy the saved file to the drive by hand |
+| Linux, macOS (desktop app or CLI) | the program never mounts anything. If your desktop mounts the UF2BOOT drive (`/media/<user>/...`, `/run/media/<user>/...`, `/Volumes/...`) the flash works like on Windows. Otherwise check and download work, the page shows the saved file and the sequence ends with "The UF2BOOT drive did not appear"; copy the saved file to the drive by hand. A headless Raspberry Pi has no automount: mount the drive below `/media` yourself ([raspberry-pi.md](raspberry-pi.md)). Untested on real Linux / macOS machines |
 
 ## Settings
 
