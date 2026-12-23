@@ -1,0 +1,35 @@
+# MCP and web listener, LAN access
+
+One listener serves MCP (`/mcp`), the web UI and a health check (`/healthz`). The card "MCP and web listener" sets where it listens.
+
+## Settings
+
+- **MCP server**: serve MCP and the web UI. Without it there is no browser UI (the Windows window still works).
+- **Bind address**: `127.0.0.1` = this PC only (the default), `0.0.0.0` = reachable from the LAN.
+- **Port**: default 8780.
+- **Web UI**: serve this web UI on the same port.
+- **Advanced**: token file, longest `wait_for`, largest tool answer.
+
+All of these need a restart to take effect.
+
+## Use it from another PC
+
+1. Press **Allow other PCs (0.0.0.0)**.
+2. Tick "I understand that other PCs connect over plain HTTP."
+3. Windows blocks incoming connections by default. Run the shown firewall command once in an administrator PowerShell (**Copy command** copies it).
+4. Press **Save** and restart the program.
+5. On the other PC, open a login link: the command line program prints one per address at start, the Windows app creates one in the [token card](../token/README.md) ("Login link for another browser").
+6. For Claude on the other machine use **Copy claude command** in the token card.
+
+**This PC only (127.0.0.1)** switches back.
+
+## Good to know
+
+- The connection is plain HTTP, without encryption. Use a trusted network, a VPN or a reverse proxy with TLS.
+- A listener on `127.0.0.1` only answers requests addressed to `localhost`, `127.0.0.1` or `[::1]`.
+- Do not run the command line program and the Windows app at the same time: they use the same port.
+
+## Related
+
+- [MCP not reachable](../../troubleshooting/mcp-not-reachable/README.md)
+- [Status](../../pages/status/README.md)
