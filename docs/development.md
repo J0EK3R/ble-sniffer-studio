@@ -11,7 +11,7 @@ dotnet test BleSnifferStudio.sln -c Release
 ```
 
 No hardware is needed: every test runs against the simulated dongle (`BleSnifferStudio.Core.Simulation`). The CI
-workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `windows-latest`.
+workflow (`.github/workflows/ci.yml`) builds and tests on Linux (x64 and arm64), Windows and macOS, and publishes and starts the apps ([platforms](platforms.md)).
 
 ## Solution layout
 
@@ -23,11 +23,13 @@ workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `w
 | `src/BleSnifferStudio.Mqtt` | MQTT publisher |
 | `src/BleSnifferStudio.UI` | Razor class library: pages, components, stylesheet (embedded); shared by browser and desktop |
 | `src/BleSnifferStudio.App.Windows` | start project Windows: WPF window with BlazorWebView, WMI port enumerator |
+| `src/BleSnifferStudio.App.Desktop` | shell shared by the Linux and macOS start projects: Photino.Blazor window, fallback, command line based file manager / clipboard |
+| `src/BleSnifferStudio.App.Linux`, `App.MacOS` | thin start projects (entry point and the command lines of the system) |
 | `src/BleSnifferStudio.Host` | composition root (`StudioApp`): ASP.NET Core / Kestrel, `/mcp`, `/healthz`, logging |
 | `src/BleSnifferStudio.Cli` | start project for the headless command line (`ble-sniffer-studio`) |
 | `tests/*` | unit and end-to-end tests, `tests/vectors` golden data generated from the Python bridge |
 
-Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows -> Host -> {Dissectors, Mcp, Mqtt, UI} -> Core`. Core depends on no
+Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows, App.Desktop (App.Linux, App.MacOS on top) -> Host -> {Dissectors, Mcp, Mqtt, UI} -> Core`. Core depends on no
 other project and has no ASP.NET or UI reference.
 
 ## Golden vectors
