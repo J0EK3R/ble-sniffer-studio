@@ -155,4 +155,42 @@ public sealed class FirmwareDriveTests : IDisposable
     }
 
     private static byte[] SimulatedImage() => BleSnifferStudio.Simulation.SimulatedFirmware.Image("2.2.0");
+
+    // A stream that accepts every write and fails at the n-th write, at the flush or at the close (a vfat drive that vanished).
+    private sealed class FailingStream(int failOnWrite, bool failOnFlush, bool failOnDispose) : MemoryStream
+    {
+        private int _writes;
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken ct = default) =>
+            ++_writes == failOnWrite ? throw new IOException("write failed") : base.WriteAsync(buffer, ct);
+
+        public override Task FlushAsync(CancellationToken ct) => failOnFlush ? throw new IOException("flush failed") : base.FlushAsync(ct);
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (failOnDispose)
+            {
+                throw new IOException("close failed");
+            }
+        }
+    }
+
+    private async Task<BootDriveCopyException> CopyWithFailureAsync(int failOnWrite, bool failOnFlush, bool failOnDispose)
+    {
+        var drive = new DirectoryBootDrive(Drive("uf2"), "m", "b", _ => new FailingStream(failOnWrite, failOnFlush, failOnDispose));
+        return await Assert.ThrowsAsync<BootDriveCopyException>(() => drive.CopyAsync("fw.uf2", SimulatedImage(), default));
+    }
+
+    [Fact]
+    public async Task AFailureInTheLastBlockCountsAsAllBytesWritten() => Assert.True((await CopyWithFailureAsync(2, false, false)).AllBytesWritten);
+
+    [Fact]
+    public async Task AFailureOnFlushAfterTheLastBlockCountsAsAllBytesWritten() => Assert.True((await CopyWithFailureAsync(0, true, false)).AllBytesWritten);
+
+    [Fact]
+    public async Task AFailureOnCloseAfterTheLastBlockCountsAsAllBytesWritten() => Assert.True((await CopyWithFailureAsync(0, false, true)).AllBytesWritten);
+
+    [Fact]
+    public async Task AFailureInTheMiddleOfTheImageIsNotAllBytesWritten() => Assert.False((await CopyWithFailureAsync(1, false, false)).AllBytesWritten);
 }

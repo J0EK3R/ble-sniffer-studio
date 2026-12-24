@@ -322,9 +322,9 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         {
             await drive.CopyAsync(package.FileName, package.Image.Bytes, CancellationToken.None);
         }
-        catch (BootDriveCopyException ex) when (!drive.IsPresent() && ex.AllBytesWritten)
+        catch (BootDriveCopyException ex) when (ex.AllBytesWritten)
         {
-            // the bootloader rebooted as soon as the last block was in; the version check tells whether it worked
+            // the bootloader rebooted as soon as the last block was in (drive gone or about to go); waiting and the version check decide
         }
         catch (IOException ex) when (drive.IsPresent())
         {

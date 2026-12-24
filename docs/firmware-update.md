@@ -45,7 +45,7 @@ The label of the drive (UF2BOOT) is not trusted, only `INFO_UF2.TXT` is.
 ### Accepted bootloader identities
 
 Dongles ship with different UF2 bootloaders. The studio accepts the union of: its built-in identities, the primary pair of the release
-manifest (`bootloader.model` / `bootloader.board_id`) and the optional list `bootloader.accepted` of the manifest (duplicates are fine).
+manifest (`bootloader.model` / `bootloader.board_id`) and the optional list `bootloader.accepted` of the manifest (duplicates are fine). The built-in identities are always accepted: a manifest can add identities but never narrow the set.
 
 | Bootloader | `Model:` | `Board-ID:` |
 |---|---|---|
@@ -94,7 +94,9 @@ dongle continues as before. If a flash fails, the port of the dongle is taken ag
 | The dongle reports X instead of Y after flashing | Flash again; if it persists, copy the file by hand and report it. |
 
 A copy error that arrives when the drive vanishes after the whole file was written counts as success (the bootloader restarts by itself once
-the last block is in); the version check then decides.
+the last block is in): the error can come from the write of the last block, the flush, the close or a directory update. The sequence then
+waits for the dongle and the version check decides; if the dongle only connects later with the expected version, the late return still turns
+the result into a success. Only a drive that vanishes before the last block was written is "The drive disappeared during the copy".
 
 ## Network and security
 

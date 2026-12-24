@@ -192,8 +192,15 @@ public sealed class Uf2BootDrives : IBootDriveLocator
 /// <summary>
 /// A UF2 bootloader drive that is a directory of the file system.
 /// </summary>
-public sealed class DirectoryBootDrive(string root, string model, string boardId) : IBootDrive
+/// <param name="root">The directory (mount point).</param>
+/// <param name="model">Model from INFO_UF2.TXT.</param>
+/// <param name="boardId">Board-ID from INFO_UF2.TXT.</param>
+/// <param name="openFile">Opens the target file for writing; null = a write-through <see cref="FileStream"/> (tests inject failing streams).</param>
+public sealed class DirectoryBootDrive(string root, string model, string boardId, Func<string, Stream>? openFile = null) : IBootDrive
 {
+    // One UF2 block: the bootloader restarts as soon as it has received the last one.
+    private const int BlockSize = 512;
+
     /// <inheritdoc />
     public string Path => root;
 
@@ -226,19 +233,27 @@ public sealed class DirectoryBootDrive(string root, string model, string boardId
         }
 
         ct.ThrowIfCancellationRequested(); // the last point where a cancel is honoured: after this the file is written completely
-        var written = false; // every byte handed to the stream (what is left is the flush)
+        var written = false; // the last block was handed to the file system: the bootloader may reboot from now on
         try
         {
-            await using var stream = new FileStream(System.IO.Path.Combine(root, fileName), FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
-            await stream.WriteAsync(image, CancellationToken.None);
+            await using var stream = (openFile ?? OpenWriteThrough)(System.IO.Path.Combine(root, fileName));
+            var head = Math.Max(0, image.Length - BlockSize);
+            await stream.WriteAsync(image.AsMemory(0, head), CancellationToken.None);
+            // From the moment the last block is written, the drive may vanish at any time (reboot of the bootloader): the write of that
+            // block itself, the flush, the close and every directory update of the file system can then fail with an I/O error.
             written = true;
+            await stream.WriteAsync(image.AsMemory(head), CancellationToken.None);
             await stream.FlushAsync(CancellationToken.None);
-            stream.Flush(true);
+            (stream as FileStream)?.Flush(true); // fsync of the real file
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // the bootloader reboots as soon as the last block is in: an error at the very end may just be the vanished drive
+            // an error from the last block on may just be the vanished drive; the caller decides by the version check
             throw new BootDriveCopyException(ex.Message, written, ex);
         }
     }
+
+    // The real file: write-through, so a block is on the drive when its write returns.
+    private static Stream OpenWriteThrough(string path) =>
+        new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
 }

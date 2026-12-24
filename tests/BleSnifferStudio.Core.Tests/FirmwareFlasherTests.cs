@@ -283,6 +283,16 @@ public sealed class FirmwareFlasherTests : IAsyncDisposable
         Assert.True(result.VersionVerified);
     }
 
+    [Fact]
+    public async Task AnErrorAfterACompleteCopyWithoutAReturnIsNoReturnNotACopyFailure()
+    {
+        var (rig, _, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.ErrorAfterCompleteCopy = true;
+        rig.Dongle.NeverReturns = true;
+
+        Assert.Equal(FirmwareError.NoReturn, await FailureOf(flasher.RunAsync(rig.Engine.Primary, SimulatedFirmware.Package("2.3.0"), new Progress().Report, CancellationToken.None)));
+    }
+
     // A flasher that tells the user after 500 ms without a port (the real time is 10 s).
     private static FirmwareFlasher WithHint(EngineRig rig, ExtraDrives locator) => new(locator, rig.Engine, new FlashTimings
     {

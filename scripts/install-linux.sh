@@ -15,6 +15,7 @@
 set -eu
 
 prefix=/opt/ble-sniffer-studio
+service_user=ble-sniffer # the user of the service; also owns the UF2BOOT mount
 bindir=/usr/local/bin
 dest=""
 enable=0
@@ -118,7 +119,7 @@ fi
 # service user: no login, member of dialout (serial ports)
 if [ "$real" = 1 ]; then
     getent group dialout >/dev/null || die "the group dialout does not exist (Arch: uucp); edit SupplementaryGroups and the udev rule first"
-    id ble-sniffer >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/ble-sniffer-studio --no-create-home --shell /usr/sbin/nologin ble-sniffer
+    id "$service_user" >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/ble-sniffer-studio --no-create-home --shell /usr/sbin/nologin "$service_user"
 else
     echo "(dest-root) would create the system user ble-sniffer in the group dialout"
 fi
@@ -131,8 +132,8 @@ cp "$here/packaging/99-ble-sniffer.rules" "$rules_path"
 # automount rule for the firmware update: the service user owns the mounted UF2BOOT drive. A foreign file of that name is not overwritten.
 if [ "$automount" = 1 ]; then
     if [ ! -e "$automount_path" ] || is_our_automount "$automount_path"; then
-        sed -e 's|@USER@|ble-sniffer|g' -e 's|@GROUP@|ble-sniffer|g' "$here/packaging/99-uf2boot-automount.rules" > "$automount_path"
-        command -v systemd-mount >/dev/null 2>&1 || [ "$real" = 0 ] || echo "Note: systemd-mount was not found; the UF2BOOT automount rule does nothing until it is installed (systemd package)." >&2
+        sed -e "s|@USER@|$service_user|g" -e "s|@GROUP@|$service_user|g" "$here/packaging/99-uf2boot-automount.rules" > "$automount_path"
+        [ -x /usr/bin/systemd-mount ] || [ "$real" = 0 ] || echo "Note: /usr/bin/systemd-mount was not found (the rule uses this path); the UF2BOOT automount rule does nothing until it is installed (systemd package)." >&2
     else
         echo "Warning: $automount_path exists and was not installed by this script: left alone (the UF2BOOT drive may not be mounted)." >&2
     fi
