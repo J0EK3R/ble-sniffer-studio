@@ -106,7 +106,9 @@ public static class SettingsCatalog
     /// <summary>Leaf <c>mqtt/home-assistant</c> (keys of the <c>[mqtt]</c> section with the prefix <c>ha_</c>).</summary>
     public const string TopicHomeAssistant = "mqtt/home-assistant";
 
-    /// <summary>Leaf <c>general/appearance</c> (the language; the colour scheme is a special block of the leaf).</summary>
+    /// <summary>
+    /// Leaf <c>general/appearance</c> (the language; the colour scheme is a special block of the leaf).
+    /// </summary>
     public const string TopicAppearance = "general/appearance";
 
     /// <summary>Leaf <c>general/logging</c>.</summary>

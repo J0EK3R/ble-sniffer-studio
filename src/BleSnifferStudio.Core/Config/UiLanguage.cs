@@ -13,13 +13,19 @@ namespace BleSnifferStudio.Config;
 /// </summary>
 public static class UiLanguage
 {
-    /// <summary>Follow the browser or the operating system.</summary>
+    /// <summary>
+    /// Follow the browser or the operating system.
+    /// </summary>
     public const string System = "system";
 
-    /// <summary>English (the neutral language of the resources).</summary>
+    /// <summary>
+    /// English (the neutral language of the resources).
+    /// </summary>
     public const string English = "en";
 
-    /// <summary>German.</summary>
+    /// <summary>
+    /// German.
+    /// </summary>
     public const string German = "de";
 
     /// <summary>

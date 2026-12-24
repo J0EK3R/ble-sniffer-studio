@@ -162,7 +162,7 @@
   <data name="Flashing dongle {0}..." xml:space="preserve"><value>Dongle {0} wird geflasht...</value></data>
   <data name="Follow" xml:space="preserve"><value>Folgen</value></data>
   <data name="Followed BLE connections (newest first) and what is known about the GATT database of the peer device." xml:space="preserve"><value>Verfolgte BLE-Verbindungen (neueste zuerst) und was über die GATT-Datenbank des Gegengeräts bekannt ist.</value></data>
-  <data name="Forward" xml:space="preserve"><value>Vor</value></data>
+  <data name="Forward" xml:space="preserve"><value>Vorwärts</value></data>
   <data name="Frame" xml:space="preserve"><value>Frame</value></data>
   <data name="Frame filter" xml:space="preserve"><value>Frame-Filter</value></data>
   <data name="Frame {0}" xml:space="preserve"><value>Frame {0}</value></data>
