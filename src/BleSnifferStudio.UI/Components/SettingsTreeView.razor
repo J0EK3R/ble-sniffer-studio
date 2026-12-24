@@ -5,7 +5,7 @@
 @inject SettingsViewState View
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-<ul class="stree" role="tree" aria-label="Settings topics" @ref="_list">
+<ul class="stree" role="tree" aria-label="@L["Settings topics"]" @ref="_list">
     @{
         var roots = Shown(SettingsTree.Roots).ToList();
     }
@@ -81,18 +81,18 @@
             {
                 <button type="button" class="twisty" tabindex="-1" aria-hidden="true" @onclick="() => Toggle(node)">@(IsOpen(node) ? "▾" : "▸")</button>
             }
-            <a href="settings/@node.Path" tabindex="-1" class="label" @onclick="() => Picked.InvokeAsync(node)">@node.Title</a>
+            <a href="settings/@node.Path" tabindex="-1" class="label" @onclick="() => Picked.InvokeAsync(node)">@L[node.Title]</a>
             @if (HealthOf?.Invoke(node) is { } mark)
             {
                 <span class="dot @mark.Css" title="@mark.Text"><span class="sr-only">@mark.Text</span></span>
             }
             @if (Hits is not null && Hits.TryGetValue(node.Path, out var hits))
             {
-                <span class="count hits" title="@hits found">@hits</span>
+                <span class="count hits" title="@L["{0} found", hits]">@hits</span>
             }
             else if (Draft.ChangeCountIn(node) is > 0 and var changes)
             {
-                <span class="count changes" title="@changes unsaved @(changes == 1 ? "change" : "changes")">@changes</span>
+                <span class="count changes" title="@(changes == 1 ? L["1 unsaved change"] : L["{0} unsaved changes", changes])">@changes</span>
             }
         </div>
         @if (!node.IsLeaf && IsOpen(node))

@@ -250,6 +250,11 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 ApplyFirmware();
             }
 
+            if (changed.Any(f => f.Section == "ui"))
+            {
+                ApplyUi();
+            }
+
             if (passwordChanged || changed.Any(f => f.Section == "mqtt" || f.Id == "dissect.mqtt_decoded"))
             {
                 await ApplyMqttAsync();
@@ -363,7 +368,7 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 }
 
             case FieldKind.Choice:
-                return field.Choices!.Contains(text, StringComparer.OrdinalIgnoreCase) ? JsonValue.Create(text.ToUpperInvariant()) : throw Fail(string.Join(", ", field.Choices!));
+                return field.Choices!.FirstOrDefault(c => string.Equals(c, text, StringComparison.OrdinalIgnoreCase)) is { } choice ? JsonValue.Create(choice) : throw Fail(string.Join(", ", field.Choices!));
             default:
                 return text.Length == 0 ? null : JsonValue.Create(text);
         }
@@ -488,6 +493,17 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             var (_, file) = ReadCurrent();
             live.Firmware.Prereleases = file.Firmware.Prereleases;
             live.Firmware.CheckOnStart = file.Firmware.CheckOnStart;
+        }
+    }
+
+    // The language is read by every new web request and window: take the saved value into the running settings and the process culture.
+    private void ApplyUi()
+    {
+        lock (_lock)
+        {
+            var (_, file) = ReadCurrent();
+            live.Ui.Language = file.Ui.Language;
+            UiLanguage.Apply(live.Ui.Language);
         }
     }
 

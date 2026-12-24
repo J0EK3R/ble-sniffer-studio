@@ -2,18 +2,18 @@
 @inherits StudioComponent
 @* The dongles of a multi dongle setup: state, actions and the "split advertising channels" preset. Single dongle: back to Live. *@
 @inject NavigationManager Nav
-<h2>Dongles</h2>
+<h2>@L["Dongles"]</h2>
 
 @if (!Studio.Engine.IsMulti)
 {
-    <div class="muted">Only one dongle is configured: see <a href="">Live</a>. Add <code>[[sniffer.dongle]]</code> entries on the Settings page to use several.</div>
+    <div class="muted">@L["Only one dongle is configured: see"] <a href="">@L["Live"]</a>. @L["Add [[sniffer.dongle]] entries on the Settings page to use several."]</div>
 }
 else
 {
     <div class="tablewrap" style="max-height:none;min-height:0">
-        <table class="grid" aria-label="dongles">
-            <thead><tr><th>id</th><th>label</th><th>port</th><th>serial</th><th>firmware</th><th>link</th><th>mode</th><th>running</th>
-                <th class="num">rx/s</th><th class="num">crc errors</th><th class="num">duplicates</th><th>follow</th><th>last error</th><th></th></tr></thead>
+        <table class="grid" aria-label="@L["dongles|label"]">
+            <thead><tr><th>id</th><th>@L["label"]</th><th>@L["port|label"]</th><th>@L["serial"]</th><th>@L["firmware|label"]</th><th>@L["link"]</th><th>@L["mode"]</th><th>@L["running"]</th>
+                <th class="num">rx/s</th><th class="num">@L["crc errors"]</th><th class="num">@L["duplicates"]</th><th>@L["follow|label"]</th><th>@L["last error"]</th><th></th></tr></thead>
             <tbody>
             @foreach (var d in _dongles)
             {
@@ -21,15 +21,15 @@ else
                 var enabled = d["enabled"]?.GetValue<bool>() == true;
                 <tr @key="id" data-dongle="@id">
                     <td class="mono">@id</td><td>@d["label"]</td><td class="mono">@d["port"]</td><td class="mono">@d["serial"]</td><td>@d["fw"]</td>
-                    <td>@d["link"]</td><td>@d["mode"]</td><td>@(d["running"]?.GetValue<bool>() == true ? "yes" : "no")</td>
+                    <td>@d["link"]</td><td>@d["mode"]</td><td>@(d["running"]?.GetValue<bool>() == true ? L["yes"] : L["no"])</td>
                     <td class="num">@d["counters"]?["rx_rate_per_s"]</td><td class="num">@d["counters"]?["crc_bad"]</td>
                     <td class="num">@d["counters"]?["duplicates"]</td><td class="mono">@FollowText(d)</td><td>@d["last_error"]</td>
                     <td class="actions">
-                        <button @onclick="() => Run(() => Studio.Engine.StartAsync(id))" disabled="@(!enabled)">Start</button>
-                        <button @onclick="() => Run(() => Studio.Engine.StopAsync(id))" disabled="@(!enabled)">Stop</button>
-                        <button @onclick="() => Run(() => Studio.Engine.DisconnectAsync(id))" disabled="@(!enabled)">Release</button>
-                        <button @onclick="() => Run(() => Connect(id))" disabled="@(!enabled)">Connect</button>
-                        <a class="btn" href="configure?dongle=@Uri.EscapeDataString(id)">Configure</a>
+                        <button @onclick="() => Run(() => Studio.Engine.StartAsync(id))" disabled="@(!enabled)">@L["Start"]</button>
+                        <button @onclick="() => Run(() => Studio.Engine.StopAsync(id))" disabled="@(!enabled)">@L["Stop"]</button>
+                        <button @onclick="() => Run(() => Studio.Engine.DisconnectAsync(id))" disabled="@(!enabled)">@L["Release"]</button>
+                        <button @onclick="() => Run(() => Connect(id))" disabled="@(!enabled)">@L["Connect"]</button>
+                        <a class="btn" href="configure?dongle=@Uri.EscapeDataString(id)">@L["Configure"]</a>
                     </td>
                 </tr>
             }
@@ -38,28 +38,27 @@ else
     </div>
 
     <div class="card">
-        <h3>Split advertising channels</h3>
-        <p class="muted">Gives the first three enabled BLE dongles one advertising channel each (37, 38, 39, no hopping) so that no
-            advertisement is missed while one dongle is busy on another channel. It changes the capture settings of those dongles.</p>
+        <h3>@L["Split advertising channels"]</h3>
+        <p class="muted">@L["Gives the first three enabled BLE dongles one advertising channel each (37, 38, 39, no hopping) so that no advertisement is missed while one dongle is busy on another channel. It changes the capture settings of those dongles."]</p>
         @if (_confirmSplit)
         {
-            <p class="warn">Dongles @string.Join(", ", SplitTargets.Select(t => t["id"])) will be set to channels 37, 38 and 39.</p>
-            <button class="primary" @onclick="ApplySplit">Apply</button>
-            <button @onclick="() => _confirmSplit = false">Cancel</button>
+            <p class="warn">@L["Dongles {0} will be set to channels 37, 38 and 39.", string.Join(", ", SplitTargets.Select(t => t["id"]))]</p>
+            <button class="primary" @onclick="ApplySplit">@L["Apply"]</button>
+            <button @onclick="() => _confirmSplit = false">@L["Cancel"]</button>
         }
         else
         {
-            <button @onclick="() => _confirmSplit = true" disabled="@(SplitTargets.Count < 2)">Split advertising channels</button>
+            <button @onclick="() => _confirmSplit = true" disabled="@(SplitTargets.Count < 2)">@L["Split advertising channels"]</button>
         }
     </div>
 
     @if (_candidates.Count > 0)
     {
-        <h3>Ports that look like a dongle</h3>
-        <ul class="muted" aria-label="candidates">
+        <h3>@L["Ports that look like a dongle"]</h3>
+        <ul class="muted" aria-label="@L["candidates"]">
             @foreach (var c in _candidates)
             {
-                <li class="mono">@c["port"] @(c["serial"] is { } s ? $"serial {s}" : "") @(c["claimed_by"] is { } o ? $"(used by {o})" : "")</li>
+                <li class="mono">@c["port"] @(c["serial"] is { } s ? L["serial {0}", s] : "") @(c["claimed_by"] is { } o ? "(" + L["used by {0}", o] + ")" : "")</li>
             }
         </ul>
     }

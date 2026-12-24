@@ -5,14 +5,14 @@
     var count = Draft.ChangeCount;
     var hasMessage = Message is not null;
 }
-<div class="savebar @(count > 0 || hasMessage ? "" : "empty")" id="savebar" role="region" aria-label="Unsaved changes">
+<div class="savebar @(count > 0 || hasMessage ? "" : "empty")" id="savebar" role="region" aria-label="@L["Unsaved changes"]">
     <div class="sb-text" aria-live="polite">
         @if (count > 0)
         {
-            <strong id="savebar-count">@count @(count == 1 ? "change" : "changes")</strong><span>@(Draft.NeedsRestart ? ", restart needed" : "")</span>
+            <strong id="savebar-count">@(count == 1 ? L["1 change"] : L["{0} changes", count])</strong><span>@(Draft.NeedsRestart ? L[", restart needed"] : "")</span>
             @if (OutsideFilter > 0)
             {
-                <span class="muted"> (@OutsideFilter outside the current filter)</span>
+                <span class="muted"> (@L["{0} outside the current filter", OutsideFilter])</span>
             }
         }
         @if (hasMessage && MessageOk)
@@ -27,12 +27,12 @@
     <div class="sb-actions">
         @if (count > 0)
         {
-            <button type="button" class="primary" id="savebar-save" disabled="@Draft.Saving" @onclick="OnSave">Save</button>
-            <button type="button" id="savebar-discard" disabled="@Draft.Saving" @onclick="OnDiscard">Discard</button>
+            <button type="button" class="primary" id="savebar-save" disabled="@Draft.Saving" @onclick="OnSave">@L["Save"]</button>
+            <button type="button" id="savebar-discard" disabled="@Draft.Saving" @onclick="OnDiscard">@L["Discard"]</button>
         }
         else if (hasMessage)
         {
-            <button type="button" id="savebar-dismiss" @onclick="OnDismiss">Dismiss</button>
+            <button type="button" id="savebar-dismiss" @onclick="OnDismiss">@L["Dismiss"]</button>
         }
     </div>
 </div>

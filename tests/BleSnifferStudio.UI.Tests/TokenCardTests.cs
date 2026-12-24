@@ -53,7 +53,7 @@ public sealed class TokenCardTests : BunitContext
     {
         var rig = await EngineRig.CreateAsync();
         var token = new FakeToken(view) { CanAdopt = canAdopt };
-        Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
+        Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
             Token: token, Clipboard: clipboard, Desktop: desktop));
         return (Render<TokenCard>(), token);
     }
@@ -170,6 +170,7 @@ public sealed class TokenCardTests : BunitContext
     [Fact]
     public void ThemeCardSwitchesTheme()
     {
+        Services.AddLocalization();
         JSInterop.Setup<string>("studio.getTheme").SetResult("light");
         JSInterop.SetupVoid("studio.setTheme", _ => true).SetVoidResult();
         var cut = Render<ThemeCard>();

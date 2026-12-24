@@ -1,6 +1,6 @@
 @* Document of the browser UI (Blazor Server). The desktop shell uses its own index.html and mounts Routes directly. *@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@UiLanguage.Resolve(null, [System.Globalization.CultureInfo.CurrentUICulture.Name])">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

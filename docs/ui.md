@@ -85,14 +85,22 @@ and the typed password (the stored one only while host, port, TLS and user are t
 ![Settings page, dark](images/settings-dark.png)
 ![Settings > MQTT](images/settings-mqtt.png)
 
+## Language
+
+The UI exists in English and German (resources `Strings.resx` and `Strings.de.resx` of `BleSnifferStudio.UI`; the key is the English text,
+a missing German entry falls back to English). The language is chosen in Settings > General > Appearance (`[ui] language`): System follows
+the browser or the operating system, English, or Deutsch. Saving a changed language reloads the page, no restart is needed. The browser UI
+sets the culture of every request (and so of its circuit) from the setting; the desktop windows set it for the process. Machine interfaces
+(log, MCP, MQTT, dissector field names, service messages such as the firmware result lines) are not translated. A new text in a page needs an
+entry in both resource files; `StringsResourceTests` fails otherwise.
+
 ## Help
 
 Every page has a **? Help** link in the navigation that opens the help topic of that page; on the Settings page each topic has a small
 **?** next to its title for the help of that topic. The help is a normal page of the UI (`/help`, `/help/<topic>`), so it follows the
 light / dark / system choice and works offline: the texts are Markdown files (`docs/help/<language>/<topic>/README.md`, readable on
 GitHub) embedded in `BleSnifferStudio.UI.dll`. **Back** and **Forward** use the history of the browser or the window; links between
-topics open inside the help, `http` / `https` links open in a new tab. The language is Automatic (German when the browser or Windows
-language is German, else English), Deutsch or English; the choice is remembered per browser. A topic missing in German is shown in English.
+topics open inside the help, `http` / `https` links open in a new tab. The language is Automatic (it follows the language of the UI), Deutsch or English; the choice is remembered per browser. A topic missing in German is shown in English.
 
 Safety: raw HTML in a topic is shown as text, links keep their target only when they are a relative link to an existing topic or an
 `http(s)` address, images are replaced by their text, and the topic of an address is only a key into the embedded set (no file access).

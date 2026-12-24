@@ -176,6 +176,7 @@ public sealed class SettingsSearchUiTests : BunitContext
     [Fact]
     public void MarkedTextEncodesHtml()
     {
+        Services.AddLocalization();
         var cut = Render<Marked>(p => p.Add(x => x.Text, "use <b>bold</b> port").Add(x => x.Terms, ["<b>", "port"]));
         Assert.Empty(cut.FindAll("b"));
         Assert.Equal(["&lt;b&gt;", "port"], cut.FindAll("mark").Select(m => m.InnerHtml));

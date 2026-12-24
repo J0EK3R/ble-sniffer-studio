@@ -17,7 +17,7 @@ public static class SettingsTestSupport
     /// </summary>
     public static void AddSettingsState(this BunitContext ctx)
     {
-        ctx.Services.AddScoped<SettingsDraft>();
+        ctx.Services.AddLocalization().AddScoped<SettingsDraft>();
         ctx.Services.AddScoped<SettingsViewState>();
         ctx.JSInterop.Mode = JSRuntimeMode.Loose;
     }
@@ -30,7 +30,7 @@ public static class SettingsTestSupport
     {
         var context = new StudioContext(engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", dir, null), mqtt, null, Files: files,
             RefreshMs: refreshMs, Configuration: access);
-        ctx.Services.AddSingleton(context);
+        ctx.Services.AddLocalization().AddSingleton(context);
         ctx.AddSettingsState();
         return context;
     }

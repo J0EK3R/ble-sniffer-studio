@@ -178,6 +178,7 @@ public sealed class StudioApp : IAsyncDisposable
     public IServiceProvider CreateDesktopServices(Action<IServiceCollection> configure)
     {
         var services = new ServiceCollection();
+        services.AddLocalization(); // IStringLocalizer<Strings> of the shared UI
         configure(services);
         var scope = BeginDesktopScope(b => b.Populate(services));
         return new AutofacServiceProvider(scope);
@@ -192,6 +193,7 @@ public sealed class StudioApp : IAsyncDisposable
     /// <param name="services">The collection of the window host.</param>
     public void AddDesktopServices(IServiceCollection services)
     {
+        services.AddLocalization(); // IStringLocalizer<Strings> of the shared UI
         var scope = BeginDesktopScope(_ => { });
         services.AddSingleton(_ => scope.Resolve<StudioContext>());
         services.AddSingleton(_ => scope.Resolve<SettingsDraft>());
@@ -240,6 +242,7 @@ public sealed class StudioApp : IAsyncDisposable
     public async Task StartAsync(CancellationToken ct = default)
     {
         _log.LogInformation("ble-sniffer-studio {Version} starting", StudioInfo.Version);
+        UiLanguage.Apply(_settings.Ui.Language); // the windows (and server side code) use the language of the setting from the first page on
         _dispatcher?.ToolCalled += _activity.AddCall;
         var web = _container.ResolveOptional<WebServer>();
         if (web is not null)

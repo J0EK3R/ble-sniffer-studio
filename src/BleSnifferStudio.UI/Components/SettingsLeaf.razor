@@ -11,11 +11,11 @@
 <section id="node-@Node.Path" class="leaf" aria-labelledby="h-@Node.Path">
     @if (HeadingLevel == 2)
     {
-        <h2 id="h-@Node.Path">@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h2>
+        <h2 id="h-@Node.Path">@L[Node.Title] <HelpLink Topic="@Node.HelpTopic" Caption="@L[Node.Title]" /></h2>
     }
     else
     {
-        <h3 id="h-@Node.Path">@if (Prefix is not null) { <span class="crumb">@Prefix / </span> }@Node.Title <HelpLink Topic="@Node.HelpTopic" Caption="@Node.Title" /></h3>
+        <h3 id="h-@Node.Path">@if (Prefix is not null) { <span class="crumb">@L[Prefix] / </span> }@L[Node.Title] <HelpLink Topic="@Node.HelpTopic" Caption="@L[Node.Title]" /></h3>
     }
     @foreach (var card in cards.Where(c => First.Contains(c)))
     {
@@ -28,7 +28,7 @@
     @if (advanced.Count > 0)
     {
         <details class="advanced" open="@(View.AdvancedOpen.Contains(Node.Path))">
-            <summary>Advanced</summary>
+            <summary>@L["Advanced"]</summary>
             @foreach (var field in advanced)
             {
                 <FieldRow Field="@field" @key="field.Id" />

@@ -12,7 +12,8 @@ The topic path is also the address in the app (`/help/pages/live`).
 ## Rules
 
 - **Both languages.** Every topic exists in `en` and `de` with the same path. German addresses the reader with "du", with real umlauts.
-  The UI itself is English, so names of pages, buttons and settings stay as they appear on the screen.
+  The UI exists in English and German, so the German pages name pages, buttons and settings as they appear in the German UI
+  (the German pages written before the language setting still quote some English labels; correct them when you touch a page).
 - **Template.** `# Title`, two to four sentences on what the page or topic is for, then steps ("What you can do"), "Good to know"
   and "Related". Short and concrete. Write only what the program does; check labels and keys against the code.
 - **Links between topics** are relative links to the `README.md` of the other topic, as GitHub resolves them: from `settings/token`

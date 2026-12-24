@@ -2,11 +2,11 @@
    "only changed from default". The text the operator types is not written back into the field while typing. *@
 <div class="search" role="search">
     <div class="search-box">
-        <input type="search" id="settings-search" role="searchbox" aria-label="Search settings" placeholder="Search settings" autocomplete="off"
+        <input type="search" id="settings-search" role="searchbox" aria-label="@L["Search settings"]" placeholder="@L["Search settings"]" autocomplete="off"
                value="@Query" @key="_generation" @oninput="OnInput" @onkeydown="OnKeyDown" />
-        <button type="button" id="settings-search-clear" aria-label="Clear search" title="Clear search" disabled="@(!Active)" @onclick="Clear">×</button>
+        <button type="button" id="settings-search-clear" aria-label="@L["Clear search"]" title="@L["Clear search"]" disabled="@(!Active)" @onclick="Clear">×</button>
     </div>
-    <label class="only"><input type="checkbox" id="settings-only-changed" checked="@OnlyChanged" @onchange="e => OnlyChangedChanged.InvokeAsync(e.Value is true)" /> Only changed from default</label>
+    <label class="only"><input type="checkbox" id="settings-only-changed" checked="@OnlyChanged" @onchange="e => OnlyChangedChanged.InvokeAsync(e.Value is true)" /> @L["Only changed from default"]</label>
 </div>
 
 @code {

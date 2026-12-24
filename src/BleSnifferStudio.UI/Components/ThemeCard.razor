@@ -1,17 +1,18 @@
 @* Block "Appearance": dark, light or like the system; applies at once and is remembered by the browser / the window. *@
 @inject IJSRuntime JS
 <div>
-    <div class="toolbar" role="radiogroup" aria-label="Theme">
-        @foreach (var (value, label) in Choices)
+    <div class="toolbar" role="radiogroup" aria-label="@L["Theme"]">
+        @foreach (var (value, label) in Choices())
         {
             <button type="button" role="radio" aria-checked="@(_theme == value ? "true" : "false")" class="@(_theme == value ? "primary" : "")" @onclick="() => Choose(value)">@label</button>
         }
     </div>
-    <p class="muted">"Like the system" follows the dark / light setting of the operating system.</p>
+    <p class="muted">@L["\"Like the system\" follows the dark / light setting of the operating system."]</p>
 </div>
 
 @code {
-    private static readonly (string Value, string Label)[] Choices = [("system", "Like the system"), ("light", "Light"), ("dark", "Dark")];
+    // The three schemes with their captions in the current language.
+    private (string Value, string Label)[] Choices() => [("system", L["Like the system"]), ("light", L["Light"]), ("dark", L["Dark"])];
     private string _theme = "system";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

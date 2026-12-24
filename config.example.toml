@@ -46,6 +46,9 @@ enabled = true                   # protocol dissection (tree, Connections page, 
 prereleases = false              # also offer pre-releases of the dongle firmware (Settings > Firmware)
 check_on_start = false           # ask GitHub once at start whether a newer firmware exists (never flashes by itself)
 
+[ui]
+language = "system"            # "system" (follow the browser / operating system, English unless German), "en" or "de" (Settings > General > Appearance)
+
 [mqtt]
 enabled = false
 host = "broker.example"          # your MQTT broker

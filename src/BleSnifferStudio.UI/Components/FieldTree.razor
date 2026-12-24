@@ -1,7 +1,7 @@
 @* Collapsible protocol tree of a dissected frame; a click selects a node (its bytes are highlighted in the hex view). *@
 @if (Tree is null || Tree.Roots.Count == 0)
 {
-    <span class="muted">No protocol tree for this frame.</span>
+    <span class="muted">@L["No protocol tree for this frame."]</span>
 }
 else
 {
@@ -47,7 +47,7 @@ else
             <div class="fnode @TreeNav.FlagClass(node.Flags) @(ReferenceEquals(node, Selected) ? "sel" : "")" style="padding-left:@(depth * 14)px">
                 @if (hasChildren)
                 {
-                    <button class="twisty" aria-label="@(open ? "collapse" : "expand")" @onclick="() => Toggle(node)">@(open ? "v" : ">")</button>
+                    <button class="twisty" aria-label="@(open ? L["collapse"] : L["expand"])" @onclick="() => Toggle(node)">@(open ? "v" : ">")</button>
                 }
                 else
                 {

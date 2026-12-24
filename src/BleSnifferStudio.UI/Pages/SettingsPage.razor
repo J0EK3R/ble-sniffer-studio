@@ -11,7 +11,7 @@
 <div class="settings-layout">
     <aside class="settings-side">
         <button type="button" class="topics-toggle" aria-expanded="@(_panelOpen ? "true" : "false")" aria-controls="settings-tree-panel" @onclick="() => _panelOpen = !_panelOpen">
-            Topics: <b>@Breadcrumb</b>
+            @L["Topics:"] <b>@Breadcrumb</b>
         </button>
         <SearchBox Query="@View.Query" OnlyChanged="View.OnlyChanged" Active="View.Filtering" QueryChanged="QueryChangedAsync" OnlyChangedChanged="OnlyChangedAsync" OnClear="ClearSearch" />
         @if (View.Filtering)
@@ -26,12 +26,12 @@
         @if (_leaveTarget is not null)
         {
             <div class="leave" id="leave-dialog" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text">
-                <strong id="leave-title">You have @Draft.ChangeCount unsaved @(Draft.ChangeCount == 1 ? "change" : "changes")</strong>
-                <p id="leave-text">Leaving Settings now would lose them.</p>
+                <strong id="leave-title">@(Draft.ChangeCount == 1 ? L["You have 1 unsaved change"] : L["You have {0} unsaved changes", Draft.ChangeCount])</strong>
+                <p id="leave-text">@L["Leaving Settings now would lose them."]</p>
                 <div class="toolbar">
-                    <button type="button" class="primary" id="leave-save" disabled="@Draft.Saving" @onclick="SaveAndLeaveAsync">Save and leave</button>
-                    <button type="button" id="leave-discard" @onclick="DiscardAndLeave">Discard and leave</button>
-                    <button type="button" id="leave-stay" @onclick="Stay">Stay</button>
+                    <button type="button" class="primary" id="leave-save" disabled="@Draft.Saving" @onclick="SaveAndLeaveAsync">@L["Save and leave"]</button>
+                    <button type="button" id="leave-discard" @onclick="DiscardAndLeave">@L["Discard and leave"]</button>
+                    <button type="button" id="leave-stay" @onclick="Stay">@L["Stay"]</button>
                 </div>
             </div>
         }
@@ -39,13 +39,13 @@
         <fieldset class="settings-lock" disabled="@Draft.Saving">
             @if (_result is { Count: 0 })
             {
-                <p id="search-none">No settings found.</p>
-                <button type="button" id="search-clear-all" @onclick="ClearSearch">Clear search</button>
+                <p id="search-none">@L["No settings found."]</p>
+                <button type="button" id="search-clear-all" @onclick="ClearSearch">@L["Clear search"]</button>
             }
             else if (AllHits)
             {
                 @* a search that no topic was picked for: every hit of every topic, each under its own heading *@
-                <h2 class="results-title" id="search-results-title">Search results</h2>
+                <h2 class="results-title" id="search-results-title">@L["Search results"]</h2>
                 @foreach (var leaf in SettingsTree.Leaves.Where(HasHits))
                 {
                     <SettingsLeaf Node="@leaf" HeadingLevel="3" Prefix="@(SettingsTree.Parent(leaf)?.Title)" Filter="@_result!.For(leaf)" @key="leaf.Path" />
@@ -53,8 +53,8 @@
             }
             else if (!HasHits(_node) && !SettingsTree.LeavesBelow(_node).Any(HasHits))
             {
-                <h2>@_node.Title</h2>
-                <p id="search-none-here" class="muted">No matching settings in this topic. Pick a topic with a number, or clear the search.</p>
+                <h2>@L[_node.Title]</h2>
+                <p id="search-none-here" class="muted">@L["No matching settings in this topic. Pick a topic with a number, or clear the search."]</p>
             }
             else if (_node.IsLeaf)
             {
@@ -62,7 +62,7 @@
             }
             else
             {
-                <h2>@_node.Title <HelpLink Topic="@_node.HelpTopic" Caption="@_node.Title" /></h2>
+                <h2>@L[_node.Title] <HelpLink Topic="@_node.HelpTopic" Caption="@L[_node.Title]" /></h2>
                 @foreach (var leaf in SettingsTree.LeavesBelow(_node).Where(HasHits))
                 {
                     <SettingsLeaf Node="@leaf" Filter="@_result?.For(leaf)" @key="leaf.Path" />
@@ -81,8 +81,14 @@
     private string? _leaveTarget; // where the operator wanted to go while there were unsaved changes; null = no question open
     private SearchResult? _result; // the matches of the active search, null = no search
 
-    private string CountText => _result is null ? "" : _result.Count == 0 ? "No settings found."
-        : $"{_result.Count} {(_result.Count == 1 ? "setting" : "settings")} found in {_result.TopicCount} {(_result.TopicCount == 1 ? "topic" : "topics")}";
+    private string CountText => _result is null ? "" : _result.Count == 0 ? L["No settings found."]
+        : (_result.Count, _result.TopicCount) switch
+        {
+            (1, 1) => L["1 setting found in 1 topic"],
+            (1, var topics) => L["1 setting found in {0} topics", topics],
+            (var settings, 1) => L["{0} settings found in 1 topic", settings],
+            var (settings, topics) => L["{0} settings found in {1} topics", settings, topics],
+        };
 
     // Changed settings, entries and password that the active filter hides (the bar counts them too).
     private int OutsideFilter => _result is null ? 0
@@ -105,7 +111,7 @@
     // The operator chose a topic in the tree: narrow the right side to it.
     private void PickedAsync(SettingsNode node) => View.Picked = true;
 
-    private string Breadcrumb => AllHits ? "Search results" : SettingsTree.Parent(_node) is { } parent ? $"{parent.Title} / {_node.Title}" : _node.Title;
+    private string Breadcrumb => AllHits ? L["Search results"] : SettingsTree.Parent(_node) is { } parent ? $"{L[parent.Title]} / {L[_node.Title]}" : L[_node.Title];
 
     protected override void OnInitialized()
     {
@@ -138,7 +144,7 @@
     {
         var engine = Studio.Engine.Status();
         var mqtt = Studio.MqttStatus?.Invoke();
-        _health = SettingsTree.Leaves.ToDictionary(l => l.Path, l => SettingsHealth.Of(l.Health, engine, mqtt));
+        _health = SettingsTree.Leaves.ToDictionary(l => l.Path, l => SettingsHealth.Of(l.Health, engine, mqtt, (f, a) => L[f, a].Value));
     }
 
     // A leaf shows its own mark, a parent the most important one of its leaves.
@@ -176,10 +182,15 @@
             return;
         }
 
+        var languageChanged = Draft.IsDirty("ui.language");
         var outcome = await Draft.SaveAsync();
         if (outcome.Ok)
         {
             (View.Message, View.MessageOk) = (outcome.Message, true);
+            if (languageChanged)
+            {
+                Nav.Refresh(forceReload: true); // the page is built again in the new language, the draft and the saved message survive in the window
+            }
         }
         else
         {
@@ -197,7 +208,7 @@
             if (wasFiltering)
             {
                 ClearSearch(); // the setting must be visible
-                (View.Message, View.MessageOk) = (message + " The filter was cleared to show the setting.", false);
+                (View.Message, View.MessageOk) = (message + " " + L["The filter was cleared to show the setting."], false);
             }
 
             if (target.Advanced)
@@ -306,7 +317,7 @@
         RunSearch();
     }
 
-    private void RunSearch() => _result = SettingsSearch.Run(View.Query, View.OnlyChanged, f => Draft.Get(f.Id), Draft.Entries.Count > 0);
+    private void RunSearch() => _result = SettingsSearch.Run(View.Query, View.OnlyChanged, f => Draft.Get(f.Id), Draft.Entries.Count > 0, text => L[text].Value);
 
     // Ends the search and goes back to the node that was open before it.
     private void ClearSearch()

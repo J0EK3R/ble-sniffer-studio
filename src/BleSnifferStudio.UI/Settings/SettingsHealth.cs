@@ -44,15 +44,25 @@ public static class SettingsHealth
     private const int MaxErrorChars = 120;
 
     /// <summary>
+    /// Turns an English format text and its arguments into the text of the UI language. The default only formats (English).
+    /// </summary>
+    /// <param name="format">English text with <c>{0}</c> placeholders; also the resource key.</param>
+    /// <param name="args">The values of the placeholders.</param>
+    public delegate string Translate(string format, params object[] args);
+
+    private static string English(string format, params object[] args) => string.Format(System.Globalization.CultureInfo.InvariantCulture, format, args);
+
+    /// <summary>
     /// The mark of a source, or null for <see cref="HealthSource.None"/>.
     /// </summary>
     /// <param name="source">Which state to read.</param>
     /// <param name="engineStatus">The engine status (<c>link</c>, or <c>dongles</c> with several dongles).</param>
     /// <param name="mqttStatus">The MQTT status, null while MQTT is off.</param>
-    public static SettingsHealthMark? Of(HealthSource source, JsonObject? engineStatus, JsonObject? mqttStatus) => source switch
+    /// <param name="t">Translates the texts of the marks; null keeps English.</param>
+    public static SettingsHealthMark? Of(HealthSource source, JsonObject? engineStatus, JsonObject? mqttStatus, Translate? t = null) => source switch
     {
-        HealthSource.Dongles => Dongles(engineStatus),
-        HealthSource.Mqtt => Mqtt(mqttStatus),
+        HealthSource.Dongles => Dongles(engineStatus, t ?? English),
+        HealthSource.Mqtt => Mqtt(mqttStatus, t ?? English),
         _ => null,
     };
 
@@ -63,7 +73,7 @@ public static class SettingsHealth
         marks.Where(m => m is not null).OrderByDescending(m => m!.Level).FirstOrDefault();
 
     // Same rules as the status bar: connected = ok, released = warn, anything else = bad; several dongles are summed up.
-    private static SettingsHealthMark Dongles(JsonObject? status)
+    private static SettingsHealthMark Dongles(JsonObject? status, Translate t)
     {
         var states = status?["dongles"] is JsonArray { Count: > 0 } list
             ? list.Select(d => d?["link"]?.ToString() ?? "").Where(l => l != "disabled").ToList()
@@ -71,28 +81,28 @@ public static class SettingsHealth
         var connected = states.Count(l => l == "connected");
         if (states.Count > 0 && connected == states.Count)
         {
-            return new(HealthLevel.Ok, states.Count == 1 ? "Dongle: connected" : $"Dongles: all {states.Count} connected");
+            return new(HealthLevel.Ok, states.Count == 1 ? t("Dongle: connected") : t("Dongles: all {0} connected", states.Count));
         }
 
         if (connected > 0 || states.Contains("released"))
         {
-            return new(HealthLevel.Warn, connected > 0 ? $"Dongles: {connected} of {states.Count} connected" : "Dongle: released to another program");
+            return new(HealthLevel.Warn, connected > 0 ? t("Dongles: {0} of {1} connected", connected, states.Count) : t("Dongle: released to another program"));
         }
 
-        return new(HealthLevel.Bad, states.Count == 1 ? "Dongle: not connected" : "Dongles: none connected");
+        return new(HealthLevel.Bad, states.Count == 1 ? t("Dongle: not connected") : t("Dongles: none connected"));
     }
 
     // MQTT off = grey; connected = ok; else bad with the last error of the broker connection.
-    private static SettingsHealthMark Mqtt(JsonObject? status)
+    private static SettingsHealthMark Mqtt(JsonObject? status, Translate t)
     {
         if (status is null)
         {
-            return new(HealthLevel.Off, "MQTT: off");
+            return new(HealthLevel.Off, t("MQTT: off"));
         }
 
         if (status["connected"]?.GetValue<bool>() == true)
         {
-            return new(HealthLevel.Ok, "MQTT: connected");
+            return new(HealthLevel.Ok, t("MQTT: connected"));
         }
 
         var error = status["last_error"]?.ToString();
@@ -101,6 +111,6 @@ public static class SettingsHealth
             error = error[..MaxErrorChars] + "...";
         }
 
-        return new(HealthLevel.Bad, "MQTT: not connected" + (string.IsNullOrEmpty(error) ? "" : $" (last error: {error})"));
+        return new(HealthLevel.Bad, string.IsNullOrEmpty(error) ? t("MQTT: not connected") : t("MQTT: not connected (last error: {0})", error));
     }
 }

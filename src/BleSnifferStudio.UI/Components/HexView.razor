@@ -5,7 +5,7 @@
     @if (Tree.Buffers.Count > 0)
     {
         <div class="tabs" role="tablist">
-            <button role="tab" class="@(_buffer == 0 ? "on" : "")" @onclick="() => _buffer = 0">Frame</button>
+            <button role="tab" class="@(_buffer == 0 ? "on" : "")" @onclick="() => _buffer = 0">@L["Frame"]</button>
             @for (var i = 0; i < Tree.Buffers.Count; i++)
             {
                 var index = i + 1;
@@ -15,7 +15,7 @@
     }
     var bytes = Tree.Buffer(Math.Min(_buffer, Tree.Buffers.Count)).Span;
     var range = Selected?.Range;
-    <div class="hexgrid mono" aria-label="bytes">
+    <div class="hexgrid mono" aria-label="@L["bytes|label"]">
         @for (var row = 0; row < bytes.Length; row += 8)
         {
             var count = Math.Min(8, bytes.Length - row);

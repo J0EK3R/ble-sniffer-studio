@@ -1,23 +1,23 @@
 @page "/connections"
 @inherits StudioComponent
-<h2>Connections</h2>
+<h2>@L["Connections"]</h2>
 @if (Studio.Engine.Dissection is null)
 {
-    <div class="muted">Dissection is switched off (<code>[dissect] enabled = false</code>).</div>
+    <div class="muted">@L["Dissection is switched off"] (<code>[dissect] enabled = false</code>).</div>
 }
 else
 {
-    <div class="muted">Followed BLE connections (newest first) and what is known about the GATT database of the peer device.</div>
+    <div class="muted">@L["Followed BLE connections (newest first) and what is known about the GATT database of the peer device."]</div>
     @if (_connections.Count == 0)
     {
-        <div class="nomatch muted">No connection seen yet. Follow a device on the Devices page or run with <code>--simulate</code>.</div>
+        <div class="nomatch muted">@L["No connection seen yet. Follow a device on the Devices page or run with"] <code>--simulate</code>.</div>
     }
     else
     {
         <div class="tablewrap" style="max-height:none;min-height:0">
-            <table class="grid" aria-label="connections">
-                <thead><tr><th class="num">id</th>@if (Studio.Engine.IsMulti) {<th>dongle</th>}<th>access address</th><th>state</th><th>initiator</th><th>advertiser</th><th class="num">interval ms</th>
-                    <th>encryption</th><th class="num">frames</th><th class="num">missed</th><th class="num">retrans.</th><th class="num">attributes</th></tr></thead>
+            <table class="grid" aria-label="@L["connections|label"]">
+                <thead><tr><th class="num">id</th>@if (Studio.Engine.IsMulti) {<th>@L["dongle|label"]</th>}<th>@L["access address"]</th><th>@L["state"]</th><th>@L["initiator"]</th><th>@L["advertiser"]</th><th class="num">@L["interval ms"]</th>
+                    <th>@L["encryption"]</th><th class="num">@L["frames"]</th><th class="num">@L["missed"]</th><th class="num">@L["retrans."]</th><th class="num">@L["attributes"]</th></tr></thead>
                 <tbody>
                 @foreach (var c in _connections)
                 {
@@ -34,15 +34,15 @@ else
         </div>
         @if (_map is null)
         {
-            <p class="muted">Click a connection to see the attributes of its device.</p>
+            <p class="muted">@L["Click a connection to see the attributes of its device."]</p>
         }
         else
         {
-            <h3>GATT attributes of @(_map.DeviceName ?? _map.Peer)</h3>
-            <div class="muted">quality: discovered = seen in this capture, cached = from an earlier connection of the same device, inferred = guessed from traffic@(_map.Truncated ? "; list truncated" : "")</div>
+            <h3>@L["GATT attributes of {0}", _map.DeviceName ?? _map.Peer]</h3>
+            <div class="muted">@L["quality: discovered = seen in this capture, cached = from an earlier connection of the same device, inferred = guessed from traffic"]@(_map.Truncated ? "; " + L["list truncated"] : "")</div>
             <div class="tablewrap" style="max-height:none;min-height:0">
-                <table class="grid" aria-label="attributes">
-                    <thead><tr><th class="num">handle</th><th>kind</th><th>uuid</th><th>name</th><th>properties</th><th>service</th><th>quality</th></tr></thead>
+                <table class="grid" aria-label="@L["attributes"]">
+                    <thead><tr><th class="num">@L["handle"]</th><th>@L["kind"]</th><th>uuid</th><th>@L["name"]</th><th>@L["properties"]</th><th>@L["service"]</th><th>@L["quality"]</th></tr></thead>
                     <tbody>
                     @foreach (var e in _map.Entries)
                     {

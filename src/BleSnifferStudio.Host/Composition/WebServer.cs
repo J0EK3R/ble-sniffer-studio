@@ -45,6 +45,7 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
         if (web)
         {
             AddDataProtection(builder.Services);
+            builder.Services.AddLocalization(); // IStringLocalizer<Strings> of the shared UI
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.WebHost.UseStaticWebAssets(); // framework scripts (_framework/blazor.web.js) from the build manifest
         }
@@ -83,6 +84,7 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
         if (web)
         {
             app.Use(endpoints.GuardAsync);
+            app.UseRequestLocalization(UiRequestCulture.Options(settings)); // the language of the page and of its circuit
             app.UseStaticFiles();
             app.UseAntiforgery();
             app.MapGet("/download/{**file}", (string file) => endpoints.Download(file));

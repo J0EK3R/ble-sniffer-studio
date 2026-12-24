@@ -104,13 +104,15 @@ public static class SettingsSearch
     /// <param name="onlyChanged">Only settings that differ from their default (with a query: both must hold).</param>
     /// <param name="valueOf">The current text of a setting (the draft).</param>
     /// <param name="hasDongleEntries">The dongle list has entries (it counts as changed from the default then).</param>
-    public static SearchResult Run(string? query, bool onlyChanged, Func<SettingField, string> valueOf, bool hasDongleEntries = false)
+    /// <param name="translate">Looks an English text up in the UI language; with it a word of either language finds a setting. Null = English only.</param>
+    public static SearchResult Run(string? query, bool onlyChanged, Func<SettingField, string> valueOf, bool hasDongleEntries = false, Func<string, string>? translate = null)
     {
+        translate ??= text => text;
         var terms = (query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var hits = new List<SearchHit>();
         foreach (var leaf in SettingsTree.Leaves)
         {
-            var path = TopicNames(leaf);
+            var path = TopicNames(leaf, translate);
             foreach (var field in SettingsTree.FieldsOf(leaf))
             {
                 var value = valueOf(field);
@@ -119,7 +121,7 @@ public static class SettingsSearch
                     continue;
                 }
 
-                if (Matches(terms, $"{field.Label} {field.Help} {field.Id} {path} {value}"))
+                if (Matches(terms, $"{field.Label} {translate(field.Label)} {field.Help} {translate(field.Help)} {field.Id} {path} {value}"))
                 {
                     hits.Add(new SearchHit(leaf, field.Id, null));
                 }
@@ -128,7 +130,7 @@ public static class SettingsSearch
             foreach (var card in leaf.Cards)
             {
                 var allowed = !onlyChanged || (card == SpecialCard.DongleList && hasDongleEntries);
-                if (allowed && Matches(terms, $"{SpecialCards.Words(card)} {path}"))
+                if (allowed && Matches(terms, $"{SpecialCards.Words(card)} {translate(SpecialCards.Words(card))} {path}"))
                 {
                     hits.Add(new SearchHit(leaf, null, card));
                 }
@@ -139,7 +141,9 @@ public static class SettingsSearch
     }
 
     // The title of the leaf and of its parent: searching "mqtt" finds everything under MQTT.
-    private static string TopicNames(SettingsNode leaf) => $"{SettingsTree.Parent(leaf)?.Title} {leaf.Title}";
+    // The names of both languages are included, so "Verbindung" and "Connection" find the same topic.
+    private static string TopicNames(SettingsNode leaf, Func<string, string> translate) =>
+        $"{SettingsTree.Parent(leaf)?.Title} {leaf.Title} {translate(SettingsTree.Parent(leaf)?.Title ?? "")} {translate(leaf.Title)}";
 
     // Every term occurs somewhere in the text.
     private static bool Matches(string[] terms, string haystack) => terms.All(t => haystack.Contains(t, StringComparison.OrdinalIgnoreCase));

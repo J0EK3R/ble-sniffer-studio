@@ -1,19 +1,19 @@
 @page "/devices"
 @inherits StudioComponent
-<h2>Devices</h2>
+<h2>@L["Devices"]</h2>
 <div class="toolbar">
-    <label class="field">kind
-        <select @bind="_kind"><option value="all">all</option><option value="ble">ble</option><option value="xn">xn</option></select>
+    <label class="field">@L["kind"]
+        <select @bind="_kind"><option value="all">@L["all"]</option><option value="ble">ble</option><option value="xn">xn</option></select>
     </label>
-    <label class="field">sort
-        <select @bind="_sort"><option value="last_seen">last seen</option><option value="rssi">RSSI</option><option value="count">count</option></select>
+    <label class="field">@L["sort"]
+        <select @bind="_sort"><option value="last_seen">@L["last seen"]</option><option value="rssi">RSSI</option><option value="count">@L["count"]</option></select>
     </label>
-    <span class="muted">@_total devices seen, @_devices.Count shown</span>
+    <span class="muted">@L["{0} devices seen, {1} shown", _total, _devices.Count]</span>
 </div>
 <div class="tablewrap" style="max-height:none;min-height:0">
     <table class="grid">
-        <thead><tr><th>kind</th><th>id</th><th>name</th><th class="num">count</th><th class="num">crc bad</th><th class="num">rssi last</th>
-            <th class="num">best</th><th class="num">avg</th><th>last seen</th><th>pdus</th><th>channels</th>@if (Studio.Engine.IsMulti) {<th>dongles</th>}<th></th></tr></thead>
+        <thead><tr><th>@L["kind"]</th><th>id</th><th>@L["name"]</th><th class="num">@L["count"]</th><th class="num">@L["crc bad"]</th><th class="num">@L["rssi last"]</th>
+            <th class="num">@L["best"]</th><th class="num">@L["avg"]</th><th>@L["last seen"]</th><th>pdus</th><th>@L["channels"]</th>@if (Studio.Engine.IsMulti) {<th>@L["dongles|label"]</th>}<th></th></tr></thead>
         <tbody>
         @foreach (var d in _devices)
         {
@@ -23,7 +23,7 @@
                 <td>@Ago(d)</td><td>@Join(d["pdus"])</td><td>@Join(d["channels"])</td>@if (Studio.Engine.IsMulti) {<td class="dongles">@Join(d["dongles"])</td>}
                 <td>@if (d["kind"]?.ToString() == "ble")
                     {
-                        <button @onclick="() => Follow(d)">Follow</button>
+                        <button @onclick="() => Follow(d)">@L["Follow"]</button>
                     }</td>
             </tr>
         }
@@ -55,7 +55,7 @@
     {
         var now = Studio.Engine.Status()["now_ms"] is { } n ? Json.AsLong(n) : 0;
         var seconds = Math.Max(0, (now - Json.AsLong(d["last_ms"]!)) / 1000);
-        return seconds < 90 ? $"{seconds} s ago" : $"{seconds / 60} min ago";
+        return seconds < 90 ? L["{0} s ago", seconds] : L["{0} min ago", seconds / 60];
     }
 
     private async Task Follow(JsonObject device)

@@ -13,18 +13,19 @@ namespace BleSnifferStudio.UI.Tests.Help;
 
 public sealed class HelpPageTests : BunitContext
 {
-    // The stored language choice and the language of the browser, as the two JavaScript helpers answer them.
+    // The stored language choice (the JavaScript helper answers it) and the language of the user interface, which "automatic" follows.
     private void Browser(string stored = "auto", string browser = "en")
     {
+        Services.AddLocalization();
         JSInterop.Mode = JSRuntimeMode.Loose;
         JSInterop.Setup<string>("studio.getHelpLang").SetResult(stored);
-        JSInterop.Setup<string>("studio.browserLanguage").SetResult(browser);
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(browser);
     }
 
     private IRenderedComponent<HelpPage> Open(string? topic = null) => Render<HelpPage>(p => p.Add(x => x.Topic, topic));
 
     [Fact]
-    public void WithoutATopicTheIndexIsShownInTheLanguageOfTheBrowser()
+    public void WithoutATopicTheIndexIsShownInTheUiLanguage()
     {
         Browser(browser: "en");
         var cut = Open();
@@ -50,7 +51,7 @@ public sealed class HelpPageTests : BunitContext
     }
 
     [Fact]
-    public void AStoredChoiceWinsOverTheBrowser()
+    public void AStoredChoiceWinsOverTheUiLanguage()
     {
         Browser(stored: "de", browser: "en");
         Assert.Equal("de", Open("index").Find("article.help").GetAttribute("lang"));
@@ -92,7 +93,7 @@ public sealed class HelpPageTests : BunitContext
     private async Task<IRenderedComponent<MainLayout>> LayoutAtAsync(string relativePath)
     {
         var rig = await EngineRig.CreateAsync();
-        Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", false, "x", rig.Dir, null), null, null));
+        Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", false, "x", rig.Dir, null), null, null));
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.GetRequiredService<NavigationManager>().NavigateTo(relativePath);
         return Render<MainLayout>();

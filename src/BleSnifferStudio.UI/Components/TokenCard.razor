@@ -5,49 +5,48 @@
 <div>
     @if (Studio.Token is not { } access)
     {
-        <p class="muted">No token service in this session.</p>
+        <p class="muted">@L["No token service in this session."]</p>
     }
     else if (!_view!.AuthEnabled)
     {
-        <p>Authentication is <b>off</b> (@_view.Origin). MCP and the web UI are reachable on this PC only.</p>
+        <p>@L["Authentication is"] <b>@L["off"]</b> (@_view.Origin). @L["MCP and the web UI are reachable on this PC only."]</p>
     }
     else
     {
-        <p>Source: <b>@_view.Source</b></p>
+        <p>@L["Source:"] <b>@_view.Source</b></p>
         <p class="muted mono">@_view.Origin</p>
         <p class="mono token">@(_shown ?? _view.Masked)</p>
         <div class="toolbar">
-            <button type="button" @onclick="ToggleShow">@(_shown is null ? "Show" : "Hide")</button>
-            <button type="button" @onclick="CopyToken">Copy token</button>
-            <button type="button" @onclick="CopyCommand">Copy claude command</button>
-            <button type="button" @onclick="LoginLink">Login link for another browser</button>
+            <button type="button" @onclick="ToggleShow">@(_shown is null ? L["Show"] : L["Hide"])</button>
+            <button type="button" @onclick="CopyToken">@L["Copy token"]</button>
+            <button type="button" @onclick="CopyCommand">@L["Copy claude command"]</button>
+            <button type="button" @onclick="LoginLink">@L["Login link for another browser"]</button>
         </div>
         @if (_view.CanRegenerate)
         {
             @if (!_confirm)
             {
-                <button type="button" @onclick="() => _confirm = true">Regenerate token...</button>
+                <button type="button" @onclick="() => _confirm = true">@L["Regenerate token..."]</button>
             }
             else
             {
-                <p class="error">This replaces the token. Every MCP client and every browser must use the new token afterwards.</p>
-                <button type="button" class="primary" @onclick="Regenerate">Replace the token</button>
-                <button type="button" @onclick="() => _confirm = false">Cancel</button>
+                <p class="error">@L["This replaces the token. Every MCP client and every browser must use the new token afterwards."]</p>
+                <button type="button" class="primary" @onclick="Regenerate">@L["Replace the token"]</button>
+                <button type="button" @onclick="() => _confirm = false">@L["Cancel"]</button>
             }
         }
         else
         {
-            <p class="muted">Cannot be regenerated here: @_view.BlockedReason</p>
+            <p class="muted">@L["Cannot be regenerated here:"] @_view.BlockedReason</p>
         }
         @if (access.CanAdopt)
         {
-            <p class="muted">Take this token over into the stored token file, then remove it from the environment or token_file:
-                clients keep working and the app no longer depends on the start environment.</p>
-            <button type="button" @onclick="Adopt">Take over into the store</button>
+            <p class="muted">@L["Take this token over into the stored token file, then remove it from the environment or token_file: clients keep working and the app no longer depends on the start environment."]</p>
+            <button type="button" @onclick="Adopt">@L["Take over into the store"]</button>
         }
         @if (_regenerated)
         {
-            <p class="info">The token was regenerated. Update your MCP clients: use "Copy claude command".</p>
+            <p class="info">@L["The token was regenerated. Update your MCP clients: use \"Copy claude command\"."]</p>
         }
         @if (_message is not null)
         {
@@ -55,7 +54,7 @@
         }
         @if (_fallback is not null)
         {
-            <input class="mono w-lg" readonly value="@_fallback" aria-label="text to copy by hand" @onfocus="SelectAll" id="copy-fallback" />
+            <input class="mono w-lg" readonly value="@_fallback" aria-label="@L["text to copy by hand"]" @onfocus="SelectAll" id="copy-fallback" />
         }
     }
 </div>
@@ -77,15 +76,15 @@
 
     private void ToggleShow() => _shown = _shown is null ? Studio.Token!.Reveal() : null;
 
-    private Task CopyToken() => CopyAsync(Studio.Token!.Reveal(), "token");
+    private Task CopyToken() => CopyAsync(Studio.Token!.Reveal(), L["token|word"]);
 
     // The command registers this endpoint in Claude Code; the address is the one this browser reached the app by.
-    private Task CopyCommand() => CopyAsync($"claude mcp add --transport http ble-sniffer {Endpoint()} --header \"Authorization: Bearer {Studio.Token!.Reveal()}\"", "claude command");
+    private Task CopyCommand() => CopyAsync($"claude mcp add --transport http ble-sniffer {Endpoint()} --header \"Authorization: Bearer {Studio.Token!.Reveal()}\"", L["claude command"]);
 
     private async Task LoginLink()
     {
         var code = Studio.Token!.CreateLoginCode(TimeSpan.FromMinutes(10));
-        await CopyAsync($"{Origin()}/login?code={code}", "login link (valid 10 minutes, works once)");
+        await CopyAsync($"{Origin()}/login?code={code}", L["login link (valid 10 minutes, works once)"]);
     }
 
     private async Task Regenerate()
@@ -108,7 +107,7 @@
     {
         Studio.Token!.Adopt();
         _failed = false;
-        _message = "The token is stored. Remove it from the environment / token_file whenever you like.";
+        _message = L["The token is stored. Remove it from the environment / token_file whenever you like."];
     }
 
     // Native clipboard in the desktop window; in a browser the script (clipboard API, or the copy command over plain HTTP).
@@ -116,7 +115,7 @@
     {
         var ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
         (_failed, _fallback) = ok ? (false, null) : (true, text);
-        _message = ok ? $"Copied the {what} to the clipboard." : $"{(Studio.Clipboard is null ? "The browser refused to copy" : "The clipboard could not be used")}. Select the text below and press Ctrl+C ({what}).";
+        _message = ok ? L["Copied the {0} to the clipboard.", what] : L["{0}. Select the text below and press Ctrl+C ({1}).", Studio.Clipboard is null ? L["The browser refused to copy"] : L["The clipboard could not be used"], what];
     }
 
     private Task SelectAll() => JS.InvokeVoidAsync("eval", "document.getElementById('copy-fallback').select()").AsTask();

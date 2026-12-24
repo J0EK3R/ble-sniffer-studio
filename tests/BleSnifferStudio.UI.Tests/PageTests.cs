@@ -49,7 +49,7 @@ public sealed class PageTests : BunitContext
         }
 
         Assert.True(await rig.WaitSeqAsync(count));
-        Services.AddSingleton(ContextFor(rig));
+        Services.AddLocalization().AddSingleton(ContextFor(rig));
         return rig;
     }
 
@@ -101,7 +101,7 @@ public sealed class PageTests : BunitContext
         }
 
         Assert.True(await rig.WaitSeqAsync(total));
-        Services.AddSingleton(ContextFor(rig));
+        Services.AddLocalization().AddSingleton(ContextFor(rig));
         var cut = Render<Live>();
         cut.FindAll("input").First(i => i.Parent!.TextContent.StartsWith("name")).Change("nobody");
         cut.FindAll("button").First(b => b.TextContent == "Apply").Click();
@@ -172,7 +172,7 @@ public sealed class PageTests : BunitContext
     {
         await using var rig = await EngineRig.CreateAsync();
         var saver = new FakeSaver();
-        Services.AddSingleton(ContextFor(rig, saver));
+        Services.AddLocalization().AddSingleton(ContextFor(rig, saver));
         var cut = Render<Configure>();
         await cut.FindAll("button").First(b => b.TextContent.StartsWith("Save as startup")).ClickAsync();
         cut.WaitForAssertion(() => Assert.NotNull(saver.Saved));
@@ -203,7 +203,7 @@ public sealed class PageTests : BunitContext
         rig.Engine.RecordStart("desk", "pcapng");
         rig.Engine.RecordStop();
         var files = new FakeFiles();
-        Services.AddSingleton(ContextFor(rig, files: files));
+        Services.AddLocalization().AddSingleton(ContextFor(rig, files: files));
         var cut = Render<Recordings>();
         Assert.DoesNotContain("download/", cut.Markup); // the link would not work inside the WebView
         cut.FindAll("button").First(b => b.TextContent == "Show in folder").Click();
@@ -265,7 +265,7 @@ public sealed class PageTests : BunitContext
         }
 
         Assert.True(await rig.WaitSeqAsync(count));
-        Services.AddSingleton(ContextFor(rig));
+        Services.AddLocalization().AddSingleton(ContextFor(rig));
         var cut = Render<Live>();
         Assert.Equal(200, cut.FindAll("table.grid tbody tr").Count);
         Assert.Equal(SnifferEngine.NewestScanWindow, rig.Engine.GetNewestFrames(200, new System.Text.Json.Nodes.JsonObject()).Scanned);
