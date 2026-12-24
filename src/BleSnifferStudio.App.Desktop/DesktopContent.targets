@@ -1,0 +1,26 @@
+<Project>
+  <!-- Imported by the Linux and macOS start projects. They must reference Microsoft.AspNetCore.App.Internal.Assets with GeneratePathProperty.
+       The files of the window (host page, favicons, window icon) and of the browser UI (blazor.web.js) are content of the executable project itself:
+       content of a referenced Razor project would not reach the publish folder. -->
+  <PropertyGroup>
+    <DesktopAssets>$(MSBuildThisFileDirectory)../../assets/icon/</DesktopAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The host page of the window is the one of the Windows app (one file, no copy); favicons and the window icon come from the shared assets. -->
+    <Content Include="$(MSBuildThisFileDirectory)../BleSnifferStudio.App.Windows/wwwroot/index.html" Link="wwwroot/index.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(DesktopAssets)icon-small.svg" Link="wwwroot/favicon.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(DesktopAssets)icon.ico" Link="wwwroot/favicon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(DesktopAssets)icon-128.png" Link="app-icon.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- blazor.web.js is served from wwwroot next to the executable when a browser opens the web UI of this process (same as the Windows app). -->
+  <Target Name="AddBlazorWebJsContent" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <BlazorWebJsSource>$(PkgMicrosoft_AspNetCore_App_Internal_Assets)/_framework/blazor.web.js</BlazorWebJsSource>
+    </PropertyGroup>
+    <Error Condition="'$(PkgMicrosoft_AspNetCore_App_Internal_Assets)' == '' OR !Exists('$(BlazorWebJsSource)')"
+           Text="blazor.web.js not found (package Microsoft.AspNetCore.App.Internal.Assets, expected at '$(BlazorWebJsSource)'). Run a restore and build again." />
+    <ItemGroup>
+      <Content Include="$(BlazorWebJsSource)" Link="wwwroot/_framework/blazor.web.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <!-- Linux start project: the shared desktop shell (App.Desktop, Photino.Blazor / WebKitGTK) with the command lines of a Linux desktop.
+       Plain net10.0, so the solution builds without a workload everywhere. Publish self-contained for linux-x64 / linux-arm64
+       (scripts/publish-linux.sh). -->
+  <!-- The Razor SDK is needed for the static web assets of the WebView package: _framework/blazor.webview.js is only published to wwwroot with it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>BleSnifferStudio.App.Linux</RootNamespace>
+    <AssemblyName>ble-sniffer-studio-app</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- _framework/blazor.web.js for browsers that open the web UI of this process (target in DesktopContent.targets) -->
+    <PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" GeneratePathProperty="true" />
+    <ProjectReference Include="..\BleSnifferStudio.App.Desktop\BleSnifferStudio.App.Desktop.csproj" />
+  </ItemGroup>
+  <Import Project="..\BleSnifferStudio.App.Desktop\DesktopContent.targets" />
+</Project>

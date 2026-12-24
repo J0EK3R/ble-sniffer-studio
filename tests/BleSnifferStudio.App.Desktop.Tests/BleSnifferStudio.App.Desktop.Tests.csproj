@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests of the Linux / macOS desktop shell: everything that is logic (options, command lines, fallback decision, lock, install script).
+       No test starts a window: that happens in the CI smoke tests. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;xUnit1051</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BleSnifferStudio.App.Desktop/BleSnifferStudio.App.Desktop.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The two start projects are executables with the same assembly name, so a test cannot reference both: the platform command
+         classes (no other dependency) are compiled into the test assembly instead. -->
+    <Compile Include="../../src/BleSnifferStudio.App.Linux/LinuxCommands.cs" Link="Platform/LinuxCommands.cs" />
+    <Compile Include="../../src/BleSnifferStudio.App.MacOS/MacCommands.cs" Link="Platform/MacCommands.cs" />
+  </ItemGroup>
+</Project>

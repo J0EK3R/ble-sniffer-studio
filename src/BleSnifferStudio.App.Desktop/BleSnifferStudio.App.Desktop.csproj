@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shell shared by the Linux and macOS start projects: starts the application host, shows the shared Razor UI in a native window
+       (Photino.Blazor: WebKitGTK on Linux, WKWebView on macOS) in-process, and implements the platform services both systems have in
+       common (processes, clipboard and file manager through command lines). Plain net10.0: builds on every OS without a workload. Not a Razor project on purpose: the static web assets of the WebView
+       package (blazor.webview.js) are processed by the executable projects. -->
+  <PropertyGroup>
+    <RootNamespace>BleSnifferStudio.App.Desktop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Photino.Blazor" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BleSnifferStudio.Host\BleSnifferStudio.Host.csproj" />
+    <ProjectReference Include="..\BleSnifferStudio.UI\BleSnifferStudio.UI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BleSnifferStudio.App.Desktop.Tests" />
+  </ItemGroup>
+</Project>

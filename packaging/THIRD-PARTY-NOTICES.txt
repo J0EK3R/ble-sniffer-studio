@@ -1,0 +1,23 @@
+Third-party software in the ble-sniffer-studio packages
+=======================================================
+
+ble-sniffer-studio itself is MIT licensed (file LICENSE). The self-contained packages also contain the following components. Their licences
+are the ones declared in the NuGet packages (the full list with versions is in docs/development.md of the source repository).
+
+Apache License 2.0 (text: LICENSE-Apache-2.0.txt)
+  Photino.Blazor, Photino.NET, Photino.Native    Copyright TryPhotino contributors   https://github.com/tryphotino
+    (Linux and macOS window only; the native library links the system's GTK 3 / WebKitGTK 4.1 on Linux and WebKit on macOS, which are
+     NOT part of the package)
+
+MIT License
+  .NET runtime and libraries (self-contained packages), ASP.NET Core, Microsoft.AspNetCore.Components.WebView,
+    Microsoft.Extensions.*, System.IO.Ports            Copyright (c) .NET Foundation and Contributors   https://github.com/dotnet
+  Autofac, Autofac.Extensions.DependencyInjection      Copyright (c) Autofac Project   https://autofac.org
+  MQTTnet                                              Copyright (c) .NET Foundation and Contributors   https://github.com/dotnet/MQTTnet
+
+BSD 2-Clause License
+  Tomlyn                                               Copyright (c) Alexandre Mutel   https://github.com/xoofx/Tomlyn
+  Markdig                                              Copyright (c) Alexandre Mutel   https://github.com/xoofx/markdig
+
+The MIT and BSD licences require that the copyright notice and the licence text are kept: the texts are in the packages named above and
+in the .NET runtime distribution (THIRD-PARTY-NOTICES.TXT of dotnet/runtime, https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT).

@@ -21,6 +21,10 @@ public class ArchitectureTests
         ["BleSnifferStudio.Host"] = ["BleSnifferStudio.Core", "BleSnifferStudio.Dissectors", "BleSnifferStudio.Mcp", "BleSnifferStudio.Mqtt", "BleSnifferStudio.UI"],
         ["BleSnifferStudio.Cli"] = ["BleSnifferStudio.Host"],
         ["BleSnifferStudio.App.Windows"] = ["BleSnifferStudio.Host", "BleSnifferStudio.UI"],
+        // the Linux and macOS start projects are thin: everything they share is in the desktop shell
+        ["BleSnifferStudio.App.Desktop"] = ["BleSnifferStudio.Host", "BleSnifferStudio.UI"],
+        ["BleSnifferStudio.App.Linux"] = ["BleSnifferStudio.App.Desktop"],
+        ["BleSnifferStudio.App.MacOS"] = ["BleSnifferStudio.App.Desktop"],
     };
 
     /// <summary>

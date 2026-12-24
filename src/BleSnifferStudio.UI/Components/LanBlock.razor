@@ -42,6 +42,6 @@
     {
         var text = $"New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Private";
         _ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
-        _message = _ok ? "Copied the firewall command." : "The browser refused to copy: select the command above and press Ctrl+C.";
+        _message = _ok ? "Copied the firewall command." : $"{(Studio.Clipboard is null ? "The browser refused to copy" : "The clipboard could not be used")}: select the command above and press Ctrl+C.";
     }
 }

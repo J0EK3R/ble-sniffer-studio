@@ -11,7 +11,7 @@ dotnet test BleSnifferStudio.sln -c Release
 ```
 
 No hardware is needed: every test runs against the simulated dongle (`BleSnifferStudio.Core.Simulation`). The CI
-workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `windows-latest`.
+workflow (`.github/workflows/ci.yml`) builds and tests on Linux (x64 and arm64), Windows and macOS, and publishes and starts the apps ([platforms](platforms.md)).
 
 ## Solution layout
 
@@ -23,11 +23,13 @@ workflow (`.github/workflows/ci.yml`) builds and tests on `ubuntu-latest` and `w
 | `src/BleSnifferStudio.Mqtt` | MQTT publisher |
 | `src/BleSnifferStudio.UI` | Razor class library: pages, components, stylesheet (embedded); shared by browser and desktop |
 | `src/BleSnifferStudio.App.Windows` | start project Windows: WPF window with BlazorWebView, WMI port enumerator |
+| `src/BleSnifferStudio.App.Desktop` | shell shared by the Linux and macOS start projects: Photino.Blazor window, fallback, command line based file manager / clipboard |
+| `src/BleSnifferStudio.App.Linux`, `App.MacOS` | thin start projects (entry point and the command lines of the system) |
 | `src/BleSnifferStudio.Host` | composition root (`StudioApp`): ASP.NET Core / Kestrel, `/mcp`, `/healthz`, logging |
 | `src/BleSnifferStudio.Cli` | start project for the headless command line (`ble-sniffer-studio`) |
 | `tests/*` | unit and end-to-end tests, `tests/vectors` golden data generated from the Python bridge |
 
-Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows -> Host -> {Dissectors, Mcp, Mqtt, UI} -> Core`. Core depends on no
+Dependency directions (checked by `ArchitectureTests`): `Cli, App.Windows, App.Desktop (App.Linux, App.MacOS on top) -> Host -> {Dissectors, Mcp, Mqtt, UI} -> Core`. Core depends on no
 other project and has no ASP.NET or UI reference.
 
 ## Golden vectors
@@ -56,6 +58,8 @@ There is no commit hash or build time in the application.
 | MQTTnet | 5.2.0.1603 | MIT | MQTT client |
 | Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | MIT | `_framework/blazor.web.js` for the browser UI |
 | Microsoft.AspNetCore.Components.WebView.Wpf | 10.0.130 | MIT | BlazorWebView in the Windows app |
+| Photino.Blazor | 4.0.13 | Apache-2.0 | BlazorWebView of the Linux and macOS window (WebKitGTK / WKWebView); brings Photino.NET and Photino.Native (Apache-2.0) |
+| Microsoft.AspNetCore.Components.WebView | 10.0.16 | MIT | Blazor in a web view (Linux / macOS window); raised from the 9.0.1 that Photino.Blazor asks for |
 | Microsoft.Web.WebView2 (transitive) | 1.0.4314.35 | Microsoft licence file (BSD style, redistributable) | WebView2 control |
 | System.Management | 10.0.16 | MIT | WMI port enumeration (Windows app) |
 | bunit (tests only) | 2.15.2 | MIT | Razor component tests |
@@ -88,7 +92,7 @@ whitelist), and BrickController2 and ble-sniffer-studio are both MIT licensed.
 A magnifier whose handle is a USB plug, with a packet trace in the lens. The drawings are `assets/icon/icon.svg` (48 px and larger) and
 `assets/icon/icon-small.svg` (simplified, up to 40 px, also the favicon and the logo in the navigation). After a change run
 `python tools/make-icons.py` (Pillow and Playwright) and commit the results: `icon.ico` (16 to 256 px; both executables, the window
-and `/favicon.ico`) and `icon-128.png` (README). The build itself only uses the committed files.
+and `/favicon.ico`) and `icon-128.png` (README). `icon-256.png` is the 256 px frame of `icon.ico` (extracted, for the macOS app icon). The build itself only uses the committed files.
 
 ## Dissectors
 
