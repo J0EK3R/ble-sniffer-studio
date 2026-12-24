@@ -3,40 +3,40 @@
 <div class="filters">
     @if (!Model.JsonMode)
     {
-        <label class="field">kind
+        <label class="field">@L["kind"]
             <select @bind="Model.Kind">
-                <option value="">any</option><option value="ble">ble</option><option value="xn">xn</option>
+                <option value="">@L["any"]</option><option value="ble">ble</option><option value="xn">xn</option>
                 <option value="mark">mark</option><option value="conn">conn</option>
             </select>
         </label>
         @if (Studio.Engine.IsMulti)
         {
-            <label class="field">dongle
-                <select @bind="Model.Dongle" aria-label="dongle filter">
-                    <option value="">all</option>
+            <label class="field">@L["dongle|label"]
+                <select @bind="Model.Dongle" aria-label="@L["dongle filter"]">
+                    <option value="">@L["all"]</option>
                     @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
                 </select>
             </label>
         }
         <label class="field">MAC<input class="w-md" @bind="Model.Mac" placeholder="AA:BB:CC:DD:EE:FF" /></label>
         <label class="field">AA<input class="w-sm" @bind="Model.Aa" /></label>
-        <label class="field">name<input class="w-md" @bind="Model.Name" /></label>
-        <label class="field">channel<input class="w-sm" @bind="Model.Channel" /></label>
+        <label class="field">@L["name"]<input class="w-md" @bind="Model.Name" /></label>
+        <label class="field">@L["channel"]<input class="w-sm" @bind="Model.Channel" /></label>
         <label class="field">RSSI min<input class="w-sm" @bind="Model.RssiMin" /></label>
         <label class="field">RSSI max<input class="w-sm" @bind="Model.RssiMax" /></label>
         <label class="field">CRC
-            <select @bind="Model.CrcOk"><option value="">any</option><option value="true">ok</option><option value="false">bad</option></select>
+            <select @bind="Model.CrcOk"><option value="">@L["any"]</option><option value="true">@L["ok"]</option><option value="false">@L["bad"]</option></select>
         </label>
         <label class="field">PDU<input class="w-md" @bind="Model.Pdu" placeholder="ADV_IND" /></label>
         <label class="field">hex<input class="w-md mono" @bind="Model.Hex" placeholder="D6BE??8E" /></label>
     }
     else
     {
-        <label class="field">filter (JSON, as in MCP)<textarea rows="2" class="mono" style="width:420px" @bind="Model.JsonText"></textarea></label>
+        <label class="field">@L["filter (JSON, as in MCP)"]<textarea rows="2" class="mono" style="width:420px" @bind="Model.JsonText"></textarea></label>
     }
     <label class="field"><span>JSON</span><input type="checkbox" @bind="Model.JsonMode" /></label>
-    <button class="primary" @onclick="OnApply">Apply</button>
-    <button @onclick="OnReset">Reset</button>
+    <button class="primary" @onclick="OnApply">@L["Apply"]</button>
+    <button @onclick="OnReset">@L["Reset"]</button>
 </div>
 
 @code {

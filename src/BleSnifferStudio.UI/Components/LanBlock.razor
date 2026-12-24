@@ -9,28 +9,28 @@
     var port = Draft.Get("mcp.port") is { Length: > 0 } p ? p : "8780";
 }
 <div class="lan">
-    <h4>LAN access</h4>
+    <h4>@L["LAN access"]</h4>
     <div class="toolbar">
         @if (!lan)
         {
-            <button type="button" disabled="@Draft.IsLocked("mcp.host")" @onclick='() => Draft.Set("mcp.host", "0.0.0.0")'>Allow other PCs (0.0.0.0)</button>
+            <button type="button" disabled="@Draft.IsLocked("mcp.host")" @onclick='() => Draft.Set("mcp.host", "0.0.0.0")'>@L["Allow other PCs (0.0.0.0)"]</button>
         }
         else
         {
-            <button type="button" disabled="@Draft.IsLocked("mcp.host")" @onclick='() => Draft.Set("mcp.host", "127.0.0.1")'>This PC only (127.0.0.1)</button>
+            <button type="button" disabled="@Draft.IsLocked("mcp.host")" @onclick='() => Draft.Set("mcp.host", "127.0.0.1")'>@L["This PC only (127.0.0.1)"]</button>
         }
     </div>
     @if (lan)
     {
-        <label><input type="checkbox" id="ack-http" checked="@Draft.AcknowledgedPlainHttp" @onchange="e => Draft.AcknowledgedPlainHttp = e.Value is true" /> I understand that other PCs connect over plain HTTP.</label>
-        <p class="muted">Windows blocks incoming connections by default. Run this once in an administrator PowerShell, then Save and restart:</p>
+        <label><input type="checkbox" id="ack-http" checked="@Draft.AcknowledgedPlainHttp" @onchange="e => Draft.AcknowledgedPlainHttp = e.Value is true" /> @L["I understand that other PCs connect over plain HTTP."]</label>
+        <p class="muted">@L["Windows blocks incoming connections by default. Run this once in an administrator PowerShell, then Save and restart:"]</p>
         <span class="cmd" id="firewall-command">New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort @port -Action Allow -Profile Private</span>
-        <button type="button" @onclick="() => CopyFirewall(port)">Copy command</button>
+        <button type="button" @onclick="() => CopyFirewall(port)">@L["Copy command"]</button>
         @if (_message is not null)
         {
             <p class="@(_ok ? "info" : "error")" role="status">@_message</p>
         }
-        <p class="muted">See docs/lan-access.md: open the login link on the other PC, then "Copy claude command" under Settings, Access, Token.</p>
+        <p class="muted">@L["See docs/lan-access.md: open the login link on the other PC, then \"Copy claude command\" under Settings, Access, Token."]</p>
     }
 </div>
 
@@ -42,6 +42,6 @@
     {
         var text = $"New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort {port} -Action Allow -Profile Private";
         _ok = Studio.Clipboard is { } native ? await native.CopyAsync(text) : await JS.InvokeAsync<bool>("studio.copy", text);
-        _message = _ok ? "Copied the firewall command." : $"{(Studio.Clipboard is null ? "The browser refused to copy" : "The clipboard could not be used")}: select the command above and press Ctrl+C.";
+        _message = _ok ? L["Copied the firewall command."] : L["{0}: select the command above and press Ctrl+C.", Studio.Clipboard is null ? L["The browser refused to copy"] : L["The clipboard could not be used"]];
     }
 }

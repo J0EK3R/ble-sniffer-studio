@@ -106,6 +106,11 @@ public static class SettingsCatalog
     /// <summary>Leaf <c>mqtt/home-assistant</c> (keys of the <c>[mqtt]</c> section with the prefix <c>ha_</c>).</summary>
     public const string TopicHomeAssistant = "mqtt/home-assistant";
 
+    /// <summary>
+    /// Leaf <c>general/appearance</c> (the language; the colour scheme is a special block of the leaf).
+    /// </summary>
+    public const string TopicAppearance = "general/appearance";
+
     /// <summary>Leaf <c>general/logging</c>.</summary>
     public const string TopicLogging = "general/logging";
 
@@ -173,5 +178,7 @@ public static class SettingsCatalog
 
         new("log", "level", "Log level", "How much the program writes to the console, the activity feed and the file.", FieldKind.Choice, ApplyMode.Restart, TopicLogging, s => s.Log.Level.ToUpperInvariant(), false, ["DEBUG", "INFO", "WARNING", "ERROR"]),
         new("log", "file", "Log file", "Rotating log file (5 x 1 MB); empty: no file.", FieldKind.Text, ApplyMode.Restart, TopicLogging, s => s.Log.File, true),
+
+        new("ui", "language", "Language", "Language of the user interface: System follows the browser or the operating system. Applies after the page reloads; no restart needed.", FieldKind.Choice, ApplyMode.Immediate, TopicAppearance, s => s.Ui.Language, false, [.. UiLanguage.Values]),
     ];
 }

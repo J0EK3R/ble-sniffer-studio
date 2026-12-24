@@ -78,7 +78,7 @@ public sealed class FirmwareCardTests : BunitContext
     {
         var rig = await EngineRig.CreateAsync();
         fake ??= new FakeFirmware();
-        Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", rig.Dir, null), null, null,
+        Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", rig.Dir, null), null, null,
             RefreshMs: refreshMs, Firmware: fake));
         JSInterop.Mode = JSRuntimeMode.Loose;
         return (Render<FirmwareCard>(), fake);
@@ -100,7 +100,7 @@ public sealed class FirmwareCardTests : BunitContext
     public async Task WithoutAServiceTheCardSaysSo()
     {
         var rig = await EngineRig.CreateAsync();
-        Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", rig.Dir, null), null, null));
+        Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", rig.Dir, null), null, null));
         JSInterop.Mode = JSRuntimeMode.Loose;
         Assert.Contains("not available in this session", Render<FirmwareCard>().Markup);
     }
@@ -289,7 +289,7 @@ public sealed class FirmwareCardTests : BunitContext
             fake.Current = fake.Current with { Run = Run(false, [FlashStep.Checking], new FirmwareFailureView(code, $"message of {code}", Hints.Of(code))) };
             using var context = new BunitContext();
             var rig = await EngineRig.CreateAsync();
-            context.Services.AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", rig.Dir, null), null, null, RefreshMs: 3_600_000, Firmware: fake));
+            context.Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", rig.Dir, null), null, null, RefreshMs: 3_600_000, Firmware: fake));
             context.JSInterop.Mode = JSRuntimeMode.Loose;
 
             var text = context.Render<FirmwareCard>().Find("#firmware-run").TextContent;

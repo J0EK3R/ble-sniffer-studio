@@ -59,7 +59,7 @@ public sealed class MultiDongleUiTests : BunitContext
     {
         var context = new StudioContext(engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", dir, null), null, config,
             RefreshMs: NoRefreshMs, Configuration: config);
-        Services.AddSingleton(context);
+        Services.AddLocalization().AddSingleton(context);
         this.AddSettingsState();
         return context;
     }
@@ -108,7 +108,7 @@ public sealed class MultiDongleUiTests : BunitContext
 
         await using var single = await EngineRig.CreateAsync();
         var other = new BunitContext();
-        other.Services.AddSingleton(new StudioContext(single.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", single.Dir, null), null, null, RefreshMs: NoRefreshMs));
+        other.Services.AddLocalization().AddSingleton(new StudioContext(single.Engine, new ActivityLog(), new StudioInfoView(null, false, "x", single.Dir, null), null, null, RefreshMs: NoRefreshMs));
         other.JSInterop.Mode = JSRuntimeMode.Loose;
         var plain = other.Render<MainLayout>(p => p.Add(l => l.Body, "x"));
         Assert.DoesNotContain(plain.FindAll("nav a"), a => a.GetAttribute("href") == "dongles");

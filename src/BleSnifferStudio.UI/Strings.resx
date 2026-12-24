@@ -1,0 +1,563 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the user interface. The key is the English source text (gettext style); this neutral file holds the English
+     values, Strings.de.resx the German ones. Both files must have the same keys: the completeness test in the UI tests checks it. -->
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="&quot;Like the system&quot; follows the dark / light setting of the operating system." xml:space="preserve"><value>"Like the system" follows the dark / light setting of the operating system.</value></data>
+  <data name="(older frames are not examined; use get_frames or a recording)" xml:space="preserve"><value>(older frames are not examined; use get_frames or a recording)</value></data>
+  <data name="(size limit reached: the export stops there)" xml:space="preserve"><value>(size limit reached: the export stops there)</value></data>
+  <data name="(was {0})" xml:space="preserve"><value>(was {0})</value></data>
+  <data name=", restart needed" xml:space="preserve"><value>, restart needed</value></data>
+  <data name="-127 = off" xml:space="preserve"><value>-127 = off</value></data>
+  <data name="0 = 1883, or 8883 with TLS." xml:space="preserve"><value>0 = 1883, or 8883 with TLS.</value></data>
+  <data name="0 = stay" xml:space="preserve"><value>0 = stay</value></data>
+  <data name="0 = via CRC" xml:space="preserve"><value>0 = via CRC</value></data>
+  <data name="0..200" xml:space="preserve"><value>0..200</value></data>
+  <data name="1 change" xml:space="preserve"><value>1 change</value></data>
+  <data name="1 setting found in 1 topic" xml:space="preserve"><value>1 setting found in 1 topic</value></data>
+  <data name="1 setting found in {0} topics" xml:space="preserve"><value>1 setting found in {0} topics</value></data>
+  <data name="1 unsaved change" xml:space="preserve"><value>1 unsaved change</value></data>
+  <data name="1..250" xml:space="preserve"><value>1..250</value></data>
+  <data name="127.0.0.1 = this PC only; 0.0.0.0 = reachable from the LAN (plain HTTP, needs a firewall rule)." xml:space="preserve"><value>127.0.0.1 = this PC only; 0.0.0.0 = reachable from the LAN (plain HTTP, needs a firewall rule).</value></data>
+  <data name="3..5" xml:space="preserve"><value>3..5</value></data>
+  <data name="37,38,39" xml:space="preserve"><value>37,38,39</value></data>
+  <data name="; last error: {0}" xml:space="preserve"><value>; last error: {0}</value></data>
+  <data name="A new password is entered (not saved yet)." xml:space="preserve"><value>A new password is entered (not saved yet).</value></data>
+  <data name="A password is stored (protected for this user). It is never shown." xml:space="preserve"><value>A password is stored (protected for this user). It is never shown.</value></data>
+  <data name="AA:BB:CC:DD:EE:FF or off" xml:space="preserve"><value>AA:BB:CC:DD:EE:FF or off</value></data>
+  <data name="Access" xml:space="preserve"><value>Access</value></data>
+  <data name="Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Add [[sniffer.dongle]] entries on the Settings page to use several." xml:space="preserve"><value>Add [[sniffer.dongle]] entries on the Settings page to use several.</value></data>
+  <data name="Add all detected" xml:space="preserve"><value>Add all detected</value></data>
+  <data name="Advanced" xml:space="preserve"><value>Advanced</value></data>
+  <data name="Advertising de-duplication (ms)" xml:space="preserve"><value>Advertising de-duplication (ms)</value></data>
+  <data name="All dongles: a pcapng file gets one interface per dongle and kind (Wireshark shows the dongle). Classic pcap holds one link type, so it needs one named dongle." xml:space="preserve"><value>All dongles: a pcapng file gets one interface per dongle and kind (Wireshark shows the dongle). Classic pcap holds one link type, so it needs one named dongle.</value></data>
+  <data name="Allow control from Home Assistant" xml:space="preserve"><value>Allow control from Home Assistant</value></data>
+  <data name="Allow other PCs (0.0.0.0)" xml:space="preserve"><value>Allow other PCs (0.0.0.0)</value></data>
+  <data name="Also offer pre-releases of the dongle firmware (test versions). Off: only stable releases." xml:space="preserve"><value>Also offer pre-releases of the dongle firmware (test versions). Off: only stable releases.</value></data>
+  <data name="Also publish &lt;base&gt;/decoded/... (needs MQTT and dissection)." xml:space="preserve"><value>Also publish &lt;base&gt;/decoded/... (needs MQTT and dissection).</value></data>
+  <data name="Another firmware operation is running." xml:space="preserve"><value>Another firmware operation is running.</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Application version" xml:space="preserve"><value>Application version</value></data>
+  <data name="Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Apply and start" xml:space="preserve"><value>Apply and start</value></data>
+  <data name="Apply display filter" xml:space="preserve"><value>Apply display filter</value></data>
+  <data name="Ask GitHub once when the program starts. Never flashes by itself. Off: the network is used only when you press Check for updates." xml:space="preserve"><value>Ask GitHub once when the program starts. Never flashes by itself. Off: the network is used only when you press Check for updates.</value></data>
+  <data name="Authentication is" xml:space="preserve"><value>Authentication is</value></data>
+  <data name="Authentication:" xml:space="preserve"><value>Authentication:</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Automatic</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Back to Live" xml:space="preserve"><value>Back to Live</value></data>
+  <data name="Back to the contents" xml:space="preserve"><value>Back to the contents</value></data>
+  <data name="Bind address" xml:space="preserve"><value>Bind address</value></data>
+  <data name="Broker" xml:space="preserve"><value>Broker</value></data>
+  <data name="Broker host" xml:space="preserve"><value>Broker host</value></data>
+  <data name="Broker port" xml:space="preserve"><value>Broker port</value></data>
+  <data name="Buffer and duplicates" xml:space="preserve"><value>Buffer and duplicates</value></data>
+  <data name="Buffer size (frames)" xml:space="preserve"><value>Buffer size (frames)</value></data>
+  <data name="Bytes" xml:space="preserve"><value>Bytes</value></data>
+  <data name="CA certificate file" xml:space="preserve"><value>CA certificate file</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Cannot be regenerated here:" xml:space="preserve"><value>Cannot be regenerated here:</value></data>
+  <data name="Capture" xml:space="preserve"><value>Capture</value></data>
+  <data name="Change it in the start command or the environment." xml:space="preserve"><value>Change it in the start command or the environment.</value></data>
+  <data name="Check for a new firmware at start" xml:space="preserve"><value>Check for a new firmware at start</value></data>
+  <data name="Check for updates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Choose {0}" xml:space="preserve"><value>Choose {0}</value></data>
+  <data name="Choose..." xml:space="preserve"><value>Choose...</value></data>
+  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Clear buffer" xml:space="preserve"><value>Clear buffer</value></data>
+  <data name="Clear search" xml:space="preserve"><value>Clear search</value></data>
+  <data name="Click a connection to see the attributes of its device." xml:space="preserve"><value>Click a connection to see the attributes of its device.</value></data>
+  <data name="Click a row to see its fields and bytes." xml:space="preserve"><value>Click a row to see its fields and bytes.</value></data>
+  <data name="Client id" xml:space="preserve"><value>Client id</value></data>
+  <data name="Config file" xml:space="preserve"><value>Config file</value></data>
+  <data name="Config file:" xml:space="preserve"><value>Config file:</value></data>
+  <data name="Configure" xml:space="preserve"><value>Configure</value></data>
+  <data name="Connect" xml:space="preserve"><value>Connect</value></data>
+  <data name="Connected" xml:space="preserve"><value>Connected</value></data>
+  <data name="Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="Connection tracking, field trees and the dissection tools. Off = exactly the 16 original tools." xml:space="preserve"><value>Connection tracking, field trees and the dissection tools. Off = exactly the 16 original tools.</value></data>
+  <data name="Connections" xml:space="preserve"><value>Connections</value></data>
+  <data name="Contents" xml:space="preserve"><value>Contents</value></data>
+  <data name="Copied the firewall command." xml:space="preserve"><value>Copied the firewall command.</value></data>
+  <data name="Copied the {0} to the clipboard." xml:space="preserve"><value>Copied the {0} to the clipboard.</value></data>
+  <data name="Copied." xml:space="preserve"><value>Copied.</value></data>
+  <data name="Copy claude command" xml:space="preserve"><value>Copy claude command</value></data>
+  <data name="Copy command" xml:space="preserve"><value>Copy command</value></data>
+  <data name="Copy the path" xml:space="preserve"><value>Copy the path</value></data>
+  <data name="Copy token" xml:space="preserve"><value>Copy token</value></data>
+  <data name="Copy {0}" xml:space="preserve"><value>Copy {0}</value></data>
+  <data name="Counters" xml:space="preserve"><value>Counters</value></data>
+  <data name="Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Data directory" xml:space="preserve"><value>Data directory</value></data>
+  <data name="Detect dongles" xml:space="preserve"><value>Detect dongles</value></data>
+  <data name="Device name" xml:space="preserve"><value>Device name</value></data>
+  <data name="Devices" xml:space="preserve"><value>Devices</value></data>
+  <data name="Discard" xml:space="preserve"><value>Discard</value></data>
+  <data name="Discard and leave" xml:space="preserve"><value>Discard and leave</value></data>
+  <data name="Discovery prefix" xml:space="preserve"><value>Discovery prefix</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="Dissection is switched off" xml:space="preserve"><value>Dissection is switched off</value></data>
+  <data name="Dongle" xml:space="preserve"><value>Dongle</value></data>
+  <data name="Dongle list" xml:space="preserve"><value>Dongle list</value></data>
+  <data name="Dongle {0} came back and runs firmware {1}, {2}: the update did not take effect." xml:space="preserve"><value>Dongle {0} came back and runs firmware {1}, {2}: the update did not take effect.</value></data>
+  <data name="Dongle: connected" xml:space="preserve"><value>Dongle: connected</value></data>
+  <data name="Dongle: not connected" xml:space="preserve"><value>Dongle: not connected</value></data>
+  <data name="Dongle: released to another program" xml:space="preserve"><value>Dongle: released to another program</value></data>
+  <data name="Dongles" xml:space="preserve"><value>Dongles</value></data>
+  <data name="Dongles {0} will be set to channels 37, 38 and 39." xml:space="preserve"><value>Dongles {0} will be set to channels 37, 38 and 39.</value></data>
+  <data name="Dongles: all {0} connected" xml:space="preserve"><value>Dongles: all {0} connected</value></data>
+  <data name="Dongles: none connected" xml:space="preserve"><value>Dongles: none connected</value></data>
+  <data name="Dongles: {0} of {1} connected" xml:space="preserve"><value>Dongles: {0} of {1} connected</value></data>
+  <data name="Download" xml:space="preserve"><value>Download</value></data>
+  <data name="Download a release or choose a local .uf2 file first." xml:space="preserve"><value>Download a release or choose a local .uf2 file first.</value></data>
+  <data name="Downloads are kept in" xml:space="preserve"><value>Downloads are kept in</value></data>
+  <data name="Duplicate window (ms)" xml:space="preserve"><value>Duplicate window (ms)</value></data>
+  <data name="Empty: ble-sniffer-&lt;topic id&gt;." xml:space="preserve"><value>Empty: ble-sniffer-&lt;topic id&gt;.</value></data>
+  <data name="Empty: connect without a user." xml:space="preserve"><value>Empty: connect without a user.</value></data>
+  <data name="Empty: find the dongle automatically." xml:space="preserve"><value>Empty: find the dongle automatically.</value></data>
+  <data name="Encrypt the connection to the broker." xml:space="preserve"><value>Encrypt the connection to the broker.</value></data>
+  <data name="Endpoint" xml:space="preserve"><value>Endpoint</value></data>
+  <data name="Export decoded" xml:space="preserve"><value>Export decoded</value></data>
+  <data name="Export failed: {0}" xml:space="preserve"><value>Export failed: {0}</value></data>
+  <data name="Exported {0} frames to {1} in the recordings folder" xml:space="preserve"><value>Exported {0} frames to {1} in the recordings folder</value></data>
+  <data name="Fields" xml:space="preserve"><value>Fields</value></data>
+  <data name="Files" xml:space="preserve"><value>Files</value></data>
+  <data name="Files in" xml:space="preserve"><value>Files in</value></data>
+  <data name="Filter to this device" xml:space="preserve"><value>Filter to this device</value></data>
+  <data name="Firmware" xml:space="preserve"><value>Firmware</value></data>
+  <data name="Firmware file" xml:space="preserve"><value>Firmware file</value></data>
+  <data name="Firmware is older than this UI expects; some options may be ignored." xml:space="preserve"><value>Firmware is older than this UI expects; some options may be ignored.</value></data>
+  <data name="Firmware update is not available in this session." xml:space="preserve"><value>Firmware update is not available in this session.</value></data>
+  <data name="First part of every topic." xml:space="preserve"><value>First part of every topic.</value></data>
+  <data name="Flash again. If it persists, copy the file to the UF2BOOT drive by hand." xml:space="preserve"><value>Flash again. If it persists, copy the file to the UF2BOOT drive by hand.</value></data>
+  <data name="Flash dongle {0}" xml:space="preserve"><value>Flash dongle {0}</value></data>
+  <data name="Flash now" xml:space="preserve"><value>Flash now</value></data>
+  <data name="Flash..." xml:space="preserve"><value>Flash...</value></data>
+  <data name="Flashing dongle {0}..." xml:space="preserve"><value>Flashing dongle {0}...</value></data>
+  <data name="Follow" xml:space="preserve"><value>Follow</value></data>
+  <data name="Followed BLE connections (newest first) and what is known about the GATT database of the peer device." xml:space="preserve"><value>Followed BLE connections (newest first) and what is known about the GATT database of the peer device.</value></data>
+  <data name="Forward" xml:space="preserve"><value>Forward</value></data>
+  <data name="Frame" xml:space="preserve"><value>Frame</value></data>
+  <data name="Frame filter" xml:space="preserve"><value>Frame filter</value></data>
+  <data name="Frame {0}" xml:space="preserve"><value>Frame {0}</value></data>
+  <data name="Frames per second and CRC errors are sent at most this often (5 to 3600); changes of the mode or of a switch are sent at once." xml:space="preserve"><value>Frames per second and CRC errors are sent at most this often (5 to 3600); changes of the mode or of a switch are sent at once.</value></data>
+  <data name="Frames per second in total" xml:space="preserve"><value>Frames per second in total</value></data>
+  <data name="Frames per topic and second" xml:space="preserve"><value>Frames per topic and second</value></data>
+  <data name="Frames waiting for the broker." xml:space="preserve"><value>Frames waiting for the broker.</value></data>
+  <data name="GATT attributes of {0}" xml:space="preserve"><value>GATT attributes of {0}</value></data>
+  <data name="General" xml:space="preserve"><value>General</value></data>
+  <data name="Gives the first three enabled BLE dongles one advertising channel each (37, 38, 39, no hopping) so that no advertisement is missed while one dongle is busy on another channel. It changes the capture settings of those dongles." xml:space="preserve"><value>Gives the first three enabled BLE dongles one advertising channel each (37, 38, 39, no hopping) so that no advertisement is missed while one dongle is busy on another channel. It changes the capture settings of those dongles.</value></data>
+  <data name="Hard cap of one MCP answer." xml:space="preserve"><value>Hard cap of one MCP answer.</value></data>
+  <data name="Help" xml:space="preserve"><value>Help</value></data>
+  <data name="Help for this page" xml:space="preserve"><value>Help for this page</value></data>
+  <data name="Help navigation" xml:space="preserve"><value>Help navigation</value></data>
+  <data name="Help: {0}" xml:space="preserve"><value>Help: {0}</value></data>
+  <data name="Hide" xml:space="preserve"><value>Hide</value></data>
+  <data name="Home Assistant" xml:space="preserve"><value>Home Assistant</value></data>
+  <data name="Home Assistant may start and stop the capture and the recording. Off by default: everybody who can write to the broker could then operate the dongle; protect the broker with a user and access rules." xml:space="preserve"><value>Home Assistant may start and stop the capture and the recording. Off by default: everybody who can write to the broker could then operate the dongle; protect the broker with a user and access rules.</value></data>
+  <data name="How much the program writes to the console, the activity feed and the file." xml:space="preserve"><value>How much the program writes to the console, the activity feed and the file.</value></data>
+  <data name="How often the status is published." xml:space="preserve"><value>How often the status is published.</value></data>
+  <data name="I understand that other PCs connect over plain HTTP." xml:space="preserve"><value>I understand that other PCs connect over plain HTTP.</value></data>
+  <data name="Identical advertising frames of one device inside this time are suppressed; 0 = off." xml:space="preserve"><value>Identical advertising frames of one device inside this time are suppressed; 0 = off.</value></data>
+  <data name="Identifies this PC in the topics; empty: the computer name." xml:space="preserve"><value>Identifies this PC in the topics; empty: the computer name.</value></data>
+  <data name="If the dongle shows up later, this result updates by itself." xml:space="preserve"><value>If the dongle shows up later, this result updates by itself.</value></data>
+  <data name="Keep it" xml:space="preserve"><value>Keep it</value></data>
+  <data name="Keep-alive (s)" xml:space="preserve"><value>Keep-alive (s)</value></data>
+  <data name="LAN access" xml:space="preserve"><value>LAN access</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Language of the user interface: System follows the browser or the operating system. Applies after the page reloads; no restart needed." xml:space="preserve"><value>Language of the user interface: System follows the browser or the operating system. Applies after the page reloads; no restart needed.</value></data>
+  <data name="Largest tool answer (characters)" xml:space="preserve"><value>Largest tool answer (characters)</value></data>
+  <data name="Last flash of dongle {0}" xml:space="preserve"><value>Last flash of dongle {0}</value></data>
+  <data name="Leaving Settings now would lose them." xml:space="preserve"><value>Leaving Settings now would lose them.</value></data>
+  <data name="Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Like the system" xml:space="preserve"><value>Like the system</value></data>
+  <data name="Live" xml:space="preserve"><value>Live</value></data>
+  <data name="Live recording" xml:space="preserve"><value>Live recording</value></data>
+  <data name="Log" xml:space="preserve"><value>Log</value></data>
+  <data name="Log file" xml:space="preserve"><value>Log file</value></data>
+  <data name="Log level" xml:space="preserve"><value>Log level</value></data>
+  <data name="Log out" xml:space="preserve"><value>Log out</value></data>
+  <data name="Logging" xml:space="preserve"><value>Logging</value></data>
+  <data name="Login link for another browser" xml:space="preserve"><value>Login link for another browser</value></data>
+  <data name="Longest wait_for (s)" xml:space="preserve"><value>Longest wait_for (s)</value></data>
+  <data name="MCP and the web UI are reachable on this PC only." xml:space="preserve"><value>MCP and the web UI are reachable on this PC only.</value></data>
+  <data name="MCP is off." xml:space="preserve"><value>MCP is off.</value></data>
+  <data name="MCP server" xml:space="preserve"><value>MCP server</value></data>
+  <data name="MQTT" xml:space="preserve"><value>MQTT</value></data>
+  <data name="MQTT is off (enable it in the config file)." xml:space="preserve"><value>MQTT is off (enable it in the config file).</value></data>
+  <data name="MQTT is off." xml:space="preserve"><value>MQTT is off.</value></data>
+  <data name="MQTT keep-alive interval." xml:space="preserve"><value>MQTT keep-alive interval.</value></data>
+  <data name="MQTT: connected" xml:space="preserve"><value>MQTT: connected</value></data>
+  <data name="MQTT: not connected" xml:space="preserve"><value>MQTT: not connected</value></data>
+  <data name="MQTT: not connected (last error: {0})" xml:space="preserve"><value>MQTT: not connected (last error: {0})</value></data>
+  <data name="MQTT: off" xml:space="preserve"><value>MQTT: off</value></data>
+  <data name="Mark" xml:space="preserve"><value>Mark</value></data>
+  <data name="Must match the discovery prefix of the Home Assistant MQTT integration (default homeassistant)." xml:space="preserve"><value>Must match the discovery prefix of the Home Assistant MQTT integration (default homeassistant).</value></data>
+  <data name="Name of the device in Home Assistant; empty: BLE Sniffer &lt;topic id&gt;." xml:space="preserve"><value>Name of the device in Home Assistant; empty: BLE Sniffer &lt;topic id&gt;.</value></data>
+  <data name="Name or address of the MQTT broker." xml:space="preserve"><value>Name or address of the MQTT broker.</value></data>
+  <data name="No connection seen yet. Follow a device on the Devices page or run with" xml:space="preserve"><value>No connection seen yet. Follow a device on the Devices page or run with</value></data>
+  <data name="No dongle is configured or enabled." xml:space="preserve"><value>No dongle is configured or enabled.</value></data>
+  <data name="No entries: the application uses the one dongle it finds." xml:space="preserve"><value>No entries: the application uses the one dongle it finds.</value></data>
+  <data name="No matching settings in this topic. Pick a topic with a number, or clear the search." xml:space="preserve"><value>No matching settings in this topic. Pick a topic with a number, or clear the search.</value></data>
+  <data name="No password is stored." xml:space="preserve"><value>No password is stored.</value></data>
+  <data name="No protocol tree for this frame." xml:space="preserve"><value>No protocol tree for this frame.</value></data>
+  <data name="No serial port that looks like a dongle was found." xml:space="preserve"><value>No serial port that looks like a dongle was found.</value></data>
+  <data name="No settings found." xml:space="preserve"><value>No settings found.</value></data>
+  <data name="No token service in this session." xml:space="preserve"><value>No token service in this session.</value></data>
+  <data name="Not connected" xml:space="preserve"><value>Not connected</value></data>
+  <data name="Not found" xml:space="preserve"><value>Not found</value></data>
+  <data name="Not saved yet: {0} will be removed when you press Save." xml:space="preserve"><value>Not saved yet: {0} will be removed when you press Save.</value></data>
+  <data name="Nothing is written unless the file, its checksum and the drive are the right ones. The bootloader itself is never touched." xml:space="preserve"><value>Nothing is written unless the file, its checksum and the drive are the right ones. The bootloader itself is never touched.</value></data>
+  <data name="Nothing was written. Use a .uf2 file made for this dongle." xml:space="preserve"><value>Nothing was written. Use a .uf2 file made for this dongle.</value></data>
+  <data name="Offer pre-releases" xml:space="preserve"><value>Offer pre-releases</value></data>
+  <data name="One entry per dongle. Two or more entries switch the application to several dongles (needs a restart). Name a dongle by its serial number (it survives a replug on another port) or by its port." xml:space="preserve"><value>One entry per dongle. Two or more entries switch the application to several dongles (needs a restart). Name a dongle by its serial number (it survives a replug on another port) or by its port.</value></data>
+  <data name="Only changed from default" xml:space="preserve"><value>Only changed from default</value></data>
+  <data name="Only matching frames are published; the same filter object as get_frames, for example {&quot;crc_ok&quot;: true}." xml:space="preserve"><value>Only matching frames are published; the same filter object as get_frames, for example {"crc_ok": true}.</value></data>
+  <data name="Only one dongle is configured: see" xml:space="preserve"><value>Only one dongle is configured: see</value></data>
+  <data name="Open the files in Wireshark (File, Open). pcapng files carry the markers as packet comments." xml:space="preserve"><value>Open the files in Wireshark (File, Open). pcapng files carry the markers as packet comments.</value></data>
+  <data name="Password" xml:space="preserve"><value>Password</value></data>
+  <data name="Pause view" xml:space="preserve"><value>Pause view</value></data>
+  <data name="Please wait. Do not unplug the dongle except to press its button." xml:space="preserve"><value>Please wait. Do not unplug the dongle except to press its button.</value></data>
+  <data name="Please wait. Do not unplug the dongle." xml:space="preserve"><value>Please wait. Do not unplug the dongle.</value></data>
+  <data name="Port" xml:space="preserve"><value>Port</value></data>
+  <data name="Ports that look like a dongle" xml:space="preserve"><value>Ports that look like a dongle</value></data>
+  <data name="Protocol dissection" xml:space="preserve"><value>Protocol dissection</value></data>
+  <data name="Publish MQTT discovery and a slow state, so the sniffer appears in Home Assistant by itself (needs MQTT above). Off removes the device again." xml:space="preserve"><value>Publish MQTT discovery and a slow state, so the sniffer appears in Home Assistant by itself (needs MQTT above). Off removes the device again.</value></data>
+  <data name="Publish decoded summaries to MQTT" xml:space="preserve"><value>Publish decoded summaries to MQTT</value></data>
+  <data name="Publish frames and the status to a broker." xml:space="preserve"><value>Publish frames and the status to a broker.</value></data>
+  <data name="Publish queue size" xml:space="preserve"><value>Publish queue size</value></data>
+  <data name="Publish to MQTT" xml:space="preserve"><value>Publish to MQTT</value></data>
+  <data name="Rate limit over all frame topics." xml:space="preserve"><value>Rate limit over all frame topics.</value></data>
+  <data name="Rate limit per topic." xml:space="preserve"><value>Rate limit per topic.</value></data>
+  <data name="Read the access token from this file instead of using the stored token." xml:space="preserve"><value>Read the access token from this file instead of using the stored token.</value></data>
+  <data name="Recent MCP calls" xml:space="preserve"><value>Recent MCP calls</value></data>
+  <data name="Recording" xml:space="preserve"><value>Recording</value></data>
+  <data name="Recording directory" xml:space="preserve"><value>Recording directory</value></data>
+  <data name="Recording to" xml:space="preserve"><value>Recording to</value></data>
+  <data name="Recording to {0}" xml:space="preserve"><value>Recording to {0}</value></data>
+  <data name="Recordings" xml:space="preserve"><value>Recordings</value></data>
+  <data name="Regenerate token..." xml:space="preserve"><value>Regenerate token...</value></data>
+  <data name="Register it in Claude Code:" xml:space="preserve"><value>Register it in Claude Code:</value></data>
+  <data name="Release" xml:space="preserve"><value>Release</value></data>
+  <data name="Reload current" xml:space="preserve"><value>Reload current</value></data>
+  <data name="Remove password" xml:space="preserve"><value>Remove password</value></data>
+  <data name="Remove {0}" xml:space="preserve"><value>Remove {0}</value></data>
+  <data name="Replace the token" xml:space="preserve"><value>Replace the token</value></data>
+  <data name="Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Resume view" xml:space="preserve"><value>Resume view</value></data>
+  <data name="Ring buffer of the newest frames (100 to 1000000)." xml:space="preserve"><value>Ring buffer of the newest frames (100 to 1000000).</value></data>
+  <data name="Rotating log file (5 x 1 MB); empty: no file." xml:space="preserve"><value>Rotating log file (5 x 1 MB); empty: no file.</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Save and leave" xml:space="preserve"><value>Save and leave</value></data>
+  <data name="Save as startup configuration" xml:space="preserve"><value>Save as startup configuration</value></data>
+  <data name="Save the buffer" xml:space="preserve"><value>Save the buffer</value></data>
+  <data name="Saving keeps the previous file as .bak; comments in the file are not kept." xml:space="preserve"><value>Saving keeps the previous file as .bak; comments in the file are not kept.</value></data>
+  <data name="Search results" xml:space="preserve"><value>Search results</value></data>
+  <data name="Search settings" xml:space="preserve"><value>Search settings</value></data>
+  <data name="See docs/lan-access.md: open the login link on the other PC, then &quot;Copy claude command&quot; under Settings, Access, Token." xml:space="preserve"><value>See docs/lan-access.md: open the login link on the other PC, then "Copy claude command" under Settings, Access, Token.</value></data>
+  <data name="Serial port" xml:space="preserve"><value>Serial port</value></data>
+  <data name="Serve MCP (and the web UI) on the listener." xml:space="preserve"><value>Serve MCP (and the web UI) on the listener.</value></data>
+  <data name="Serve this web UI on the same port." xml:space="preserve"><value>Serve this web UI on the same port.</value></data>
+  <data name="Set by the environment variable BLE_SNIFFER_MQTT_PASSWORD; change it there." xml:space="preserve"><value>Set by the environment variable BLE_SNIFFER_MQTT_PASSWORD; change it there.</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Settings are not available in this session." xml:space="preserve"><value>Settings are not available in this session.</value></data>
+  <data name="Settings topics" xml:space="preserve"><value>Settings topics</value></data>
+  <data name="Several dongles: the same frame heard by two dongles inside this time counts once; 0 = off." xml:space="preserve"><value>Several dongles: the same frame heard by two dongles inside this time counts once; 0 = off.</value></data>
+  <data name="Show" xml:space="preserve"><value>Show</value></data>
+  <data name="Show in Explorer" xml:space="preserve"><value>Show in Explorer</value></data>
+  <data name="Show in Home Assistant" xml:space="preserve"><value>Show in Home Assistant</value></data>
+  <data name="Show in folder" xml:space="preserve"><value>Show in folder</value></data>
+  <data name="Show {0} in Explorer" xml:space="preserve"><value>Show {0} in Explorer</value></data>
+  <data name="Shows the firmware each dongle runs." xml:space="preserve"><value>Shows the firmware each dongle runs.</value></data>
+  <data name="Skip the certificate name check" xml:space="preserve"><value>Skip the certificate name check</value></data>
+  <data name="Source:" xml:space="preserve"><value>Source:</value></data>
+  <data name="Split advertising channels" xml:space="preserve"><value>Split advertising channels</value></data>
+  <data name="Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Start and Stop act on every dongle; mode and settings per dongle are on the page:" xml:space="preserve"><value>Start and Stop act on every dongle; mode and settings per dongle are on the page:</value></data>
+  <data name="Start capturing when connected" xml:space="preserve"><value>Start capturing when connected</value></data>
+  <data name="Start recording" xml:space="preserve"><value>Start recording</value></data>
+  <data name="Start the capture as soon as the dongle is connected." xml:space="preserve"><value>Start the capture as soon as the dongle is connected.</value></data>
+  <data name="State interval (s)" xml:space="preserve"><value>State interval (s)</value></data>
+  <data name="Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Status interval (s)" xml:space="preserve"><value>Status interval (s)</value></data>
+  <data name="Stay" xml:space="preserve"><value>Stay</value></data>
+  <data name="Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Stop recording" xml:space="preserve"><value>Stop recording</value></data>
+  <data name="System (browser or operating system)" xml:space="preserve"><value>System (browser or operating system)</value></data>
+  <data name="TCP port of MCP and the web UI." xml:space="preserve"><value>TCP port of MCP and the web UI.</value></data>
+  <data name="TLS only. Weakens the protection: use only for a broker with a self-signed certificate." xml:space="preserve"><value>TLS only. Weakens the protection: use only for a broker with a self-signed certificate.</value></data>
+  <data name="TLS only: certificate authority of the broker." xml:space="preserve"><value>TLS only: certificate authority of the broker.</value></data>
+  <data name="Take over into the store" xml:space="preserve"><value>Take over into the store</value></data>
+  <data name="Take this token over into the stored token file, then remove it from the environment or token_file: clients keep working and the app no longer depends on the start environment." xml:space="preserve"><value>Take this token over into the stored token file, then remove it from the environment or token_file: clients keep working and the app no longer depends on the start environment.</value></data>
+  <data name="Test connection" xml:space="preserve"><value>Test connection</value></data>
+  <data name="The browser refused to copy" xml:space="preserve"><value>The browser refused to copy</value></data>
+  <data name="The browser refused to copy." xml:space="preserve"><value>The browser refused to copy.</value></data>
+  <data name="The capture of dongle {0} stops. The other dongles keep capturing." xml:space="preserve"><value>The capture of dongle {0} stops. The other dongles keep capturing.</value></data>
+  <data name="The clipboard could not be used" xml:space="preserve"><value>The clipboard could not be used</value></data>
+  <data name="The dongle forgets its settings when the port is opened; they are applied again after every reconnect." xml:space="preserve"><value>The dongle forgets its settings when the port is opened; they are applied again after every reconnect.</value></data>
+  <data name="The dongle is asked to enter its bootloader by command." xml:space="preserve"><value>The dongle is asked to enter its bootloader by command.</value></data>
+  <data name="The dongle is not connected." xml:space="preserve"><value>The dongle is not connected.</value></data>
+  <data name="The dongle is unavailable for about a minute and then continues as before (configuration and capture are restored)." xml:space="preserve"><value>The dongle is unavailable for about a minute and then continues as before (configuration and capture are restored).</value></data>
+  <data name="The dongle list was changed in the file in the meantime. Your edits are kept; Save overwrites the file's list." xml:space="preserve"><value>The dongle list was changed in the file in the meantime. Your edits are kept; Save overwrites the file's list.</value></data>
+  <data name="The file is an alternative to this page: every setting here can also be written in the file." xml:space="preserve"><value>The file is an alternative to this page: every setting here can also be written in the file.</value></data>
+  <data name="The file is larger than 1 MiB." xml:space="preserve"><value>The file is larger than 1 MiB.</value></data>
+  <data name="The filter was cleared to show the setting." xml:space="preserve"><value>The filter was cleared to show the setting.</value></data>
+  <data name="The recording that was running has been saved and is not restarted." xml:space="preserve"><value>The recording that was running has been saved and is not restarted.</value></data>
+  <data name="The running recording, if there is one, is stopped and saved first (it is not restarted)." xml:space="preserve"><value>The running recording, if there is one, is stopped and saved first (it is not restarted).</value></data>
+  <data name="The startup configuration of the dongle is saved on the page:" xml:space="preserve"><value>The startup configuration of the dongle is saved on the page:</value></data>
+  <data name="The stored password cannot be read (damaged, or protected for another user). Enter it again." xml:space="preserve"><value>The stored password cannot be read (damaged, or protected for another user). Enter it again.</value></data>
+  <data name="The stored password will be removed when you press Save." xml:space="preserve"><value>The stored password will be removed when you press Save.</value></data>
+  <data name="The test connects with the values above (also unsaved ones) and the password you typed, or the stored one. It does not save or publish anything." xml:space="preserve"><value>The test connects with the values above (also unsaved ones) and the password you typed, or the stored one. It does not save or publish anything.</value></data>
+  <data name="The token is stored. Remove it from the environment / token_file whenever you like." xml:space="preserve"><value>The token is stored. Remove it from the environment / token_file whenever you like.</value></data>
+  <data name="The token was regenerated. Update your MCP clients: use &quot;Copy claude command&quot;." xml:space="preserve"><value>The token was regenerated. Update your MCP clients: use "Copy claude command".</value></data>
+  <data name="The version of a local file cannot be compared with an expected one." xml:space="preserve"><value>The version of a local file cannot be compared with an expected one.</value></data>
+  <data name="The version was checked." xml:space="preserve"><value>The version was checked.</value></data>
+  <data name="Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="There is no help topic with this name." xml:space="preserve"><value>There is no help topic with this name.</value></data>
+  <data name="There is no such page." xml:space="preserve"><value>There is no such page.</value></data>
+  <data name="This PC only (127.0.0.1)" xml:space="preserve"><value>This PC only (127.0.0.1)</value></data>
+  <data name="This entry names neither a serial nor a port, so it finds nothing useful next to the other entries. Fill in a serial or a port, or remove it." xml:space="preserve"><value>This entry names neither a serial nor a port, so it finds nothing useful next to the other entries. Fill in a serial or a port, or remove it.</value></data>
+  <data name="This replaces the token. Every MCP client and every browser must use the new token afterwards." xml:space="preserve"><value>This replaces the token. Every MCP client and every browser must use the new token afterwards.</value></data>
+  <data name="To flash by hand, copy the file to the UF2BOOT drive of the dongle." xml:space="preserve"><value>To flash by hand, copy the file to the UF2BOOT drive of the dongle.</value></data>
+  <data name="Token" xml:space="preserve"><value>Token</value></data>
+  <data name="Token file" xml:space="preserve"><value>Token file</value></data>
+  <data name="Topic id" xml:space="preserve"><value>Topic id</value></data>
+  <data name="Topic not found" xml:space="preserve"><value>Topic not found</value></data>
+  <data name="Topic prefix" xml:space="preserve"><value>Topic prefix</value></data>
+  <data name="Topics and limits" xml:space="preserve"><value>Topics and limits</value></data>
+  <data name="Topics:" xml:space="preserve"><value>Topics:</value></data>
+  <data name="USB ids for auto-detection" xml:space="preserve"><value>USB ids for auto-detection</value></data>
+  <data name="Unsaved changes" xml:space="preserve"><value>Unsaved changes</value></data>
+  <data name="Update failed: {0}" xml:space="preserve"><value>Update failed: {0}</value></data>
+  <data name="Update finished: dongle {0} reports firmware {1}{2}." xml:space="preserve"><value>Update finished: dongle {0} reports firmware {1}{2}.</value></data>
+  <data name="Update successful: dongle {0} came back after replugging and now runs firmware {1}{2}." xml:space="preserve"><value>Update successful: dongle {0} came back after replugging and now runs firmware {1}{2}.</value></data>
+  <data name="Update successful: dongle {0} now runs firmware {1}{2}." xml:space="preserve"><value>Update successful: dongle {0} now runs firmware {1}{2}.</value></data>
+  <data name="Upper limit of the wait_for tool." xml:space="preserve"><value>Upper limit of the wait_for tool.</value></data>
+  <data name="Use TLS" xml:space="preserve"><value>Use TLS</value></data>
+  <data name="Use a local .uf2 file" xml:space="preserve"><value>Use a local .uf2 file</value></data>
+  <data name="User name" xml:space="preserve"><value>User name</value></data>
+  <data name="VID:PID list, comma separated; used when no product name matches." xml:space="preserve"><value>VID:PID list, comma separated; used when no product name matches.</value></data>
+  <data name="Web UI" xml:space="preserve"><value>Web UI</value></data>
+  <data name="Web UI and LAN" xml:space="preserve"><value>Web UI and LAN</value></data>
+  <data name="Where pcapng / pcap files are written. Relative: to the config file." xml:space="preserve"><value>Where pcapng / pcap files are written. Relative: to the config file.</value></data>
+  <data name="While entries exist, the serial port setting under Connection is ignored." xml:space="preserve"><value>While entries exist, the serial port setting under Connection is ignored.</value></data>
+  <data name="Why this one" xml:space="preserve"><value>Why this one</value></data>
+  <data name="Windows blocks incoming connections by default. Run this once in an administrator PowerShell, then Save and restart:" xml:space="preserve"><value>Windows blocks incoming connections by default. Run this once in an administrator PowerShell, then Save and restart:</value></data>
+  <data name="Writes the frames still in the ring buffer (all of them) to a file. One link type per file: choose the kind." xml:space="preserve"><value>Writes the frames still in the ring buffer (all of them) to a file. One link type per file: choose the kind.</value></data>
+  <data name="Wrote {0} frames ({1} bytes) to {2}" xml:space="preserve"><value>Wrote {0} frames ({1} bytes) to {2}</value></data>
+  <data name="You have 1 unsaved change" xml:space="preserve"><value>You have 1 unsaved change</value></data>
+  <data name="You have {0} unsaved changes" xml:space="preserve"><value>You have {0} unsaved changes</value></data>
+  <data name="You will be asked to press the button on the dongle once." xml:space="preserve"><value>You will be asked to press the button on the dongle once.</value></data>
+  <data name="access address" xml:space="preserve"><value>access address</value></data>
+  <data name="access token login link copy claude command regenerate new" xml:space="preserve"><value>access token login link copy claude command regenerate new</value></data>
+  <data name="address" xml:space="preserve"><value>address</value></data>
+  <data name="address length" xml:space="preserve"><value>address length</value></data>
+  <data name="advertiser" xml:space="preserve"><value>advertiser</value></data>
+  <data name="advertising channels" xml:space="preserve"><value>advertising channels</value></data>
+  <data name="all" xml:space="preserve"><value>all</value></data>
+  <data name="all dongles" xml:space="preserve"><value>all dongles</value></data>
+  <data name="any" xml:space="preserve"><value>any</value></data>
+  <data name="applied to the dongle" xml:space="preserve"><value>applied to the dongle</value></data>
+  <data name="asks GitHub (the program uses the network only when you press a button here, or at start if you chose that above). Nothing is flashed without your confirmation." xml:space="preserve"><value>asks GitHub (the program uses the network only when you press a button here, or at start if you chose that above). Nothing is flashed without your confirmation.</value></data>
+  <data name="attributes" xml:space="preserve"><value>attributes</value></data>
+  <data name="avg" xml:space="preserve"><value>avg</value></data>
+  <data name="bad" xml:space="preserve"><value>bad</value></data>
+  <data name="best" xml:space="preserve"><value>best</value></data>
+  <data name="blocks" xml:space="preserve"><value>blocks</value></data>
+  <data name="bootloader" xml:space="preserve"><value>bootloader</value></data>
+  <data name="buffer" xml:space="preserve"><value>buffer</value></data>
+  <data name="by command" xml:space="preserve"><value>by command</value></data>
+  <data name="bytes|label" xml:space="preserve"><value>bytes</value></data>
+  <data name="candidates" xml:space="preserve"><value>candidates</value></data>
+  <data name="ch" xml:space="preserve"><value>ch</value></data>
+  <data name="changed" xml:space="preserve"><value>changed</value></data>
+  <data name="changed elsewhere: now &quot;{0}&quot;" xml:space="preserve"><value>changed elsewhere: now "{0}"</value></data>
+  <data name="channel" xml:space="preserve"><value>channel</value></data>
+  <data name="channels" xml:space="preserve"><value>channels</value></data>
+  <data name="claude command" xml:space="preserve"><value>claude command</value></data>
+  <data name="collapse" xml:space="preserve"><value>collapse</value></data>
+  <data name="config file data directory token file recordings folder path explorer" xml:space="preserve"><value>config file data directory token file recordings folder path explorer</value></data>
+  <data name="config file|path" xml:space="preserve"><value>config file</value></data>
+  <data name="confirm flashing" xml:space="preserve"><value>confirm flashing</value></data>
+  <data name="connected|state" xml:space="preserve"><value>connected</value></data>
+  <data name="connections|label" xml:space="preserve"><value>connections</value></data>
+  <data name="count" xml:space="preserve"><value>count</value></data>
+  <data name="crc bad" xml:space="preserve"><value>crc bad</value></data>
+  <data name="crc errors" xml:space="preserve"><value>crc errors</value></data>
+  <data name="data directory|path" xml:space="preserve"><value>data directory</value></data>
+  <data name="detected dongles" xml:space="preserve"><value>detected dongles</value></data>
+  <data name="disconnected" xml:space="preserve"><value>disconnected</value></data>
+  <data name="dismiss the result" xml:space="preserve"><value>dismiss the result</value></data>
+  <data name="display filter" xml:space="preserve"><value>display filter</value></data>
+  <data name="display filter (combined with the filter above)" xml:space="preserve"><value>display filter (combined with the filter above)</value></data>
+  <data name="does not exist yet" xml:space="preserve"><value>does not exist yet</value></data>
+  <data name="dongle entries" xml:space="preserve"><value>dongle entries</value></data>
+  <data name="dongle entries serial port label add detect remove trash enabled" xml:space="preserve"><value>dongle entries serial port label add detect remove trash enabled</value></data>
+  <data name="dongle filter" xml:space="preserve"><value>dongle filter</value></data>
+  <data name="dongles|label" xml:space="preserve"><value>dongles</value></data>
+  <data name="dongle|label" xml:space="preserve"><value>dongle</value></data>
+  <data name="downloaded and verified" xml:space="preserve"><value>downloaded and verified</value></data>
+  <data name="duplicates" xml:space="preserve"><value>duplicates</value></data>
+  <data name="dwell ms" xml:space="preserve"><value>dwell ms</value></data>
+  <data name="e.g. 2,26,80 or 0-83" xml:space="preserve"><value>e.g. 2,26,80 or 0-83</value></data>
+  <data name="enabled" xml:space="preserve"><value>enabled</value></data>
+  <data name="enabled {0}" xml:space="preserve"><value>enabled {0}</value></data>
+  <data name="encryption" xml:space="preserve"><value>encryption</value></data>
+  <data name="error" xml:space="preserve"><value>error</value></data>
+  <data name="expand" xml:space="preserve"><value>expand</value></data>
+  <data name="export" xml:space="preserve"><value>export</value></data>
+  <data name="export format" xml:space="preserve"><value>export format</value></data>
+  <data name="extra bytes" xml:space="preserve"><value>extra bytes</value></data>
+  <data name="file" xml:space="preserve"><value>file</value></data>
+  <data name="filter (JSON, as in MCP)" xml:space="preserve"><value>filter (JSON, as in MCP)</value></data>
+  <data name="firmware file to flash" xml:space="preserve"><value>firmware file to flash</value></data>
+  <data name="firmware files" xml:space="preserve"><value>firmware files</value></data>
+  <data name="firmware of the dongles" xml:space="preserve"><value>firmware of the dongles</value></data>
+  <data name="firmware releases" xml:space="preserve"><value>firmware releases</value></data>
+  <data name="firmware update flash uf2 bootloader download check" xml:space="preserve"><value>firmware update flash uf2 bootloader download check</value></data>
+  <data name="firmware|label" xml:space="preserve"><value>firmware</value></data>
+  <data name="flash progress" xml:space="preserve"><value>flash progress</value></data>
+  <data name="flash range" xml:space="preserve"><value>flash range</value></data>
+  <data name="follow device" xml:space="preserve"><value>follow device</value></data>
+  <data name="follow scan responses" xml:space="preserve"><value>follow scan responses</value></data>
+  <data name="follow|label" xml:space="preserve"><value>follow</value></data>
+  <data name="format" xml:space="preserve"><value>format</value></data>
+  <data name="frames" xml:space="preserve"><value>frames</value></data>
+  <data name="fw" xml:space="preserve"><value>fw</value></data>
+  <data name="handle" xml:space="preserve"><value>handle</value></data>
+  <data name="hex, 3-5 bytes" xml:space="preserve"><value>hex, 3-5 bytes</value></data>
+  <data name="info" xml:space="preserve"><value>info</value></data>
+  <data name="initiator" xml:space="preserve"><value>initiator</value></data>
+  <data name="installed" xml:space="preserve"><value>installed</value></data>
+  <data name="interval ms" xml:space="preserve"><value>interval ms</value></data>
+  <data name="k" xml:space="preserve"><value>k</value></data>
+  <data name="kind" xml:space="preserve"><value>kind</value></data>
+  <data name="label" xml:space="preserve"><value>label</value></data>
+  <data name="label of {0}" xml:space="preserve"><value>label of {0}</value></data>
+  <data name="label, Enter" xml:space="preserve"><value>label, Enter</value></data>
+  <data name="lan firewall plain http 0.0.0.0 other pcs network" xml:space="preserve"><value>lan firewall plain http 0.0.0.0 other pcs network</value></data>
+  <data name="last error" xml:space="preserve"><value>last error</value></data>
+  <data name="last seen" xml:space="preserve"><value>last seen</value></data>
+  <data name="link" xml:space="preserve"><value>link</value></data>
+  <data name="link state" xml:space="preserve"><value>link state</value></data>
+  <data name="link:" xml:space="preserve"><value>link:</value></data>
+  <data name="list truncated" xml:space="preserve"><value>list truncated</value></data>
+  <data name="live state" xml:space="preserve"><value>live state</value></data>
+  <data name="local firmware file" xml:space="preserve"><value>local firmware file</value></data>
+  <data name="login link (valid 10 minutes, works once)" xml:space="preserve"><value>login link (valid 10 minutes, works once)</value></data>
+  <data name="looks at the newest {0} frames" xml:space="preserve"><value>looks at the newest {0} frames</value></data>
+  <data name="marker" xml:space="preserve"><value>marker</value></data>
+  <data name="min RSSI dBm" xml:space="preserve"><value>min RSSI dBm</value></data>
+  <data name="missed" xml:space="preserve"><value>missed</value></data>
+  <data name="mode" xml:space="preserve"><value>mode</value></data>
+  <data name="modified" xml:space="preserve"><value>modified</value></data>
+  <data name="ms" xml:space="preserve"><value>ms</value></data>
+  <data name="name" xml:space="preserve"><value>name</value></data>
+  <data name="needs a restart" xml:space="preserve"><value>needs a restart</value></data>
+  <data name="new MQTT password" xml:space="preserve"><value>new MQTT password</value></data>
+  <data name="new password" xml:space="preserve"><value>new password</value></data>
+  <data name="newest" xml:space="preserve"><value>newest</value></data>
+  <data name="no" xml:space="preserve"><value>no</value></data>
+  <data name="no match in the newest {0} frames" xml:space="preserve"><value>no match in the newest {0} frames</value></data>
+  <data name="no serial" xml:space="preserve"><value>no serial</value></data>
+  <data name="none (loopback only)" xml:space="preserve"><value>none (loopback only)</value></data>
+  <data name="none, defaults in use" xml:space="preserve"><value>none, defaults in use</value></data>
+  <data name="not checked" xml:space="preserve"><value>not checked</value></data>
+  <data name="not saved yet" xml:space="preserve"><value>not saved yet</value></data>
+  <data name="not the expected {0}" xml:space="preserve"><value>not the expected {0}</value></data>
+  <data name="nothing is saved" xml:space="preserve"><value>nothing is saved</value></data>
+  <data name="off" xml:space="preserve"><value>off</value></data>
+  <data name="ok" xml:space="preserve"><value>ok</value></data>
+  <data name="only advertising" xml:space="preserve"><value>only advertising</value></data>
+  <data name="password secret test connection broker" xml:space="preserve"><value>password secret test connection broker</value></data>
+  <data name="payload length" xml:space="preserve"><value>payload length</value></data>
+  <data name="port of {0}" xml:space="preserve"><value>port of {0}</value></data>
+  <data name="port|label" xml:space="preserve"><value>port</value></data>
+  <data name="pre-release" xml:space="preserve"><value>pre-release</value></data>
+  <data name="press the button once" xml:space="preserve"><value>press the button once</value></data>
+  <data name="properties" xml:space="preserve"><value>properties</value></data>
+  <data name="quality" xml:space="preserve"><value>quality</value></data>
+  <data name="quality: discovered = seen in this capture, cached = from an earlier connection of the same device, inferred = guessed from traffic" xml:space="preserve"><value>quality: discovered = seen in this capture, cached = from an earlier connection of the same device, inferred = guessed from traffic</value></data>
+  <data name="rate" xml:space="preserve"><value>rate</value></data>
+  <data name="raw length" xml:space="preserve"><value>raw length</value></data>
+  <data name="raw sync word" xml:space="preserve"><value>raw sync word</value></data>
+  <data name="record dongle" xml:space="preserve"><value>record dongle</value></data>
+  <data name="recordings folder" xml:space="preserve"><value>recordings folder</value></data>
+  <data name="restart pending" xml:space="preserve"><value>restart pending</value></data>
+  <data name="result" xml:space="preserve"><value>result</value></data>
+  <data name="retrans." xml:space="preserve"><value>retrans.</value></data>
+  <data name="rows" xml:space="preserve"><value>rows</value></data>
+  <data name="rssi last" xml:space="preserve"><value>rssi last</value></data>
+  <data name="running" xml:space="preserve"><value>running</value></data>
+  <data name="save dongle" xml:space="preserve"><value>save dongle</value></data>
+  <data name="scrambled" xml:space="preserve"><value>scrambled</value></data>
+  <data name="seq" xml:space="preserve"><value>seq</value></data>
+  <data name="serial" xml:space="preserve"><value>serial</value></data>
+  <data name="serial of {0}" xml:space="preserve"><value>serial of {0}</value></data>
+  <data name="serial {0}" xml:space="preserve"><value>serial {0}</value></data>
+  <data name="service" xml:space="preserve"><value>service</value></data>
+  <data name="set by command line or environment" xml:space="preserve"><value>set by command line or environment</value></data>
+  <data name="size" xml:space="preserve"><value>size</value></data>
+  <data name="sort" xml:space="preserve"><value>sort</value></data>
+  <data name="source" xml:space="preserve"><value>source</value></data>
+  <data name="state" xml:space="preserve"><value>state</value></data>
+  <data name="stopped" xml:space="preserve"><value>stopped</value></data>
+  <data name="stored, will be applied when the dongle is connected" xml:space="preserve"><value>stored, will be applied when the dongle is connected</value></data>
+  <data name="sync mode" xml:space="preserve"><value>sync mode</value></data>
+  <data name="text to copy by hand" xml:space="preserve"><value>text to copy by hand</value></data>
+  <data name="the same as before" xml:space="preserve"><value>the same as before</value></data>
+  <data name="theme dark light colour color scheme system" xml:space="preserve"><value>theme dark light colour color scheme system</value></data>
+  <data name="time" xml:space="preserve"><value>time</value></data>
+  <data name="token file|path" xml:space="preserve"><value>token file</value></data>
+  <data name="token required" xml:space="preserve"><value>token required</value></data>
+  <data name="token|word" xml:space="preserve"><value>token</value></data>
+  <data name="tool" xml:space="preserve"><value>tool</value></data>
+  <data name="unknown" xml:space="preserve"><value>unknown</value></data>
+  <data name="up to date" xml:space="preserve"><value>up to date</value></data>
+  <data name="update available" xml:space="preserve"><value>update available</value></data>
+  <data name="used by {0}" xml:space="preserve"><value>used by {0}</value></data>
+  <data name="version" xml:space="preserve"><value>version</value></data>
+  <data name="view paused" xml:space="preserve"><value>view paused</value></data>
+  <data name="write only" xml:space="preserve"><value>write only</value></data>
+  <data name="yes" xml:space="preserve"><value>yes</value></data>
+  <data name="{0} changes" xml:space="preserve"><value>{0} changes</value></data>
+  <data name="{0} devices seen, {1} shown" xml:space="preserve"><value>{0} devices seen, {1} shown</value></data>
+  <data name="{0} found" xml:space="preserve"><value>{0} found</value></data>
+  <data name="{0} frames, {1} bytes" xml:space="preserve"><value>{0} frames, {1} bytes</value></data>
+  <data name="{0} matching frames shown (newest first, looked at the newest {1} frames), buffer seq {2}" xml:space="preserve"><value>{0} matching frames shown (newest first, looked at the newest {1} frames), buffer seq {2}</value></data>
+  <data name="{0} min ago" xml:space="preserve"><value>{0} min ago</value></data>
+  <data name="{0} outside the current filter" xml:space="preserve"><value>{0} outside the current filter</value></data>
+  <data name="{0} s ago" xml:space="preserve"><value>{0} s ago</value></data>
+  <data name="{0} settings found in 1 topic" xml:space="preserve"><value>{0} settings found in 1 topic</value></data>
+  <data name="{0} settings found in {1} topics" xml:space="preserve"><value>{0} settings found in {1} topics</value></data>
+  <data name="{0} unsaved changes" xml:space="preserve"><value>{0} unsaved changes</value></data>
+  <data name="{0}. Select the text below and press Ctrl+C ({1})." xml:space="preserve"><value>{0}. Select the text below and press Ctrl+C ({1}).</value></data>
+  <data name="{0}: select the command above and press Ctrl+C." xml:space="preserve"><value>{0}: select the command above and press Ctrl+C.</value></data>
+  <data name="{0}; published {1}, suppressed {2}, dropped {3}" xml:space="preserve"><value>{0}; published {1}, suppressed {2}, dropped {3}</value></data>
+</root>

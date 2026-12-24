@@ -8,22 +8,22 @@
 <div class="app">
     <nav class="nav">
         <h1><img class="logo" src="@UiAssets.LogoUri" alt="" width="20" height="20" />ble-sniffer-studio</h1>
-        <span class="version" title="Application version">v@(StudioInfo.Version)</span>
-        <NavLink href="" Match="NavLinkMatch.All">Live</NavLink>
+        <span class="version" title="@L["Application version"]">v@(StudioInfo.Version)</span>
+        <NavLink href="" Match="NavLinkMatch.All">@L["Live"]</NavLink>
         @if (Studio.Engine.IsMulti)
         {
-            <NavLink href="dongles">Dongles</NavLink>
+            <NavLink href="dongles">@L["Dongles"]</NavLink>
         }
-        <NavLink href="devices">Devices</NavLink>
-        <NavLink href="connections">Connections</NavLink>
-        <NavLink href="configure">Configure</NavLink>
-        <NavLink href="recordings">Recordings</NavLink>
-        <NavLink href="status">Status</NavLink>
-        <NavLink href="settings">Settings</NavLink>
-        <a class="help-icon" href="help/@HelpContext.TopicForPath(Nav.ToBaseRelativePath(Nav.Uri))" aria-label="Help for this page" title="Help for this page"><span aria-hidden="true">?</span> Help</a>
+        <NavLink href="devices">@L["Devices"]</NavLink>
+        <NavLink href="connections">@L["Connections"]</NavLink>
+        <NavLink href="configure">@L["Configure"]</NavLink>
+        <NavLink href="recordings">@L["Recordings"]</NavLink>
+        <NavLink href="status">@L["Status"]</NavLink>
+        <NavLink href="settings">@L["Settings"]</NavLink>
+        <a class="help-icon" href="help/@HelpContext.TopicForPath(Nav.ToBaseRelativePath(Nav.Uri))" aria-label="@L["Help for this page"]" title="@L["Help for this page"]"><span aria-hidden="true">?</span> @L["Help"]</a>
         @if (Studio.Info.AuthRequired)
         {
-            <form method="post" action="/logout"><button type="submit">Log out</button></form>
+            <form method="post" action="/logout"><button type="submit">@L["Log out"]</button></form>
         }
     </nav>
     <main class="content">@Body</main>

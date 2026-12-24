@@ -5,19 +5,19 @@
 <span class="pathbtns" data-path-for="@Label">
     @if (Studio.Files is { } files)
     {
-        <button type="button" class="icon-btn" aria-label="Show @Label in Explorer" title="Show in Explorer" disabled="@(_busy || string.IsNullOrWhiteSpace(Path))" @onclick="() => ShowAsync(files)">
+        <button type="button" class="icon-btn" aria-label="@L["Show {0} in Explorer", Label]" title="@L["Show in Explorer"]" disabled="@(_busy || string.IsNullOrWhiteSpace(Path))" @onclick="() => ShowAsync(files)">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
             </svg>
         </button>
         @if (Editable)
         {
-            <button type="button" aria-label="Choose @Label" disabled="@_busy" @onclick="() => Choose(files)">Choose...</button>
+            <button type="button" aria-label="@L["Choose {0}", Label]" disabled="@_busy" @onclick="() => Choose(files)">@L["Choose..."]</button>
         }
     }
     else
     {
-        <button type="button" class="icon-btn" aria-label="Copy @Label" title="Copy the path" disabled="@string.IsNullOrWhiteSpace(Path)" @onclick="Copy">
+        <button type="button" class="icon-btn" aria-label="@L["Copy {0}", Label]" title="@L["Copy the path"]" disabled="@string.IsNullOrWhiteSpace(Path)" @onclick="Copy">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" />
             </svg>
@@ -89,6 +89,6 @@
     private async Task Copy()
     {
         _ok = await JS.InvokeAsync<bool>("studio.copy", Absolute);
-        _note = _ok ? "Copied." : "The browser refused to copy.";
+        _note = _ok ? L["Copied."] : L["The browser refused to copy."];
     }
 }

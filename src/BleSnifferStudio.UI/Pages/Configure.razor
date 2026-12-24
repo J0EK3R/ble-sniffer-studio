@@ -1,18 +1,18 @@
 @page "/configure"
 @inherits StudioComponent
-<h2>Configure</h2>
-<p class="muted">The dongle forgets its settings when the port is opened; they are applied again after every reconnect.</p>
+<h2>@L["Configure"]</h2>
+<p class="muted">@L["The dongle forgets its settings when the port is opened; they are applied again after every reconnect."]</p>
 
 <div class="toolbar">
     @if (Studio.Engine.IsMulti)
     {
-        <label class="field">dongle
-            <select value="@_dongle" @onchange="SelectDongle" aria-label="dongle">
+        <label class="field">@L["dongle|label"]
+            <select value="@_dongle" @onchange="SelectDongle" aria-label="@L["dongle|label"]">
                 @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
             </select>
         </label>
     }
-    <label class="field">mode
+    <label class="field">@L["mode"]
         <select value="@_mode" @onchange="e => _mode = e.Value!.ToString()!"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
     </label>
 </div>
@@ -20,7 +20,7 @@
 <div class="form-grid">
     @foreach (var spec in Specs.Where(s => s.Mode == _mode))
     {
-        <label class="field">@spec.Label <span class="muted">@spec.Hint</span>
+        <label class="field">@L[spec.Label] <span class="muted">@(spec.Hint.Length == 0 ? "" : L[spec.Hint])</span>
             @if (spec.Bool)
             {
                 <input type="checkbox" checked="@(_values[spec.Key] == "true")" @onchange='e => _values[spec.Key] = (bool)e.Value! ? "true" : "false"' />
@@ -39,37 +39,37 @@
     }
 </div>
 <div class="toolbar" style="margin-top:12px">
-    <button @onclick="() => Apply(false)">Apply</button>
-    <button class="primary" @onclick="() => Apply(true)">Apply and start</button>
-    <button @onclick="Save" disabled="@(Studio.Saver is null)">Save as startup configuration</button>
-    <button @onclick="Load">Reload current</button>
+    <button @onclick="() => Apply(false)">@L["Apply"]</button>
+    <button class="primary" @onclick="() => Apply(true)">@L["Apply and start"]</button>
+    <button @onclick="Save" disabled="@(Studio.Saver is null)">@L["Save as startup configuration"]</button>
+    <button @onclick="Load">@L["Reload current"]</button>
 </div>
 @if (_error is not null) { <div class="error">@_error</div> }
 @if (_message is not null) { <div class="info">@_message</div> }
-@if (_fwWarning) { <div class="error">Firmware is older than this UI expects; some options may be ignored.</div> }
+@if (_fwWarning) { <div class="error">@L["Firmware is older than this UI expects; some options may be ignored."]</div> }
 
 @code {
     private sealed record Spec(string Mode, string Key, string Label, string Hint = "", bool Bool = false, string[]? Options = null);
 
     private static readonly Spec[] Specs =
     [
-        new("ble", "adv_channels", "advertising channels", "37,38,39"),
-        new("ble", "dwell_ms", "dwell ms", "0 = stay"),
-        new("ble", "rssi_min", "min RSSI dBm", "-127 = off"),
-        new("ble", "only_advertising", "only advertising", "", true),
-        new("ble", "follow_scan_rsp", "follow scan responses", "", true),
-        new("ble", "follow", "follow device", "AA:BB:CC:DD:EE:FF or off"),
-        new("xn297l", "sync_mode", "sync mode", "", false, ["address", "promiscuous", "raw"]),
-        new("xn297l", "address", "address", "hex, 3-5 bytes"),
-        new("xn297l", "address_length", "address length", "3..5"),
-        new("xn297l", "payload_length", "payload length", "0 = via CRC"),
-        new("xn297l", "channels", "channels", "e.g. 2,26,80 or 0-83"),
-        new("xn297l", "xn_dwell_ms", "dwell ms", "0 = stay"),
-        new("xn297l", "rate", "rate", "", false, ["nrf1m", "nrf2m", "ble1m"]),
-        new("xn297l", "scrambled", "scrambled", "", true),
-        new("xn297l", "extra_bytes", "extra bytes", "0..200"),
-        new("xn297l", "sync", "raw sync word", "hex, 3-5 bytes"),
-        new("xn297l", "raw_length", "raw length", "1..250"),
+        new("ble", "adv_channels", Strings.Key("advertising channels"), Strings.Key("37,38,39")),
+        new("ble", "dwell_ms", Strings.Key("dwell ms"), Strings.Key("0 = stay")),
+        new("ble", "rssi_min", Strings.Key("min RSSI dBm"), Strings.Key("-127 = off")),
+        new("ble", "only_advertising", Strings.Key("only advertising"), "", true),
+        new("ble", "follow_scan_rsp", Strings.Key("follow scan responses"), "", true),
+        new("ble", "follow", Strings.Key("follow device"), Strings.Key("AA:BB:CC:DD:EE:FF or off")),
+        new("xn297l", "sync_mode", Strings.Key("sync mode"), "", false, ["address", "promiscuous", "raw"]),
+        new("xn297l", "address", Strings.Key("address"), Strings.Key("hex, 3-5 bytes")),
+        new("xn297l", "address_length", Strings.Key("address length"), Strings.Key("3..5")),
+        new("xn297l", "payload_length", Strings.Key("payload length"), Strings.Key("0 = via CRC")),
+        new("xn297l", "channels", Strings.Key("channels"), Strings.Key("e.g. 2,26,80 or 0-83")),
+        new("xn297l", "xn_dwell_ms", Strings.Key("dwell ms"), Strings.Key("0 = stay")),
+        new("xn297l", "rate", Strings.Key("rate"), "", false, ["nrf1m", "nrf2m", "ble1m"]),
+        new("xn297l", "scrambled", Strings.Key("scrambled"), "", true),
+        new("xn297l", "extra_bytes", Strings.Key("extra bytes"), Strings.Key("0..200")),
+        new("xn297l", "sync", Strings.Key("raw sync word"), Strings.Key("hex, 3-5 bytes")),
+        new("xn297l", "raw_length", Strings.Key("raw length"), Strings.Key("1..250")),
     ];
 
     private static readonly HashSet<string> IntKeys = ["dwell_ms", "rssi_min", "address_length", "payload_length", "xn_dwell_ms", "extra_bytes", "raw_length"];
@@ -139,7 +139,7 @@
         try
         {
             var result = await Studio.Engine.ConfigureAsync(Build(), start ? true : null, _dongle);
-            _message = result["applied"]?.GetValue<bool>() == true ? "applied to the dongle" : "stored, will be applied when the dongle is connected";
+            _message = result["applied"]?.GetValue<bool>() == true ? L["applied to the dongle"] : L["stored, will be applied when the dongle is connected"];
             Load();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -1,16 +1,16 @@
 @page "/help"
 @page "/help/{*Topic}"
 @* The help: one topic at a time, rendered from the embedded Markdown (see docs/help/README.md). Back and forward use the history
-   of the browser or window; the language is Auto (like the browser), Deutsch or English and is remembered. *@
+   of the browser or window; the language is Auto (the UI language), Deutsch or English and is remembered. *@
 @using BleSnifferStudio.UI.Help
 @inject IJSRuntime JS
-<div class="help-bar" role="toolbar" aria-label="@Text("Help navigation", "Hilfe-Navigation")">
-    <button type="button" id="help-back" @onclick='() => JS.InvokeVoidAsync("studio.historyBack")'>&larr; @Text("Back", "Zurück")</button>
-    <button type="button" id="help-forward" @onclick='() => JS.InvokeVoidAsync("studio.historyForward")'>@Text("Forward", "Vor") &rarr;</button>
-    <a class="btn" id="help-contents" href="help/index">@Text("Contents", "Inhalt")</a>
-    <label class="field help-lang">@Text("Language", "Sprache")
+<div class="help-bar" role="toolbar" aria-label="@L["Help navigation"]">
+    <button type="button" id="help-back" @onclick='() => JS.InvokeVoidAsync("studio.historyBack")'>&larr; @L["Back"]</button>
+    <button type="button" id="help-forward" @onclick='() => JS.InvokeVoidAsync("studio.historyForward")'>@L["Forward"] &rarr;</button>
+    <a class="btn" id="help-contents" href="help/index">@L["Contents"]</a>
+    <label class="field help-lang">@L["Language"]
         <select id="help-language" value="@_choice" @onchange="ChooseLanguage">
-            <option value="auto">@Text("Automatic", "Automatisch")</option>
+            <option value="auto">@L["Automatic"]</option>
             <option value="de">Deutsch</option>
             <option value="en">English</option>
         </select>
@@ -21,8 +21,8 @@
     @if (_text is null)
     {
         <article class="help" id="help-missing">
-            <h1>@Text("Topic not found", "Thema nicht gefunden")</h1>
-            <p>@Text("There is no help topic with this name.", "Zu diesem Namen gibt es kein Hilfethema.") <a href="help/index">@Text("Back to the contents", "Zurück zum Inhalt")</a></p>
+            <h1>@L["Topic not found"]</h1>
+            <p>@L["There is no help topic with this name."] <a href="help/index">@L["Back to the contents"]</a></p>
         </article>
     }
     else
@@ -33,7 +33,7 @@
 
 @code {
     private string _choice = "auto";  // what the user chose: auto, de or en
-    private string _browser = "en";   // language of the browser or window, used for auto
+    private string _ui = "en";        // language of the user interface (English or German), used for auto
     private bool _ready;              // the stored choice is known (before that nothing is shown, so the wrong language never flashes)
     private HelpText? _text;
     private string _html = "";
@@ -43,7 +43,9 @@
     [Parameter] public string? Topic { get; set; }
 
     // The language the texts are looked up in.
-    private string Language => _choice == "auto" ? _browser : _choice;
+    private string Language => _choice == "auto" ? _ui : _choice;
+
+    protected override void OnInitialized() => _ui = UiLanguageOfThread();
 
     protected override void OnParametersSet() => Build();
 
@@ -52,7 +54,6 @@
         if (firstRender)
         {
             _choice = await JS.InvokeAsync<string>("studio.getHelpLang");
-            _browser = await JS.InvokeAsync<string>("studio.browserLanguage");
             _ready = true;
             Build();
             StateHasChanged();
@@ -63,6 +64,9 @@
             await JS.InvokeVoidAsync("studio.helpTop"); // the content area scrolls, not the window
         }
     }
+
+    // The UI language of this circuit or window: Auto in the help follows it.
+    private static string UiLanguageOfThread() => UiLanguage.Resolve(null, [System.Globalization.CultureInfo.CurrentUICulture.Name]);
 
     // Looks the topic up and renders it. A name that is no valid topic path is never looked up.
     private void Build()
@@ -78,7 +82,4 @@
         await JS.InvokeVoidAsync("studio.setHelpLang", _choice);
         Build();
     }
-
-    // The words of the page itself in the chosen language.
-    private string Text(string en, string de) => Language == "de" ? de : en;
 }

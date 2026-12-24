@@ -107,6 +107,11 @@ a newer firmware exists (it never flashes). Both apply at once from the Settings
 
 `[log]`: `level`, `file` (rotating, 5 x 1 MB).
 
+`[ui]`: `language` = `"system"` (default), `"en"` or `"de"`. The language of the user interface (English or German); `system` follows the
+browser (Accept-Language) or the operating system and uses English when that is not German. It applies at once from the Settings page
+(Settings > General > Appearance): saving a changed language reloads the page. Log output, MCP tool descriptions, MQTT topics and
+dissector field names stay English.
+
 ## MQTT topics
 
 Below `<prefix>/<id>`: `availability` (`online`/`offline`, retained, last will), `status` (retained), `frames/ble/<mac>`,

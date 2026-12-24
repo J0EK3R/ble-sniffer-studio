@@ -7,36 +7,35 @@
 <div id="block-dongles">
     @if (Studio.Configuration is null)
     {
-        <p class="muted">Settings are not available in this session.</p>
+        <p class="muted">@L["Settings are not available in this session."]</p>
     }
     else
     {
-        <p class="muted">One entry per dongle. Two or more entries switch the application to several dongles (needs a restart). Name a dongle by its
-            serial number (it survives a replug on another port) or by its port.@(Draft.Entries.Count > 0 ? " While entries exist, the serial port setting under Connection is ignored." : "")</p>
+        <p class="muted">@L["One entry per dongle. Two or more entries switch the application to several dongles (needs a restart). Name a dongle by its serial number (it survives a replug on another port) or by its port."]@(Draft.Entries.Count > 0 ? " " + L["While entries exist, the serial port setting under Connection is ignored."] : "")</p>
         @if (Draft.Entries.Count > 0)
         {
             @* One block per entry: labelled fields wrap inside the card instead of forming a table wider than the card. *@
-            <div class="dongle-entries" role="list" aria-label="dongle entries">
+            <div class="dongle-entries" role="list" aria-label="@L["dongle entries"]">
             @foreach (var e in Draft.Entries)
             {
                 <div class="dongle-entry" id="entry-@e.Id" role="listitem" @key="e">
                     <div class="entry-head">
-                        <button type="button" class="icon-btn danger" @onclick="() => Draft.RemoveEntry(e)" aria-label="Remove @e.Id" title="Remove @e.Id">
+                        <button type="button" class="icon-btn danger" @onclick="() => Draft.RemoveEntry(e)" aria-label="@L["Remove {0}", e.Id]" title="@L["Remove {0}", e.Id]">
                             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v7M14 10v7" />
                             </svg>
                         </button>
                         <strong class="mono">@e.Id</strong>
-                        <label class="check"><input type="checkbox" checked="@e.Enabled" @onchange="v => e.Enabled = v.Value is true" aria-label="enabled @e.Id" /> enabled</label>
+                        <label class="check"><input type="checkbox" checked="@e.Enabled" @onchange="v => e.Enabled = v.Value is true" aria-label="@L["enabled {0}", e.Id]" /> @L["enabled"]</label>
                     </div>
                     <div class="entry-fields">
-                        <label class="field"><span>label</span><input value="@e.Label" @onchange='v => e.Label = v.Value?.ToString() ?? ""' aria-label="label of @e.Id" /></label>
-                        <label class="field"><span>serial</span><input class="mono" value="@e.Serial" @onchange="v => e.Serial = v.Value?.ToString()" aria-label="serial of @e.Id" /></label>
-                        <label class="field"><span>port</span><input class="mono" value="@e.Port" @onchange="v => e.Port = v.Value?.ToString()" aria-label="port of @e.Id" /></label>
+                        <label class="field"><span>@L["label"]</span><input value="@e.Label" @onchange='v => e.Label = v.Value?.ToString() ?? ""' aria-label="@L["label of {0}", e.Id]" /></label>
+                        <label class="field"><span>@L["serial"]</span><input class="mono" value="@e.Serial" @onchange="v => e.Serial = v.Value?.ToString()" aria-label="@L["serial of {0}", e.Id]" /></label>
+                        <label class="field"><span>@L["port|label"]</span><input class="mono" value="@e.Port" @onchange="v => e.Port = v.Value?.ToString()" aria-label="@L["port of {0}", e.Id]" /></label>
                     </div>
                     @if (Draft.Entries.Count > 1 && IsBlank(e))
                     {
-                        <p class="warn-text" role="note">This entry names neither a serial nor a port, so it finds nothing useful next to the other entries. Fill in a serial or a port, or remove it.</p>
+                        <p class="warn-text" role="note">@L["This entry names neither a serial nor a port, so it finds nothing useful next to the other entries. Fill in a serial or a port, or remove it."]</p>
                     }
                 </div>
             }
@@ -44,32 +43,32 @@
         }
         else
         {
-            <p class="muted">No entries: the application uses the one dongle it finds.</p>
+            <p class="muted">@L["No entries: the application uses the one dongle it finds."]</p>
         }
         <div class="toolbar">
-            <button type="button" @onclick="Detect">Detect dongles</button>
-            <button type="button" @onclick="AddEmpty">Add</button>
-            <button type="button" @onclick="AddAllDetected" disabled="@(Free.Count == 0)">Add all detected</button>
+            <button type="button" @onclick="Detect">@L["Detect dongles"]</button>
+            <button type="button" @onclick="AddEmpty">@L["Add"]</button>
+            <button type="button" @onclick="AddAllDetected" disabled="@(Free.Count == 0)">@L["Add all detected"]</button>
         </div>
         @if (_detected is not null)
         {
             @if (_detected.Count == 0)
             {
-                <p class="muted">No serial port that looks like a dongle was found.</p>
+                <p class="muted">@L["No serial port that looks like a dongle was found."]</p>
             }
             else
             {
-                <ul aria-label="detected dongles">
+                <ul aria-label="@L["detected dongles"]">
                     @foreach (var c in _detected)
                     {
-                        <li><span class="mono">@c["port"] @(c["serial"] is { } s ? $"serial {s}" : "no serial")</span>
+                        <li><span class="mono">@c["port"] @(c["serial"] is { } s ? L["serial {0}", s] : L["no serial"])</span>
                             @if (Owner(c) is { } owner)
                             {
-                                <span class="chip warn">used by @owner</span>
+                                <span class="chip warn">@L["used by {0}", owner]</span>
                             }
                             else
                             {
-                                <button type="button" @onclick="() => AddDetected(c)">Add</button>
+                                <button type="button" @onclick="() => AddDetected(c)">@L["Add"]</button>
                             }
                         </li>
                     }
@@ -78,11 +77,11 @@
         }
         @if (Draft.RemovedEntryIds.Count > 0)
         {
-            <p class="warn-text" role="note">Not saved yet: @string.Join(", ", Draft.RemovedEntryIds) will be removed when you press Save.</p>
+            <p class="warn-text" role="note">@L["Not saved yet: {0} will be removed when you press Save.", string.Join(", ", Draft.RemovedEntryIds)]</p>
         }
         @if (Draft.EntriesChangedElsewhere)
         {
-            <p class="warn-text" role="note">The dongle list was changed in the file in the meantime. Your edits are kept; Save overwrites the file's list.</p>
+            <p class="warn-text" role="note">@L["The dongle list was changed in the file in the meantime. Your edits are kept; Save overwrites the file's list."]</p>
         }
     }
 </div>

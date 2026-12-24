@@ -319,6 +319,17 @@ public sealed class FirmwareSettings
 }
 
 /// <summary>
+/// <c>[ui]</c> section (new in Studio): the language of the user interface.
+/// </summary>
+public sealed class UiSettings
+{
+    /// <summary>
+    /// <c>system</c> (follow the browser or the operating system, English when neither is German), <c>en</c> or <c>de</c>.
+    /// </summary>
+    public string Language { get; set; } = UiLanguage.System;
+}
+
+/// <summary>
 /// Where the effective access token comes from.
 /// </summary>
 public enum TokenSource
@@ -375,6 +386,11 @@ public sealed class Settings
     /// <c>[firmware]</c>.
     /// </summary>
     public FirmwareSettings Firmware { get; set; } = new();
+
+    /// <summary>
+    /// <c>[ui]</c>.
+    /// </summary>
+    public UiSettings Ui { get; set; } = new();
 
     /// <summary>
     /// The resolved MCP bearer token (null = authentication disabled or MCP off).

@@ -1,46 +1,46 @@
 @page "/"
 @inherits StudioComponent
-<h2>Live</h2>
+<h2>@L["Live"]</h2>
 
 <div class="toolbar">
     @if (Studio.Engine.IsMulti)
     {
-        <span class="muted">Start and Stop act on every dongle; mode and settings per dongle are on the <a href="dongles">Dongles</a> page.</span>
+        <span class="muted">@L["Start and Stop act on every dongle; mode and settings per dongle are on the page:"] <a href="dongles">@L["Dongles"]</a>.</span>
     }
     else
     {
-        <label class="field">mode
+        <label class="field">@L["mode"]
             <select value="@Mode" @onchange="SetMode"><option value="ble">BLE</option><option value="xn297l">XN297L</option></select>
         </label>
     }
-    <button class="primary" @onclick="Start" disabled="@Running">Start</button>
-    <button @onclick="Stop" disabled="@(!Running)">Stop</button>
-    <button @onclick="TogglePause">@(_paused ? "Resume view" : "Pause view")</button>
-    <button @onclick="Clear">Clear buffer</button>
-    <label class="field">rows
+    <button class="primary" @onclick="Start" disabled="@Running">@L["Start"]</button>
+    <button @onclick="Stop" disabled="@(!Running)">@L["Stop"]</button>
+    <button @onclick="TogglePause">@(_paused ? L["Resume view"] : L["Pause view"])</button>
+    <button @onclick="Clear">@L["Clear buffer"]</button>
+    <label class="field">@L["rows"]
         <select @bind="_limit"><option value="100">100</option><option value="200">200</option><option value="500">500</option></select>
     </label>
-    <label class="field">marker
-        <input class="w-md" @bind="_label" @bind:event="oninput" @onkeydown="MarkKey" placeholder="label, Enter" />
+    <label class="field">@L["marker"]
+        <input class="w-md" @bind="_label" @bind:event="oninput" @onkeydown="MarkKey" placeholder="@L["label, Enter"]" />
     </label>
-    <button @onclick="Mark" disabled="@string.IsNullOrWhiteSpace(_label)">Mark</button>
+    <button @onclick="Mark" disabled="@string.IsNullOrWhiteSpace(_label)">@L["Mark"]</button>
 </div>
 
 <FilterBar Model="_form" OnApply="ApplyFilter" OnReset="ResetFilter" />
 @if (Studio.Engine.Dissection is not null)
 {
     <div class="toolbar dfilter">
-        <label class="field grow">display filter (combined with the filter above)
-            <input class="w-lg mono" @bind="_dfText" @bind:event="oninput" @onkeydown="DfKey" placeholder='att.opcode == 0x12 && att.handle in {0x0010..0x0014}' aria-label="display filter" />
+        <label class="field grow">@L["display filter (combined with the filter above)"]
+            <input class="w-lg mono" @bind="_dfText" @bind:event="oninput" @onkeydown="DfKey" placeholder='att.opcode == 0x12 && att.handle in {0x0010..0x0014}' aria-label="@L["display filter"]" />
         </label>
-        <button @onclick="ApplyDfilter">Apply display filter</button>
-        <button @onclick="ResetDfilter" disabled="@(_dfilter is null && _dfText.Length == 0)">Clear</button>
-        <label class="field">export
-            <select @bind="_exportFormat" aria-label="export format"><option value="text">text</option><option value="jsonl">jsonl</option><option value="csv">csv</option></select>
+        <button @onclick="ApplyDfilter">@L["Apply display filter"]</button>
+        <button @onclick="ResetDfilter" disabled="@(_dfilter is null && _dfText.Length == 0)">@L["Clear"]</button>
+        <label class="field">@L["export"]
+            <select @bind="_exportFormat" aria-label="@L["export format"]"><option value="text">text</option><option value="jsonl">jsonl</option><option value="csv">csv</option></select>
         </label>
-        <button @onclick="ExportDecodedFrames">Export decoded</button>
+        <button @onclick="ExportDecodedFrames">@L["Export decoded"]</button>
         @if (_dfError is not null) { <span class="error" role="alert">@_dfError</span> }
-        else if (_dfilter is not null) { <span class="muted">looks at the newest @DfilterWindow frames</span> }
+        else if (_dfilter is not null) { <span class="muted">@L["looks at the newest {0} frames", DfilterWindow]</span> }
     </div>
 }
 @if (_error is not null) { <div class="error">@_error</div> }
@@ -50,15 +50,15 @@
     <div>
         <div class="tablewrap">
             <table class="grid">
-                <thead><tr><th class="num">seq</th><th>time</th>@if (Studio.Engine.IsMulti) {<th>dongle</th>}<th>k</th><th class="num">ch</th><th class="num">rssi</th><th>crc</th>
-                    <th>pdu</th><th>address</th><th>info</th><th class="num">n</th></tr></thead>
+                <thead><tr><th class="num">@L["seq"]</th><th>@L["time"]</th>@if (Studio.Engine.IsMulti) {<th>@L["dongle|label"]</th>}<th>@L["k"]</th><th class="num">@L["ch"]</th><th class="num">rssi</th><th>crc</th>
+                    <th>pdu</th><th>@L["address"]</th><th>@L["info"]</th><th class="num">n</th></tr></thead>
                 <tbody>
                 @foreach (var row in _rows)
                 {
                     var c = row.Compact;
                     <tr class="@FrameView.RowClass(c) @(row.Frame.Seq == _selected?.Seq ? "sel" : "")" @onclick="() => Select(row.Frame)" @key="row.Frame.Seq">
                         <td class="num">@c["seq"]</td><td>@FrameView.Time(c)</td>@if (Studio.Engine.IsMulti) {<td class="dongle">@c["dongle"]</td>}<td>@c["k"]</td><td class="num">@c["ch"]</td>
-                        <td class="num">@c["rssi"]</td><td>@(c["crc"] is null ? "" : c["crc"]!.ToString() == "1" ? "ok" : "bad")</td>
+                        <td class="num">@c["rssi"]</td><td>@(c["crc"] is null ? "" : c["crc"]!.ToString() == "1" ? L["ok"] : L["bad"])</td>
                         <td>@FrameView.Text(c, "pdu")</td><td class="mono">@FrameView.Who(c)</td><td>@InfoText(row)</td><td class="num">@c["n"]</td>
                     </tr>
                 }
@@ -67,19 +67,19 @@
         </div>
         @if (_rows.Count == 0 && _scanned > 0)
         {
-            <div class="nomatch muted">no match in the newest @_scanned frames@(_olderUnexamined ? " (older frames are not examined; use get_frames or a recording)" : "")</div>
+            <div class="nomatch muted">@L["no match in the newest {0} frames", _scanned]@(_olderUnexamined ? " " + L["(older frames are not examined; use get_frames or a recording)"] : "")</div>
         }
-        <div class="muted">@_rows.Count matching frames shown (newest first, looked at the newest @_scanned frames), buffer seq @Studio.Engine.LastSeq@(_paused ? ", view paused" : "")</div>
+        <div class="muted">@L["{0} matching frames shown (newest first, looked at the newest {1} frames), buffer seq {2}", _rows.Count, _scanned, Studio.Engine.LastSeq]@(_paused ? ", " + L["view paused"] : "")</div>
     </div>
     <aside class="detail">
         @if (_selected is null)
         {
-            <span class="muted">Click a row to see its fields and bytes.</span>
+            <span class="muted">@L["Click a row to see its fields and bytes."]</span>
         }
         else
         {
             var full = _selected.ToJson(Frame.DetailFull, Frame.HexBytesMax);
-            <h3>Frame @_selected.Seq</h3>
+            <h3>@L["Frame {0}", _selected.Seq]</h3>
             @if (_tree is not null)
             {
                 <div class="summary">@_tree.Summary</div>
@@ -87,7 +87,7 @@
                 <FieldTree Tree="_tree" Selected="_node" OnSelect="SelectNode" />
             }
             <details open="@(_tree is null)">
-                <summary>Fields</summary>
+                <summary>@L["Fields"]</summary>
                 <dl>
                     @foreach (var (key, value) in full.Where(p => p.Key != "hex"))
                     {
@@ -97,10 +97,10 @@
             </details>
             @if (_tree is null && full["hex"] is { } hex)
             {
-                <h3>Bytes</h3>
+                <h3>@L["Bytes"]</h3>
                 <pre class="hex">@FrameView.HexDump(hex.ToString())</pre>
             }
-            <button @onclick='() => _filterToDevice(full)' disabled="@(FrameView.Who(full).Length == 0)">Filter to this device</button>
+            <button @onclick='() => _filterToDevice(full)' disabled="@(FrameView.Who(full).Length == 0)">@L["Filter to this device"]</button>
         }
     </aside>
 </div>
@@ -233,14 +233,14 @@
         {
             var result = DecodedExport.Write(Studio.Engine, Studio.Engine.Dissection!, SystemClock.Instance, "decoded", _exportFormat, _dfilter,
                 _filter, 0, 100_000, 200_000);
-            _exported = $"Exported {result["frames"]} frames to {result["file"]} in the recordings folder"
-                + (result["byte_limit_reached"]!.GetValue<bool>() ? " (size limit reached: the export stops there)" : "");
+            _exported = L["Exported {0} frames to {1} in the recordings folder", result["frames"]!, result["file"]!]
+                + (result["byte_limit_reached"]!.GetValue<bool>() ? " " + L["(size limit reached: the export stops there)"] : "");
             _error = null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _exported = null; // any failure (folder not writable, disk full, cancelled scan) is shown, it must not end the circuit
-            _error = "Export failed: " + ex.Message;
+            _error = L["Export failed: {0}", ex.Message];
         }
     }
 

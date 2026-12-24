@@ -11,7 +11,7 @@
 }
 <div class="setting @(dirty ? "dirty" : "")" data-key="@id">
     <label class="s-name" for="f-@id">
-        <span class="s-title"><Marked Text="@Field.Label" Terms="@Terms" /></span>
+        <span class="s-title"><Marked Text="@L[Field.Label]" Terms="@Terms" /></span>
         <code class="s-key"><Marked Text="@id" Terms="@Terms" /></code>
     </label>
     <div class="s-body">
@@ -26,7 +26,7 @@
                     <select id="f-@id" disabled="@locked" @onchange='e => Draft.Set(id, e.Value?.ToString() ?? "")'>
                         @foreach (var choice in Field.Choices!)
                         {
-                            <option value="@choice" selected="@(string.Equals(text, choice, StringComparison.OrdinalIgnoreCase))">@choice</option>
+                            <option value="@choice" selected="@(string.Equals(text, choice, StringComparison.OrdinalIgnoreCase))">@ChoiceLabel(choice)</option>
                         }
                     </select>
                     break;
@@ -36,16 +36,16 @@
             }
             @if (PathFields.TryGetValue(id, out var pathKind))
             {
-                <PathValue Path="@text" Label="@Field.Label" Kind="pathKind" Editable="@(!locked)" OnChosen="chosen => Draft.Set(id, chosen)" />
+                <PathValue Path="@text" Label="@L[Field.Label]" Kind="pathKind" Editable="@(!locked)" OnChosen="chosen => Draft.Set(id, chosen)" />
             }
         </div>
-        <p class="s-help muted"><Marked Text="@Field.Help" Terms="@Terms" />@(locked ? " Change it in the start command or the environment." : "")</p>
+        <p class="s-help muted"><Marked Text="@L[Field.Help]" Terms="@Terms" />@(locked ? " " + L["Change it in the start command or the environment."] : "")</p>
         <div class="s-chips">
-            @if (locked) { <span class="chip bad">set by command line or environment</span> }
-            @if (Field.Apply == ApplyMode.Restart) { <span class="chip warn">needs a restart</span> }
-            @if (view?.RestartPending == true && !locked) { <span class="chip warn">restart pending</span> }
-            @if (dirty) { <span class="chip changed">changed<span class="sr-only"> (not saved yet)</span></span> }
-            @if (Draft.ChangedElsewhere.TryGetValue(id, out var now)) { <span class="chip warn" role="note">changed elsewhere: now "@now"</span> }
+            @if (locked) { <span class="chip bad">@L["set by command line or environment"]</span> }
+            @if (Field.Apply == ApplyMode.Restart) { <span class="chip warn">@L["needs a restart"]</span> }
+            @if (view?.RestartPending == true && !locked) { <span class="chip warn">@L["restart pending"]</span> }
+            @if (dirty) { <span class="chip changed">@L["changed"]<span class="sr-only"> (@L["not saved yet"])</span></span> }
+            @if (Draft.ChangedElsewhere.TryGetValue(id, out var now)) { <span class="chip warn" role="note">@L["changed elsewhere: now \"{0}\"", now]</span> }
         </div>
     </div>
 </div>
@@ -59,6 +59,11 @@
         ["log.file"] = PathChoice.SaveFile,
         ["mqtt.cafile"] = PathChoice.File,
     };
+
+    // The caption of a choice: the language setting shows the languages by their own names, other choices are shown as they are.
+    private string ChoiceLabel(string choice) => Field.Id == "ui.language"
+        ? choice switch { "en" => "English", "de" => "Deutsch", _ => L["System (browser or operating system)"] }
+        : choice;
 
     /// <summary>The setting.</summary>
     [Parameter, EditorRequired] public SettingField Field { get; set; } = null!;

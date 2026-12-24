@@ -7,20 +7,19 @@
 <div id="block-firmware">
     @if (Studio.Firmware is null || _view is null)
     {
-        <p class="muted">Firmware update is not available in this session.</p>
+        <p class="muted">@L["Firmware update is not available in this session."]</p>
     }
     else
     {
-        <p class="muted">Shows the firmware each dongle runs. <b>Check for updates</b> asks GitHub (the program uses the network only when you press a button here,
-            or at start if you chose that above). Nothing is flashed without your confirmation.</p>
+        <p class="muted">@L["Shows the firmware each dongle runs."] <b>@L["Check for updates"]</b> @L["asks GitHub (the program uses the network only when you press a button here, or at start if you chose that above). Nothing is flashed without your confirmation."]</p>
         @if (_view.Dongles.Count == 0)
         {
-            <p class="muted">No dongle is configured or enabled.</p>
+            <p class="muted">@L["No dongle is configured or enabled."]</p>
         }
         else
         {
-            <table class="grid" aria-label="firmware of the dongles">
-                <thead><tr><th>dongle</th><th>port</th><th>installed</th><th>bootloader</th><th>newest</th><th>link</th><th></th></tr></thead>
+            <table class="grid" aria-label="@L["firmware of the dongles"]">
+                <thead><tr><th>@L["dongle|label"]</th><th>@L["port|label"]</th><th>@L["installed"]</th><th>@L["bootloader"]</th><th>@L["newest"]</th><th>@L["link"]</th><th></th></tr></thead>
                 <tbody>
                 @foreach (var d in _view.Dongles)
                 {
@@ -28,20 +27,20 @@
                     <tr @key="d.Id" data-dongle="@d.Id">
                         <td class="mono">@d.Id @(string.IsNullOrEmpty(d.Label) ? "" : $"({d.Label})")</td>
                         <td class="mono">@d.Port</td>
-                        <td class="mono">@(d.Version ?? "unknown")</td>
-                        <td>@(d.SupportsCommand ? "by command" : "press the button once")</td>
+                        <td class="mono">@(d.Version ?? L["unknown"])</td>
+                        <td>@(d.SupportsCommand ? L["by command"] : L["press the button once"])</td>
                         <td>
                             @if (Newest is { } newest)
                             {
                                 <span class="mono">@newest.Version</span>
-                                @if (IsNewer(newest.Version, d.Version)) { <span class="chip ok">update available</span> }
-                                else { <span class="chip">up to date</span> }
+                                @if (IsNewer(newest.Version, d.Version)) { <span class="chip ok">@L["update available"]</span> }
+                                else { <span class="chip">@L["up to date"]</span> }
                             }
-                            else { <span class="muted">not checked</span> }
+                            else { <span class="muted">@L["not checked"]</span> }
                         </td>
                         <td>@d.Link</td>
                         <td class="actions">
-                            <button type="button" @onclick="() => AskFlash(d.Id)" disabled="@(reason is not null)" title="@reason">Flash...</button>
+                            <button type="button" @onclick="() => AskFlash(d.Id)" disabled="@(reason is not null)" title="@reason">@L["Flash..."]</button>
                         </td>
                     </tr>
                 }
@@ -49,25 +48,25 @@
             </table>
         }
         <div class="toolbar">
-            <button type="button" class="primary" @onclick="Check" disabled="@_view.Busy">Check for updates</button>
-            <label class="btn">Use a local .uf2 file <input type="file" id="firmware-file" accept=".uf2" @onchange="Upload" disabled="@_view.Busy" aria-label="local firmware file" /></label>
+            <button type="button" class="primary" @onclick="Check" disabled="@_view.Busy">@L["Check for updates"]</button>
+            <label class="btn">@L["Use a local .uf2 file"] <input type="file" id="firmware-file" accept=".uf2" @onchange="Upload" disabled="@_view.Busy" aria-label="@L["local firmware file"]" /></label>
         </div>
         @if (_view.Check is { } check)
         {
             <p class="@(check.Releases.Count > 0 ? "info" : "error")" role="status" id="firmware-check">@check.Message @(check.Hint)</p>
             @if (check.Releases.Count > 0)
             {
-                <table class="grid" aria-label="firmware releases">
-                    <thead><tr><th>version</th><th></th><th></th></tr></thead>
+                <table class="grid" aria-label="@L["firmware releases"]">
+                    <thead><tr><th>@L["version"]</th><th></th><th></th></tr></thead>
                     <tbody>
                     @foreach (var r in check.Releases)
                     {
                         <tr @key="r.Version">
                             <td class="mono">@r.Version</td>
-                            <td>@if (r.Prerelease) { <span class="chip warn">pre-release</span> }</td>
+                            <td>@if (r.Prerelease) { <span class="chip warn">@L["pre-release"]</span> }</td>
                             <td>
-                                @if (r.Downloaded) { <span class="chip ok">downloaded and verified</span> }
-                                else { <button type="button" @onclick="() => Download(r.Version)" disabled="@_view.Busy">Download</button> }
+                                @if (r.Downloaded) { <span class="chip ok">@L["downloaded and verified"]</span> }
+                                else { <button type="button" @onclick="() => Download(r.Version)" disabled="@_view.Busy">@L["Download"]</button> }
                             </td>
                         </tr>
                     }
@@ -77,8 +76,8 @@
         }
         @if (_view.Packages.Count > 0)
         {
-            <table class="grid" aria-label="firmware files">
-                <thead><tr><th>file</th><th>source</th><th>SHA-256</th><th class="num">blocks</th><th>flash range</th></tr></thead>
+            <table class="grid" aria-label="@L["firmware files"]">
+                <thead><tr><th>@L["file"]</th><th>@L["source"]</th><th>SHA-256</th><th class="num">@L["blocks"]</th><th>@L["flash range"]</th></tr></thead>
                 <tbody>
                 @foreach (var p in _view.Packages)
                 {
@@ -89,7 +88,7 @@
                 }
                 </tbody>
             </table>
-            <p class="muted">Downloads are kept in <span class="mono">@_view.SavedFolder</span>. To flash by hand, copy the file to the UF2BOOT drive of the dongle.</p>
+            <p class="muted">@L["Downloads are kept in"] <span class="mono">@_view.SavedFolder</span>. @L["To flash by hand, copy the file to the UF2BOOT drive of the dongle."]</p>
         }
         @if (_askDongle is { } askId && _view.Dongles.FirstOrDefault(d => d.Id == askId) is { } target)
         {
@@ -139,34 +138,34 @@
     }
 
     // The outcome of a finished flash in plain words, or null while it runs. A late return of the dongle replaces the failure.
-    private static ResultBanner? BannerOf(FirmwareRunView run)
+    private ResultBanner? BannerOf(FirmwareRunView run)
     {
         if (run.Running)
         {
             return null;
         }
 
-        var was = run.OldVersion is null ? "" : $" (was {run.OldVersion})";
+        var was = run.OldVersion is null ? "" : " " + L["(was {0})", run.OldVersion];
         if (run.Result is { } result)
         {
-            was = result.OldVersion is null ? "" : $" (was {result.OldVersion})";
-            var saved = result.RecordingStopped ? " The recording that was running has been saved and is not restarted." : "";
+            was = result.OldVersion is null ? "" : " " + L["(was {0})", result.OldVersion];
+            var saved = result.RecordingStopped ? " " + L["The recording that was running has been saved and is not restarted."] : "";
             return result.VersionVerified
-                ? new(true, $"Update successful: dongle {run.DongleId} now runs firmware {result.NewVersion}{was}.", "The version was checked." + saved)
-                : new(true, $"Update finished: dongle {run.DongleId} reports firmware {result.NewVersion}{was}.", "The version of a local file cannot be compared with an expected one." + saved);
+                ? new(true, L["Update successful: dongle {0} now runs firmware {1}{2}.", run.DongleId, result.NewVersion!, was], L["The version was checked."] + saved)
+                : new(true, L["Update finished: dongle {0} reports firmware {1}{2}.", run.DongleId, result.NewVersion!, was], L["The version of a local file cannot be compared with an expected one."] + saved);
         }
 
         if (run.Late is { } late)
         {
             return late.Matches
-                ? new(true, $"Update successful: dongle {run.DongleId} came back after replugging and now runs firmware {late.NewVersion}{was}.",
-                    run.ExpectedVersion is null ? "The version of a local file cannot be compared with an expected one." : "The version was checked.")
-                : new(false, $"Dongle {run.DongleId} came back and runs firmware {late.NewVersion}, " + (run.ExpectedVersion is null ? "the same as before" : $"not the expected {run.ExpectedVersion}") + ": the update did not take effect.",
-                    "Flash again. If it persists, copy the file to the UF2BOOT drive by hand.");
+                ? new(true, L["Update successful: dongle {0} came back after replugging and now runs firmware {1}{2}.", run.DongleId, late.NewVersion!, was],
+                    run.ExpectedVersion is null ? L["The version of a local file cannot be compared with an expected one."] : L["The version was checked."])
+                : new(false, L["Dongle {0} came back and runs firmware {1}, {2}: the update did not take effect.", run.DongleId, late.NewVersion!, run.ExpectedVersion is null ? L["the same as before"] : L["not the expected {0}", run.ExpectedVersion!]],
+                    L["Flash again. If it persists, copy the file to the UF2BOOT drive by hand."]);
         }
 
         return run.Failure is { } failure
-            ? new(false, "Update failed: " + failure.Message, failure.Hint + (failure.Code == FirmwareError.NoReturn ? " If the dongle shows up later, this result updates by itself." : ""))
+            ? new(false, L["Update failed: {0}", failure.Message], failure.Hint + (failure.Code == FirmwareError.NoReturn ? " " + L["If the dongle shows up later, this result updates by itself."] : ""))
             : null;
     }
 
@@ -212,9 +211,9 @@
 
     // Why "Flash..." is disabled, or null.
     private string? FlashBlockedReason(FirmwareDongleView d) =>
-        _view!.Busy ? "Another firmware operation is running."
-        : d.Link != "connected" ? "The dongle is not connected."
-        : _view.Packages.Count == 0 ? "Download a release or choose a local .uf2 file first."
+        _view!.Busy ? L["Another firmware operation is running."].Value
+        : d.Link != "connected" ? L["The dongle is not connected."].Value
+        : _view.Packages.Count == 0 ? L["Download a release or choose a local .uf2 file first."].Value
         : null;
 
     private void Say(FirmwareOutcome outcome)
@@ -251,7 +250,7 @@
 
         if (pick.Size > FirmwareLimits.MaxImageBytes)
         {
-            Say(new FirmwareOutcome(false, "The file is larger than 1 MiB.", "Nothing was written. Use a .uf2 file made for this dongle."));
+            Say(new FirmwareOutcome(false, L["The file is larger than 1 MiB."], L["Nothing was written. Use a .uf2 file made for this dongle."]));
             await JS.InvokeVoidAsync("studio.clearFile", "firmware-file");
             return;
         }
@@ -288,10 +287,10 @@
     private bool PastPointOfNoReturn(FirmwareRunView run) => run.Steps.Any(s => s.Step >= FlashStep.Copying);
 
     // The second step: what will happen, then the real button.
-    private RenderFragment Confirm(FirmwareDongleView d) => @<div class="card" id="firmware-confirm" role="group" aria-label="confirm flashing">
-        <h4>Flash dongle @d.Id</h4>
-        <label>Firmware file
-            <select @bind="_packageId" aria-label="firmware file to flash">
+    private RenderFragment Confirm(FirmwareDongleView d) => @<div class="card" id="firmware-confirm" role="group" aria-label="@L["confirm flashing"]">
+        <h4>@L["Flash dongle {0}", d.Id]</h4>
+        <label>@L["Firmware file"]
+            <select @bind="_packageId" aria-label="@L["firmware file to flash"]">
                 @foreach (var p in _view!.Packages)
                 {
                     <option value="@p.Id">@(p.Version ?? p.FileName) (@p.Source)</option>
@@ -299,24 +298,24 @@
             </select>
         </label>
         <ul>
-            <li>The running recording, if there is one, is stopped and saved first (it is not restarted).</li>
-            <li>The capture of dongle @d.Id stops. The other dongles keep capturing.</li>
-            <li>@(d.SupportsCommand ? "The dongle is asked to enter its bootloader by command." : "You will be asked to press the button on the dongle once.")</li>
-            <li>The dongle is unavailable for about a minute and then continues as before (configuration and capture are restored).</li>
-            <li>Nothing is written unless the file, its checksum and the drive are the right ones. The bootloader itself is never touched.</li>
+            <li>@L["The running recording, if there is one, is stopped and saved first (it is not restarted)."]</li>
+            <li>@L["The capture of dongle {0} stops. The other dongles keep capturing.", d.Id]</li>
+            <li>@(d.SupportsCommand ? L["The dongle is asked to enter its bootloader by command."] : L["You will be asked to press the button on the dongle once."])</li>
+            <li>@L["The dongle is unavailable for about a minute and then continues as before (configuration and capture are restored)."]</li>
+            <li>@L["Nothing is written unless the file, its checksum and the drive are the right ones. The bootloader itself is never touched."]</li>
         </ul>
         <div class="toolbar">
-            <button type="button" class="primary" @onclick="StartFlash" disabled="@(_packageId is null || _view.Busy)">Flash now</button>
-            <button type="button" @onclick="() => _askDongle = null">Cancel</button>
+            <button type="button" class="primary" @onclick="StartFlash" disabled="@(_packageId is null || _view.Busy)">@L["Flash now"]</button>
+            <button type="button" @onclick="() => _askDongle = null">@L["Cancel"]</button>
         </div>
     </div>;
 
-    private RenderFragment Progress(FirmwareRunView run) => @<div class="card" id="firmware-run" role="group" aria-label="flash progress">
-        <h4>@(run.Running ? "Flashing dongle " + run.DongleId + "..." : "Last flash of dongle " + run.DongleId)</h4>
+    private RenderFragment Progress(FirmwareRunView run) => @<div class="card" id="firmware-run" role="group" aria-label="@L["flash progress"]">
+        <h4>@(run.Running ? L["Flashing dongle {0}...", run.DongleId] : L["Last flash of dongle {0}", run.DongleId])</h4>
         @if (_banner is { } banner && banner.Key != _dismissedKey)
         {
             <div class="flash-banner @(banner.Ok ? "ok" : "bad")" id="firmware-result" role="@(banner.Ok ? "status" : "alert")">
-                <button type="button" class="dismiss" aria-label="dismiss the result" @onclick="() => _dismissedKey = banner.Key">Dismiss</button>
+                <button type="button" class="dismiss" aria-label="@L["dismiss the result"]" @onclick="() => _dismissedKey = banner.Key">@L["Dismiss"]</button>
                 <strong>@banner.Title</strong>
                 <p>@banner.Detail</p>
             </div>
@@ -329,8 +328,8 @@
         </ol>
         @if (run.Running)
         {
-            <p class="muted">Please wait. Do not unplug the dongle@(run.Current == FlashStep.WaitingForButton ? " except to press its button" : "").</p>
-            <button type="button" @onclick="Studio.Firmware!.CancelFlash" disabled="@PastPointOfNoReturn(run)">Cancel</button>
+            <p class="muted">@(run.Current == FlashStep.WaitingForButton ? L["Please wait. Do not unplug the dongle except to press its button."] : L["Please wait. Do not unplug the dongle."])</p>
+            <button type="button" @onclick="Studio.Firmware!.CancelFlash" disabled="@PastPointOfNoReturn(run)">@L["Cancel"]</button>
         }
     </div>;
 }

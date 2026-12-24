@@ -170,7 +170,10 @@ public static class SettingsLoader
         .Add("prereleases", Kind.Bool, (s, v) => s.Prereleases = v.GetValue<bool>())
         .Add("check_on_start", Kind.Bool, (s, v) => s.CheckOnStart = v.GetValue<bool>());
 
-    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web", "dissect", "firmware"];
+    private static readonly Section<UiSettings> UiSection = new Section<UiSettings>("ui")
+        .Add("language", Kind.Str, (s, v) => s.Language = Text(v).Trim().ToLowerInvariant());
+
+    private static readonly string[] SectionNames = ["sniffer", "mcp", "mqtt", "log", "web", "dissect", "firmware", "ui"];
 
     /// <summary>
     /// First existing config file of the lookup chain, or null.
@@ -295,6 +298,11 @@ public static class SettingsLoader
         if (!LogLevels.Contains(log.Level.ToUpperInvariant()))
         {
             throw new ConfigFileException($"[log] level must be one of {string.Join(", ", LogLevels)}");
+        }
+
+        if (!UiLanguage.IsValid(settings.Ui.Language))
+        {
+            throw new ConfigFileException($"[ui] language must be one of {string.Join(", ", UiLanguage.Values)}");
         }
 
         foreach (var (name, value) in new[]
@@ -554,6 +562,7 @@ public static class SettingsLoader
             Web = Apply(WebSection, Table("web"), []),
             Dissect = Apply(DissectSection, Table("dissect"), []),
             Firmware = Apply(FirmwareSection, Table("firmware"), []),
+            Ui = Apply(UiSection, Table("ui"), []),
             DataDir = dataDir,
             ConfigFile = path is null ? null : Path.GetFullPath(path),
         };
@@ -585,7 +594,7 @@ public static class SettingsLoader
     {
         ["sniffer"] = SnifferSection.Keys.Keys, ["mcp"] = McpSection.Keys.Keys, ["mqtt"] = MqttSection.Keys.Keys,
         ["log"] = LogSection.Keys.Keys, ["web"] = WebSection.Keys.Keys, ["dissect"] = DissectSection.Keys.Keys,
-        ["firmware"] = FirmwareSection.Keys.Keys,
+        ["firmware"] = FirmwareSection.Keys.Keys, ["ui"] = UiSection.Keys.Keys,
     };
 
     /// <summary>

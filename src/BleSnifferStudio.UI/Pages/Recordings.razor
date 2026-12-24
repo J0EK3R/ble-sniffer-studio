@@ -1,55 +1,54 @@
 @page "/recordings"
 @using BleSnifferStudio.Storage
 @inherits StudioComponent
-<h2>Recordings</h2>
+<h2>@L["Recordings"]</h2>
 
 <div class="cards">
     <div class="card">
-        <h3>Live recording</h3>
+        <h3>@L["Live recording"]</h3>
         @if (_recording is { } rec && rec["active"]?.GetValue<bool>() == true)
         {
-            <p>Recording to <span class="mono">@rec["name"]</span><br />@rec["frames"] frames, @rec["bytes"] bytes</p>
-            <button class="primary" @onclick="StopRecording">Stop recording</button>
+            <p>@L["Recording to"] <span class="mono">@rec["name"]</span><br />@L["{0} frames, {1} bytes", rec["frames"]!, rec["bytes"]!]</p>
+            <button class="primary" @onclick="StopRecording">@L["Stop recording"]</button>
         }
         else
         {
             <div class="toolbar">
-                <label class="field">name<input class="w-md" @bind="_name" @bind:event="oninput" /></label>
-                <label class="field">format<select @bind="_format"><option value="pcapng">pcapng</option><option value="pcap">pcap</option></select></label>
+                <label class="field">@L["name"]<input class="w-md" @bind="_name" @bind:event="oninput" /></label>
+                <label class="field">@L["format"]<select @bind="_format"><option value="pcapng">pcapng</option><option value="pcap">pcap</option></select></label>
                 @if (Studio.Engine.IsMulti)
                 {
-                    <label class="field">dongle
-                        <select @bind="_dongle" aria-label="record dongle">
-                            <option value="">all dongles</option>
+                    <label class="field">@L["dongle|label"]
+                        <select @bind="_dongle" aria-label="@L["record dongle"]">
+                            <option value="">@L["all dongles"]</option>
                             @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
                         </select>
                     </label>
                 }
-                <button class="primary" @onclick="StartRecording" disabled="@string.IsNullOrWhiteSpace(_name)">Start recording</button>
+                <button class="primary" @onclick="StartRecording" disabled="@string.IsNullOrWhiteSpace(_name)">@L["Start recording"]</button>
             </div>
         }
         @if (Studio.Engine.IsMulti)
         {
-            <p class="muted">All dongles: a pcapng file gets one interface per dongle and kind (Wireshark shows the dongle). Classic pcap holds one
-                link type, so it needs one named dongle.</p>
+            <p class="muted">@L["All dongles: a pcapng file gets one interface per dongle and kind (Wireshark shows the dongle). Classic pcap holds one link type, so it needs one named dongle."]</p>
         }
     </div>
     <div class="card">
-        <h3>Save the buffer</h3>
-        <p class="muted">Writes the frames still in the ring buffer (all of them) to a file. One link type per file: choose the kind.</p>
+        <h3>@L["Save the buffer"]</h3>
+        <p class="muted">@L["Writes the frames still in the ring buffer (all of them) to a file. One link type per file: choose the kind."]</p>
         <div class="toolbar">
-            <label class="field">name<input class="w-md" @bind="_saveName" @bind:event="oninput" /></label>
+            <label class="field">@L["name"]<input class="w-md" @bind="_saveName" @bind:event="oninput" /></label>
             @if (Studio.Engine.IsMulti)
             {
-                <label class="field">dongle
-                    <select @bind="_saveDongle" aria-label="save dongle">
-                        <option value="">all dongles</option>
+                <label class="field">@L["dongle|label"]
+                    <select @bind="_saveDongle" aria-label="@L["save dongle"]">
+                        <option value="">@L["all dongles"]</option>
                         @foreach (var id in Studio.Engine.DongleIds) { <option value="@id">@id</option> }
                     </select>
                 </label>
             }
-            <label class="field">kind<select @bind="_saveKind"><option value="ble">ble</option><option value="xn">xn</option></select></label>
-            <button @onclick="SaveBuffer" disabled="@string.IsNullOrWhiteSpace(_saveName)">Save</button>
+            <label class="field">@L["kind"]<select @bind="_saveKind"><option value="ble">ble</option><option value="xn">xn</option></select></label>
+            <button @onclick="SaveBuffer" disabled="@string.IsNullOrWhiteSpace(_saveName)">@L["Save"]</button>
         </div>
     </div>
 </div>
@@ -57,10 +56,10 @@
 @if (_error is not null) { <div class="error">@_error</div> }
 @if (_message is not null) { <div class="info">@_message</div> }
 
-<h3>Files in @Studio.Info.RecordDir <PathValue Path="@Studio.Info.RecordDir" Label="recordings folder" /></h3>
+<h3>@L["Files in"] @Studio.Info.RecordDir <PathValue Path="@Studio.Info.RecordDir" Label="@L["recordings folder"]" /></h3>
 <div class="tablewrap" style="max-height:none">
     <table class="grid">
-        <thead><tr><th>file</th><th class="num">size</th><th>modified</th><th></th></tr></thead>
+        <thead><tr><th>@L["file"]</th><th class="num">@L["size"]</th><th>@L["modified"]</th><th></th></tr></thead>
         <tbody>
         @foreach (var f in _files)
         {
@@ -69,18 +68,18 @@
                     @if (Studio.Files is not null)
                     {
                         var file = f["file"]!.ToString();
-                        <button @onclick="() => ShowInFolder(file)">Show in folder</button>
+                        <button @onclick="() => ShowInFolder(file)">@L["Show in folder"]</button>
                     }
                     else if (Studio.Info.McpUrl is not null)
                     {
-                        <a class="btn" href="download/@Uri.EscapeDataString(f["file"]!.ToString())" download>Download</a>
+                        <a class="btn" href="download/@Uri.EscapeDataString(f["file"]!.ToString())" download>@L["Download"]</a>
                     }
                 </td></tr>
         }
         </tbody>
     </table>
 </div>
-<p class="muted">Open the files in Wireshark (File, Open). pcapng files carry the markers as packet comments.</p>
+<p class="muted">@L["Open the files in Wireshark (File, Open). pcapng files carry the markers as packet comments."]</p>
 
 @code {
     private List<JsonObject> _files = [];
@@ -127,9 +126,9 @@
     }
 
     // Operator friendly text of a record_start / record_stop / save_pcap answer.
-    private static string Describe(JsonObject result) => result["file"] is { } file
-        ? $"Wrote {result["frames"]} frames ({result["bytes"]} bytes) to {file}"
-        : $"Recording to {result["name"] ?? result["path"]}";
+    private string Describe(JsonObject result) => result["file"] is { } file
+        ? L["Wrote {0} frames ({1} bytes) to {2}", result["frames"]!, result["bytes"]!, file!].Value
+        : L["Recording to {0}", (result["name"] ?? result["path"])!].Value;
 
     private void ShowInFolder(string file) => Studio.Files!.ShowInFolder(Path.Combine(Studio.Info.RecordDir, file));
 
