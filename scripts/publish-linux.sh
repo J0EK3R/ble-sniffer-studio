@@ -36,7 +36,7 @@ done
 mkdir -p "$stage/cli/packaging"
 cp "$root/LICENSE" "$root/packaging/THIRD-PARTY-NOTICES.txt" "$root/packaging/LICENSE-Apache-2.0.txt" "$stage/cli/"
 cp "$root/scripts/install-linux.sh" "$stage/cli/install-linux.sh"
-cp "$root/packaging/linux/ble-sniffer-studio.service" "$root/packaging/linux/99-ble-sniffer.rules" "$stage/cli/packaging/"
+cp "$root/packaging/linux/ble-sniffer-studio.service" "$root/packaging/linux/99-ble-sniffer.rules" "$root/packaging/linux/99-uf2boot-automount.rules" "$stage/cli/packaging/"
 cp "$root/docs/raspberry-pi.md" "$stage/cli/README-raspberry-pi.md"
 tar -C "$stage/cli" -czf "$out/ble-sniffer-studio-cli-linux-$arch.tar.gz" .
 echo "wrote $out/ble-sniffer-studio-cli-linux-$arch.tar.gz"

@@ -281,6 +281,9 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
         }
     }
 
+    // ", or copy <saved file> to it by hand" (empty when no copy of the file is kept).
+    private static string CopyByHand(FirmwarePackage package) => package.SavedPath is { } path ? $", or copy {path} to it by hand" : "";
+
     // The background half of a flash; whatever happens, the lock is released and the result is recorded.
     private async Task RunFlashAsync(DongleUnit unit, FirmwarePackage package, RunState state, CancellationTokenSource cts)
     {
@@ -297,9 +300,12 @@ public sealed class FirmwareService(Settings settings, SnifferEngine engine, IRe
         }
         catch (FirmwareException ex)
         {
-            var hint = ex.Code == FirmwareError.NoDrive && !OperatingSystem.IsWindows()
-                ? ex.Hint + " On this system the drive must be mounted by the desktop" + (package.SavedPath is { } path ? $", or copy {path} to it by hand." : ".")
-                : ex.Hint;
+            var hint = ex.Hint + (OperatingSystem.IsWindows() ? "" : ex.Code switch
+            {
+                FirmwareError.NoDrive => " On this system the drive must be mounted by the desktop" + CopyByHand(package) + ".",
+                FirmwareError.DriveNotMounted => package.SavedPath is { } saved ? $" Or copy {saved} to the drive by hand." : "",
+                _ => "",
+            });
             lock (_lock)
             {
                 state.Failure = new FirmwareFailureView(ex.Code, ex.Message, hint);

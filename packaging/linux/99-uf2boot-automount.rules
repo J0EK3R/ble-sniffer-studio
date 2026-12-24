@@ -1,0 +1,6 @@
+# ble-sniffer-studio automount
+# Mounts the UF2 bootloader drive of the dongle (volume label UF2BOOT) for the service user, so that the firmware update of the
+# headless ble-sniffer-studio finds it below /media/@USER@/UF2BOOT (the studio scans /media/<user>/<volume>).
+# install-linux.sh replaces @USER@ and @GROUP@ with the service user; it removes this file again on --uninstall (only while the
+# first line above is still there). Skip it with --no-automount (desktops mount the drive themselves).
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="UF2BOOT", ENV{ID_FS_TYPE}=="vfat", RUN+="/usr/bin/systemd-mount --no-block --collect --options=uid=@USER@,gid=@GROUP@,umask=0022,flush $env{DEVNAME} /media/@USER@/UF2BOOT"

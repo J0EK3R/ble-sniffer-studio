@@ -33,11 +33,12 @@ The Firmware page shows which firmware each dongle runs, looks for a newer relea
 | Could not reach GitHub | Check the connection or use a local .uf2 file. |
 | The downloaded file does not match the release | Nothing was written. Try again. |
 | A UF2BOOT drive is already present | Another dongle is in its bootloader: finish or unplug it first. |
+| The dongle is in its bootloader, but the UF2BOOT drive is not mounted | Linux without a desktop: mount the UF2BOOT drive (the headless install does it with its automount rule), then press Retry. No button press is needed. |
 | The UF2BOOT drive did not appear | Press the button on the dongle once, check the USB cable, flash again. |
 | The drive is not the nRF52840 MDK USB Dongle | Unplug other boards and flash again. |
 | Copying to the drive failed | The dongle is still in the bootloader and cannot be damaged. Flash again, or copy the saved file by hand. |
 | The drive disappeared during the copy | Replug the dongle, press the button and flash again. |
-| The dongle did not come back | Unplug and replug it. If a UF2BOOT drive shows up, flash again. In a virtual machine the likely cause is a USB pass-through by vendor/product id (the bootloader uses another id than the firmware): pass the dongle through by USB port. |
+| The dongle did not come back | Unplug and replug it. If a UF2BOOT drive shows up instead, flash again. If you used the button and the studio runs in a virtual machine, a likely cause is a USB pass-through by vendor/product id (the bootloader uses another id than the firmware): pass the dongle through by USB port. |
 | The dongle reports another version | Flash again; if it persists, copy the file by hand and report it. |
 
 ## Good to know

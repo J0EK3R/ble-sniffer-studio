@@ -32,14 +32,33 @@ public static class FirmwareLimits
     public const string Board = "nrf52840_mdk_usb_dongle";
 
     /// <summary>
-    /// The <c>Model:</c> line of the bootloader of this dongle (also used for a local file, which has no manifest).
+    /// The <c>Model:</c> line of the primary bootloader identity (UF2 bootloader 0.2.13).
     /// </summary>
     public const string BootloaderModel = "nRF52840 MDK USB Dongle";
 
     /// <summary>
-    /// The <c>Board-ID:</c> line of the bootloader of this dongle.
+    /// The <c>Board-ID:</c> line of the primary bootloader identity (UF2 bootloader 0.2.13).
     /// </summary>
     public const string BootloaderBoardId = "nRF52840-Dongle-v1";
+
+    /// <summary>
+    /// The <c>Model:</c> line of the second bootloader identity (UF2 bootloader 0.7.1).
+    /// </summary>
+    public const string BootloaderModel071 = "Makerdiary nRF52840 MDK USB Dongle";
+
+    /// <summary>
+    /// The <c>Board-ID:</c> line of the second bootloader identity (UF2 bootloader 0.7.1).
+    /// </summary>
+    public const string BootloaderBoardId071 = "nRF52840-MDK-USB-DONGLE";
+
+    /// <summary>
+    /// The bootloader identities this studio always accepts (also for a local file, which has no manifest); a manifest may add more.
+    /// </summary>
+    public static IReadOnlyList<BootloaderIdentity> KnownBootloaders { get; } =
+    [
+        new(BootloaderModel, BootloaderBoardId),
+        new(BootloaderModel071, BootloaderBoardId071),
+    ];
 
     /// <summary>
     /// Repository the releases come from.

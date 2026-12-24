@@ -37,10 +37,35 @@ Every activity log line of a failure names the step at which the flash ended.
 | The file is a UF2 for this dongle | 512 byte blocks, magic numbers, flag, family id `0xADA52840`, numbering, payload at most 256 bytes at 256 byte aligned addresses |
 | It cannot touch the bootloader | every block lies in `0x1000` .. `0xAD000` (the Nordic MBR below and the bootloader above are never written); the range of the image equals the one in the manifest |
 | This studio may flash it | `min_studio` of the manifest |
-| The target drive is the dongle's | `INFO_UF2.TXT` of the drive names the model and board id of the manifest; exactly one such drive appeared after the dongle was asked to enter its bootloader; no drive of this model was mounted before |
+| The target drive is the dongle's | `INFO_UF2.TXT` of the drive names one of the accepted bootloader identities (table below, compared exactly on both lines); exactly one new drive appeared after the dongle was asked to enter its bootloader; no drive of an accepted identity was mounted before |
 | Nothing else is going on | one firmware operation at a time (server side), one dongle at a time |
 
 The label of the drive (UF2BOOT) is not trusted, only `INFO_UF2.TXT` is.
+
+### Accepted bootloader identities
+
+Dongles ship with different UF2 bootloaders. The studio accepts the union of: its built-in identities, the primary pair of the release
+manifest (`bootloader.model` / `bootloader.board_id`) and the optional list `bootloader.accepted` of the manifest (duplicates are fine).
+
+| Bootloader | `Model:` | `Board-ID:` |
+|---|---|---|
+| 0.2.13 (primary) | `nRF52840 MDK USB Dongle` | `nRF52840-Dongle-v1` |
+| 0.7.1 | `Makerdiary nRF52840 MDK USB Dongle` | `nRF52840-MDK-USB-DONGLE` |
+
+Manifest form (schema stays 1; older studios ignore `accepted` and read the primary pair, so the primary must stay the 0.2.13 pair):
+
+```json
+"bootloader": {
+  "model": "nRF52840 MDK USB Dongle",
+  "board_id": "nRF52840-Dongle-v1",
+  "accepted": [
+    { "model": "Makerdiary nRF52840 MDK USB Dongle", "board_id": "nRF52840-MDK-USB-DONGLE" }
+  ]
+}
+```
+
+At most 8 entries, each with a non-empty `model` and `board_id`; a malformed entry makes the whole manifest invalid. A drive with any other
+identity is refused ("The drive 'X / Y' is not the nRF52840 MDK USB Dongle"). The address range `0x1000` .. `0xAD000` is the same for both.
 
 ## What happens to the capture
 
@@ -60,11 +85,12 @@ dongle continues as before. If a flash fails, the port of the dongle is taken ag
 | The dongle is not connected. | Connect it first (Dongles page). |
 | A UF2BOOT drive is already present. | Another dongle is in its bootloader: finish or unplug it first. |
 | The dongle refused the bootloader command. | The guided step follows: press the button once. |
+| The dongle is in its bootloader, but the UF2BOOT drive is not mounted. | Linux only: the bootloader is visible to the system (label `UF2BOOT` or USB id `2886:f00f`), but nothing mounted it. Install the automount rule (`install-linux.sh` does by default) or mount it for the service user, then Retry. No button press is asked for. |
 | The UF2BOOT drive did not appear. | Press the button once (LED green), check the cable, flash again. (A dongle that ignored the command and restarted also ends up here: the page then asks for the button.) |
 | The drive is not the nRF52840 MDK USB Dongle / more than one drive appeared | Unplug the other devices and flash again. |
 | Copying to the drive failed | The dongle is still in the bootloader and cannot be damaged. Retry, or copy the saved file by hand. |
 | The drive disappeared during the copy | Replug the dongle, press the button and flash again. The bootloader is never overwritten. |
-| The dongle did not come back within 30 s | Unplug and replug. If a UF2BOOT drive shows up, copy the file again. In a virtual machine the likely cause is a USB pass-through by vendor/product id (the bootloader uses another id than the firmware): pass the dongle through by USB port. |
+| The dongle did not come back within 30 s | Unplug and replug; the program connects by itself. If a UF2BOOT drive shows up instead, copy the file again. After a flash that was started by command this is a known behaviour of firmware 2.2.x. If the button was used: in a virtual machine a likely cause is a USB pass-through by vendor/product id (the bootloader uses another id than the firmware): pass the dongle through by USB port. |
 | The dongle reports X instead of Y after flashing | Flash again; if it persists, copy the file by hand and report it. |
 
 A copy error that arrives when the drive vanishes after the whole file was written counts as success (the bootloader restarts by itself once
@@ -89,7 +115,8 @@ the last block is in); the version check then decides.
 | | |
 |---|---|
 | Windows (app and CLI) | the drive appears by itself; this is the tested target (see the [checklist](windows-checklist.md), section 11) |
-| Linux, macOS (desktop app or CLI) | the program never mounts anything. If your desktop mounts the UF2BOOT drive (`/media/<user>/...`, `/run/media/<user>/...`, `/Volumes/...`) the flash works like on Windows. Otherwise check and download work, the page shows the saved file and the sequence ends with "The UF2BOOT drive did not appear"; copy the saved file to the drive by hand. A headless Raspberry Pi has no automount: mount the drive below `/media` yourself ([raspberry-pi.md](raspberry-pi.md)). Untested on real Linux / macOS machines |
+| Linux, macOS (desktop app or CLI) | the program never mounts anything itself. If your desktop mounts the UF2BOOT drive (`/media/<user>/...`, `/run/media/<user>/...`, `/Volumes/...`) the flash works like on Windows. Otherwise check and download work, the page shows the saved file and the sequence ends with "The UF2BOOT drive did not appear" (or, on Linux, "...is in its bootloader, but the UF2BOOT drive is not mounted"); copy the saved file to the drive by hand. |
+| Headless Linux (Raspberry Pi service) | `install-linux.sh` installs the udev rule `99-uf2boot-automount.rules`, which mounts the UF2BOOT drive for the service user below `/media/ble-sniffer/UF2BOOT`; `--no-automount` skips it ([raspberry-pi.md](raspberry-pi.md)). Hand copy stays the fallback |
 
 ## Settings
 

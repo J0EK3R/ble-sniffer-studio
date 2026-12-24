@@ -34,7 +34,7 @@ can grab the port for a few seconds: the udev rule of the [headless package](ras
 | Show in file manager | `xdg-open` on the folder (a file opens its folder; selecting the file is not portable) |
 | Choose file / folder / save | native GTK dialogs |
 | Copy to clipboard | `wl-copy` (Wayland), `xclip` or `xsel` (X11); install one of them. Without a tool the UI shows the text to copy by hand |
-| UF2 drive of the firmware update | found if your desktop mounts it below `/media/<user>` or `/run/media/<user>`; otherwise copy the file by hand ([firmware-update.md](firmware-update.md)) |
+| UF2 drive of the firmware update | found if your desktop mounts it below `/media/<user>` or `/run/media/<user>`; otherwise copy the file by hand ([firmware-update.md](firmware-update.md)); the headless package ships an automount rule ([raspberry-pi.md](raspberry-pi.md)) |
 
 ## Blank window on Ubuntu 24.04 (AppArmor and user namespaces)
 

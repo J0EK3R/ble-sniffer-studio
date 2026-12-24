@@ -33,11 +33,12 @@ Die Seite Firmware zeigt, welche Firmware jeder Dongle hat, sucht auf Wunsch bei
 | Could not reach GitHub | Verbindung prüfen oder eine lokale .uf2-Datei benutzen. |
 | The downloaded file does not match the release | Es wurde nichts geschrieben. Noch einmal versuchen. |
 | A UF2BOOT drive is already present | Ein anderer Dongle ist im Bootloader: erst beenden oder abziehen. |
+| The dongle is in its bootloader, but the UF2BOOT drive is not mounted | Nur Linux ohne Desktop: das UF2BOOT-Laufwerk einbinden (die Headless-Installation macht das mit ihrer Automount-Regel), dann Wiederholen. Ein Knopfdruck ist nicht nötig. |
 | The UF2BOOT drive did not appear | Einmal den Knopf am Dongle drücken, USB-Kabel prüfen, erneut flashen. |
 | The drive is not the nRF52840 MDK USB Dongle | Andere Boards abziehen und erneut flashen. |
 | Copying to the drive failed | Der Dongle ist noch im Bootloader und kann nicht beschädigt werden. Erneut flashen oder die gespeicherte Datei von Hand kopieren. |
 | The drive disappeared during the copy | Dongle neu einstecken, Knopf drücken und erneut flashen. |
-| The dongle did not come back | Abziehen und neu einstecken. Erscheint ein UF2BOOT-Laufwerk, erneut flashen. In einer virtuellen Maschine ist die wahrscheinliche Ursache eine USB-Weiterleitung per Hersteller-/Produkt-ID (der Bootloader nutzt eine andere ID als die Firmware): den Dongle per USB-Port weiterleiten. |
+| The dongle did not come back | Abziehen und neu einstecken. Erscheint stattdessen ein UF2BOOT-Laufwerk, erneut flashen. In einer virtuellen Maschine ist die wahrscheinliche Ursache eine USB-Weiterleitung per Hersteller-/Produkt-ID (der Bootloader nutzt eine andere ID als die Firmware): den Dongle per USB-Port weiterleiten. |
 | Der Dongle meldet eine andere Version | Erneut flashen; bleibt es dabei, die Datei von Hand kopieren und den Fehler melden. |
 
 ## Gut zu wissen

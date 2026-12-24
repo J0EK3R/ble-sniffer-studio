@@ -5,7 +5,8 @@
 // Board-ID lines. Looking at a drive can block for seconds (a sleeping card reader), so every probe runs on the thread pool
 // with a time limit.
 //
-// The studio never mounts anything: on Linux and macOS only drives that the desktop has mounted are seen.
+// The studio never mounts anything: on Linux and macOS only drives that are already mounted are seen (the desktop does it, or on a
+// headless Linux the automount rule of install-linux.sh). BootloaderVisibleAsync tells a bootloader that is there but not mounted.
 
 namespace BleSnifferStudio.Firmware;
 
@@ -19,16 +20,32 @@ public sealed class Uf2BootDrives : IBootDriveLocator
     /// </summary>
     public const string InfoFile = "INFO_UF2.TXT";
 
+    /// <summary>
+    /// USB vendor id (hex text, as sysfs shows it) of the UF2 bootloader of the dongle.
+    /// </summary>
+    public const string BootloaderVendorId = "2886";
+
+    /// <summary>
+    /// USB product id (hex text, as sysfs shows it) of the UF2 bootloader of the dongle.
+    /// </summary>
+    public const string BootloaderProductId = "f00f";
+
     private readonly Func<IEnumerable<string>> _roots;
     private readonly TimeSpan _probeLimit;
+    private readonly string _byLabelPath;
+    private readonly string _usbDevicesDir;
 
     /// <summary>
     /// Creates the locator.
     /// </summary>
     /// <param name="roots">The directories to look at (a test passes temporary directories); null = the drives of this computer.</param>
     /// <param name="probeLimit">Longest time one directory may take; null = 3 seconds.</param>
-    public Uf2BootDrives(Func<IEnumerable<string>>? roots = null, TimeSpan? probeLimit = null)
+    /// <param name="byLabelPath">The block device link of the label UF2BOOT (Linux); null = <c>/dev/disk/by-label/UF2BOOT</c>.</param>
+    /// <param name="usbDevicesDir">The sysfs directory of the USB devices (Linux); null = <c>/sys/bus/usb/devices</c>.</param>
+    public Uf2BootDrives(Func<IEnumerable<string>>? roots = null, TimeSpan? probeLimit = null, string? byLabelPath = null, string? usbDevicesDir = null)
     {
+        _byLabelPath = byLabelPath ?? "/dev/disk/by-label/UF2BOOT";
+        _usbDevicesDir = usbDevicesDir ?? "/sys/bus/usb/devices";
         _roots = roots ?? DefaultRoots;
         _probeLimit = probeLimit ?? TimeSpan.FromSeconds(3);
     }
@@ -39,6 +56,20 @@ public sealed class Uf2BootDrives : IBootDriveLocator
         var probes = _roots().Distinct(StringComparer.Ordinal).Select(root => ProbeAsync(root, ct)).ToList();
         var drives = await Task.WhenAll(probes);
         return [.. drives.OfType<IBootDrive>()];
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> BootloaderVisibleAsync(CancellationToken ct)
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return false; // the other systems mount by themselves: nothing to tell
+        }
+
+        var probe = Task.Run(BootloaderVisible, CancellationToken.None);
+        var finished = await Task.WhenAny(probe, Task.Delay(_probeLimit, ct));
+        ct.ThrowIfCancellationRequested();
+        return finished == probe && await probe;
     }
 
     /// <summary>
@@ -62,6 +93,32 @@ public sealed class Uf2BootDrives : IBootDriveLocator
         }
 
         return model is { Length: > 0 } && board is { Length: > 0 } ? (model, board) : null;
+    }
+
+    // True when the system has a block device labelled UF2BOOT or a USB device with the bootloader's ids; any error means "no".
+    private bool BootloaderVisible()
+    {
+        try
+        {
+            if (File.Exists(_byLabelPath) || Directory.Exists(_byLabelPath))
+            {
+                return true;
+            }
+
+            return Directory.EnumerateDirectories(_usbDevicesDir).Any(dir =>
+                ReadId(dir, "idVendor") == BootloaderVendorId && ReadId(dir, "idProduct") == BootloaderProductId);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // The trimmed content of one sysfs attribute file; null when it is not there.
+    private static string? ReadId(string dir, string name)
+    {
+        var path = Path.Combine(dir, name);
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
     }
 
     // The places a bootloader drive can be: every drive letter, and the usual mount directories of Linux and macOS.

@@ -20,6 +20,11 @@ public sealed class ReleaseManifest
     /// </summary>
     public const int SupportedSchema = 1;
 
+    /// <summary>
+    /// Most entries <c>bootloader.accepted</c> may have.
+    /// </summary>
+    public const int MaxAccepted = 8;
+
     private ReleaseManifest()
     {
     }
@@ -38,6 +43,12 @@ public sealed class ReleaseManifest
 
     /// <summary>Board id the drive's <c>INFO_UF2.TXT</c> must show.</summary>
     public string BootloaderBoardId { get; private init; } = "";
+
+    /// <summary>
+    /// Every bootloader identity this release accepts: the primary pair first, then the <c>bootloader.accepted</c> entries
+    /// (duplicates removed).
+    /// </summary>
+    public IReadOnlyList<BootloaderIdentity> AcceptedBootloaders { get; private init; } = [];
 
     /// <summary>Capability tokens of the firmware (<c>ble</c>, <c>uf2boot</c>).</summary>
     public IReadOnlyList<string> Caps { get; private init; } = [];
@@ -122,6 +133,7 @@ public sealed class ReleaseManifest
             Tag = tag,
             BootloaderModel = NonEmpty(boot, "model"),
             BootloaderBoardId = NonEmpty(boot, "board_id"),
+            AcceptedBootloaders = ReadAccepted(boot),
             Caps = ReadCaps(root),
             Uf2File = Text(uf2, "file"),
             Uf2Size = Int(uf2, "size"),
@@ -209,6 +221,33 @@ public sealed class ReleaseManifest
         return text.StartsWith("0x", StringComparison.Ordinal) && uint.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var n)
             ? n
             : throw Bad($"{key} is not a 0x hex number");
+    }
+
+    // The primary pair followed by the optional "accepted" list; a malformed entry rejects the whole manifest.
+    private static List<BootloaderIdentity> ReadAccepted(JsonObject boot)
+    {
+        var all = new List<BootloaderIdentity> { new(NonEmpty(boot, "model"), NonEmpty(boot, "board_id")) };
+        if (boot["accepted"] is null)
+        {
+            return all;
+        }
+
+        if (boot["accepted"] is not JsonArray list || list.Count > MaxAccepted)
+        {
+            throw Bad($"bootloader.accepted is not a list of at most {MaxAccepted} entries");
+        }
+
+        foreach (var node in list)
+        {
+            var entry = node as JsonObject ?? throw Bad("a bootloader.accepted entry is not an object");
+            var identity = new BootloaderIdentity(NonEmpty(entry, "model"), NonEmpty(entry, "board_id"));
+            if (!all.Contains(identity))
+            {
+                all.Add(identity); // a repeated pair is ignored
+            }
+        }
+
+        return all;
     }
 
     private static List<string> ReadCaps(JsonObject root) =>

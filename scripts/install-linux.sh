@@ -5,6 +5,7 @@
 # Options:
 #   --enable          enable the service and start it now (default: install only)
 #   --no-lan          listen on 127.0.0.1 only (default: 0.0.0.0, always protected by the access token)
+#   --no-automount    do not install the udev rule that mounts the UF2BOOT drive for the service user (desktops mount it themselves)
 #   --uninstall       remove what this script installed (the service user and the data directory stay; the script says how to remove them)
 #   --prefix DIR      program directory (default /opt/ble-sniffer-studio)
 #   --bin-dir DIR     where the "ble-sniffer-studio" link goes (default /usr/local/bin)
@@ -18,16 +19,18 @@ bindir=/usr/local/bin
 dest=""
 enable=0
 lan=1
+automount=1
 uninstall=0
 here=$(cd "$(dirname "$0")" && pwd)
 
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { echo "install-linux.sh: $1" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --enable) enable=1 ;;
         --no-lan) lan=0 ;;
+        --no-automount) automount=0 ;;
         --uninstall) uninstall=1 ;;
         --prefix) shift; prefix="${1:?--prefix needs a directory}" ;;
         --bin-dir) shift; bindir="${1:?--bin-dir needs a directory}" ;;
@@ -40,6 +43,8 @@ done
 
 unit_path="$dest/etc/systemd/system/ble-sniffer-studio.service"
 rules_path="$dest/etc/udev/rules.d/99-ble-sniffer.rules"
+automount_path="$dest/etc/udev/rules.d/99-uf2boot-automount.rules"
+automount_marker="# ble-sniffer-studio automount"
 link_path="$dest$bindir/ble-sniffer-studio"
 prefix_path="$dest$prefix"
 real=1
@@ -49,6 +54,11 @@ real=1
 # True when the path is a symbolic link to this installation's program (the only thing at that path that this script may replace or remove).
 is_our_link() {
     [ -L "$1" ] && [ "$(readlink "$1")" = "$prefix/ble-sniffer-studio" ]
+}
+
+# True when the file is an automount rule of this installer (its first line is the marker; a foreign rule of that name stays).
+is_our_automount() {
+    [ -f "$1" ] && [ "$(head -n 1 "$1")" = "$automount_marker" ]
 }
 
 # Runs a system command; with --dest-root it is only printed.
@@ -61,6 +71,11 @@ if [ "$uninstall" = 1 ]; then
         systemctl disable --now ble-sniffer-studio 2>/dev/null || true
     fi
     rm -f "$unit_path" "$rules_path"
+    if is_our_automount "$automount_path"; then
+        rm -f "$automount_path"
+    elif [ -e "$automount_path" ]; then
+        echo "Left $automount_path alone: it was not installed by this script." >&2
+    fi
     if is_our_link "$link_path"; then
         rm -f "$link_path"
     elif [ -e "$link_path" ] || [ -L "$link_path" ]; then
@@ -72,12 +87,13 @@ if [ "$uninstall" = 1 ]; then
         command -v systemctl >/dev/null 2>&1 && systemctl daemon-reload
         command -v udevadm >/dev/null 2>&1 && udevadm control --reload
     fi
-    echo "Removed the program, the link, the unit and the udev rule."
+    echo "Removed the program, the link, the unit and the udev rules."
     echo "Kept: the user ble-sniffer and /var/lib/ble-sniffer-studio (token, settings). To remove them: sudo userdel ble-sniffer; sudo rm -r /var/lib/ble-sniffer-studio"
     exit 0
 fi
 
 [ -x "$here/ble-sniffer-studio" ] || die "ble-sniffer-studio not found next to this script: run it from the unpacked tarball"
+[ "$automount" = 0 ] || [ -f "$here/packaging/99-uf2boot-automount.rules" ] || die "packaging/99-uf2boot-automount.rules not found next to this script"
 [ -f "$here/packaging/ble-sniffer-studio.service" ] || die "packaging/ble-sniffer-studio.service not found next to this script"
 
 # program files. An update replaces the program directory completely, so files of the old version do not stay; that is only done in a
@@ -112,6 +128,15 @@ host=0.0.0.0
 [ "$lan" = 1 ] || host=127.0.0.1
 sed -e "s|^ExecStart=.*|ExecStart=$prefix/ble-sniffer-studio --mcp-host $host|" "$here/packaging/ble-sniffer-studio.service" > "$unit_path"
 cp "$here/packaging/99-ble-sniffer.rules" "$rules_path"
+# automount rule for the firmware update: the service user owns the mounted UF2BOOT drive. A foreign file of that name is not overwritten.
+if [ "$automount" = 1 ]; then
+    if [ ! -e "$automount_path" ] || is_our_automount "$automount_path"; then
+        sed -e 's|@USER@|ble-sniffer|g' -e 's|@GROUP@|ble-sniffer|g' "$here/packaging/99-uf2boot-automount.rules" > "$automount_path"
+        command -v systemd-mount >/dev/null 2>&1 || [ "$real" = 0 ] || echo "Note: systemd-mount was not found; the UF2BOOT automount rule does nothing until it is installed (systemd package)." >&2
+    else
+        echo "Warning: $automount_path exists and was not installed by this script: left alone (the UF2BOOT drive may not be mounted)." >&2
+    fi
+fi
 system systemctl daemon-reload
 system udevadm control --reload
 system udevadm trigger --subsystem-match=tty

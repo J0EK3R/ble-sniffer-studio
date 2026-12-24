@@ -19,8 +19,8 @@ Home Assistant work as on the PC. No screen is needed. The window app also exist
    mkdir ble-sniffer-studio && tar -xzf ble-sniffer-studio-cli-linux-arm64.tar.gz -C ble-sniffer-studio
    cd ble-sniffer-studio && sudo ./install-linux.sh --enable
    ```
-   The script installs to `/opt/ble-sniffer-studio`, creates the system user `ble-sniffer` (group `dialout`), installs the systemd unit and a udev rule (the group may use the
-   dongle, ModemManager leaves it alone) and starts the service. `--prefix`, `--no-lan` and `--uninstall` are explained by `--help`.
+   The script installs to `/opt/ble-sniffer-studio`, creates the system user `ble-sniffer` (group `dialout`), installs the systemd unit and two udev rules (the group may use the
+   dongle, ModemManager leaves it alone; the UF2BOOT drive of the firmware update is mounted for the service user, see below) and starts the service. `--prefix`, `--no-lan`, `--no-automount` and `--uninstall` are explained by `--help`.
 3. Replug the dongle once so the udev rule applies, then check: `systemctl status ble-sniffer-studio` and `ble-sniffer-studio --list-ports` (shows `2FE3:0100`).
 
 ## Use it
@@ -31,8 +31,14 @@ Home Assistant work as on the PC. No screen is needed. The window app also exist
 - **Token for MCP clients:** `sudo -u ble-sniffer XDG_CONFIG_HOME=/var/lib ble-sniffer-studio --show-token`; register as in [lan-access.md](lan-access.md).
 - **Settings and data** live in `/var/lib/ble-sniffer-studio` (`config.toml`, token, recordings). Edit with the web UI Settings page (listener changes need `sudo systemctl restart ble-sniffer-studio`).
 - **Logs:** `journalctl -u ble-sniffer-studio -f`. **Stop / start:** `sudo systemctl stop|start ble-sniffer-studio`.
-- **Firmware update** of the dongle works from the web UI only if the UF2BOOT drive is mounted below `/media`; a Pi without a desktop mounts nothing, so mount it by hand
-  (`sudo mkdir -p /media/UF2BOOT && sudo mount /dev/sda /media/UF2BOOT`) or copy the downloaded file ([firmware-update.md](firmware-update.md)).
+- **Firmware update** of the dongle works from the web UI (Settings > Dongles > Firmware). A Pi without a desktop mounts nothing, so the installer adds the udev rule
+  `/etc/udev/rules.d/99-uf2boot-automount.rules` (`systemd-mount`, owner = the service user, mount point `/media/ble-sniffer/UF2BOOT`). On a desktop install that already
+  mounts drives, install with `--no-automount` (the drive would be mounted twice). `--uninstall` removes the rule again, but only while it still carries the first line
+  `# ble-sniffer-studio automount`; a rule of your own with that name is left alone.
+  Check: put the dongle in its bootloader (the update does it), then `ls /media/ble-sniffer/UF2BOOT` shows `INFO_UF2.TXT`, and `journalctl -b | grep -i systemd-mount` shows the mount. If the page says "the dongle is in its bootloader, but the UF2BOOT drive is not mounted", the rule is
+  missing or `systemd-mount` is not installed; mount it by hand or copy the saved file ([firmware-update.md](firmware-update.md)).
+  If the dongle does not come back after a flash that was started by command, unplug it and plug it in again (known behaviour of firmware 2.2.x, being investigated in the
+  firmware repository); the program connects by itself.
 
 ## Troubleshooting
 
@@ -40,6 +46,7 @@ Home Assistant work as on the PC. No screen is needed. The window app also exist
 |---|---|
 | `permission denied` on `/dev/ttyACM0` | the service user is not in `dialout`: `sudo usermod -aG dialout ble-sniffer`, restart the service |
 | the dongle connects for a moment and drops | ModemManager probes it: the udev rule `99-ble-sniffer.rules` must be installed (`/etc/udev/rules.d`), replug |
+| the update says the drive is not mounted | the automount rule is missing (installed with `--no-automount`?) or `systemd-mount` is not installed (`systemd` package); see Firmware update above |
 | `cannot bind MCP port` | port 8780 is taken (`sudo ss -ltnp \| grep 8780`) or set `mcp.port` |
 | no `ttyACM`, `--list-ports` shows nothing | cable / port; `dmesg \| tail` shows the enumeration; a hub without power can fail |
 | browser cannot connect from the LAN | installed with `--no-lan`, or the firewall |

@@ -32,12 +32,20 @@ public sealed class FirmwareFlasherTests : IAsyncDisposable
 
         public int AppearAfterCalls { get; set; }
 
+        // the simulated drives are not seen (a bootloader that is running but not mounted)
+        public bool HideSimDrives { get; set; }
+
+        // what BootloaderVisibleAsync answers
+        public bool Visible { get; set; }
+
+        public Task<bool> BootloaderVisibleAsync(CancellationToken ct) => Task.FromResult(Visible);
+
         private int _calls;
 
         public async Task<IReadOnlyList<IBootDrive>> FindAsync(CancellationToken ct)
         {
             _calls++;
-            var drives = (await inner.FindAsync(ct)).ToList();
+            var drives = HideSimDrives ? [] : (await inner.FindAsync(ct)).ToList();
             if (_calls > AppearAfterCalls && (!WithSimDrive || drives.Count > 0))
             {
                 drives.AddRange(Extra);
@@ -338,6 +346,126 @@ public sealed class FirmwareFlasherTests : IAsyncDisposable
             rig.Dongle.Replug();
             Assert.True(await Polling.UntilAsync(() => rig.Engine.Primary.Link.State == LinkStates.Connected));
         }
+    }
+
+    [Fact]
+    public async Task NoReturnAfterACommandEntryTellsToReplugWithoutVirtualMachineWording()
+    {
+        var (rig, _, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.NeverReturns = true;
+
+        var error = await Assert.ThrowsAsync<FirmwareException>(() => Run(flasher, rig, new Progress()));
+
+        Assert.Equal(FirmwareError.NoReturn, error.Code);
+        Assert.Equal(Hints.ReplugAfterCommand, error.Hint);
+        Assert.DoesNotContain("virtual machine", error.Hint);
+    }
+
+    [Fact]
+    public async Task NoReturnAfterTheButtonEntryKeepsTheGenericHintWithTheVirtualMachineNoteLast()
+    {
+        var (rig, _, flasher) = await SetupAsync("2.1.0", "ble");
+        rig.Dongle.NeverReturns = true;
+
+        var error = await Assert.ThrowsAsync<FirmwareException>(() => Run(flasher, rig, new Progress(rig.Dongle)));
+
+        Assert.Equal(FirmwareError.NoReturn, error.Code);
+        Assert.Equal(Hints.Of(FirmwareError.NoReturn), error.Hint);
+        Assert.EndsWith(Hints.VirtualMachineNote, error.Hint);
+    }
+
+    [Theory]
+    [InlineData("nRF52840 MDK USB Dongle", "nRF52840-Dongle-v1")]
+    [InlineData("Makerdiary nRF52840 MDK USB Dongle", "nRF52840-MDK-USB-DONGLE")]
+    public async Task BothBootloaderIdentitiesAreFlashedEvenWhenTheManifestNamesOnlyTheFirst(string model, string board)
+    {
+        var (rig, _, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.BootModel = model;
+        rig.Dongle.BootBoardId = board;
+
+        var result = await Run(flasher, rig, new Progress());
+
+        Assert.Equal("2.3.0", result.NewVersion);
+        Assert.Equal(1, rig.Dongle.Flashes);
+    }
+
+    [Fact]
+    public async Task AnIdentityOfTheManifestAcceptedListIsFlashed()
+    {
+        var (rig, _, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.BootModel = "Some Future Dongle";
+        rig.Dongle.BootBoardId = "future-board";
+        var package = SimulatedFirmware.Package("2.3.0");
+        var json = System.Text.Json.Nodes.JsonNode.Parse(package.Manifest!.Json)!.AsObject();
+        json["bootloader"]!.AsObject()["accepted"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+        {
+            ["model"] = "Some Future Dongle", ["board_id"] = "future-board",
+        });
+        var widened = package with { Manifest = ReleaseManifest.Parse(json.ToJsonString()) };
+
+        await flasher.RunAsync(rig.Engine.Primary, widened, new Progress().Report, default);
+
+        Assert.Equal(1, rig.Dongle.Flashes);
+    }
+
+    [Fact]
+    public async Task ADriveOfEitherIdentityThatIsAlreadyThereRefusesTheStart()
+    {
+        var (rig, locator, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        locator.Extra.Add(new FakeDrive("FAKE:1", "Makerdiary nRF52840 MDK USB Dongle", "nRF52840-MDK-USB-DONGLE"));
+
+        Assert.Equal(FirmwareError.DriveAlreadyPresent, await FailureOf(Run(flasher, rig, new Progress())));
+        Assert.DoesNotContain("bootloader uf2", rig.Dongle.Sent);
+    }
+
+    [Fact]
+    public async Task AnUnknownIdentityIsWrongBoardAndNamesTheDrive()
+    {
+        var (rig, _, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        rig.Dongle.BootModel = "Another Board";
+        rig.Dongle.BootBoardId = "other-id";
+
+        var error = await Assert.ThrowsAsync<FirmwareException>(() => Run(flasher, rig, new Progress()));
+
+        Assert.Equal(FirmwareError.WrongBoard, error.Code);
+        Assert.Contains("Another Board / other-id", error.Message);
+        Assert.Equal(0, rig.Dongle.Flashes);
+    }
+
+    [Fact]
+    public async Task ABootloaderThatIsRunningButNotMountedFailsAtOnceWithoutTheButtonText()
+    {
+        var (rig, locator, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        locator.HideSimDrives = true;
+        locator.Visible = true;
+        var progress = new Progress();
+
+        Assert.Equal(FirmwareError.DriveNotMounted, await FailureOf(Run(flasher, rig, progress)));
+
+        Assert.DoesNotContain(FlashStep.WaitingForButton, progress.Kinds());
+        Assert.DoesNotContain(progress.Steps, p => p.Text.Contains("Press the button") || p.Text.Contains("did not enter the bootloader"));
+    }
+
+    [Fact]
+    public async Task WithoutAVisibleBootloaderTheCommandPathFallsBackToTheButtonText()
+    {
+        var (rig, locator, flasher) = await SetupAsync("2.2.0", "ble,uf2boot");
+        locator.HideSimDrives = true;
+        var progress = new Progress();
+
+        Assert.Equal(FirmwareError.NoDrive, await FailureOf(Run(flasher, rig, progress)));
+
+        Assert.Contains(progress.Steps, p => p.Text.Contains("did not enter the bootloader by itself") && p.Text.Contains("Press the button"));
+    }
+
+    [Fact]
+    public async Task AGuidedWaitThatEndsWithAVisibleBootloaderIsNotMounted()
+    {
+        var (rig, locator, flasher) = await SetupAsync("2.1.0", "ble");
+        locator.HideSimDrives = true;
+        locator.Visible = true;
+
+        Assert.Equal(FirmwareError.DriveNotMounted, await FailureOf(Run(flasher, rig, new Progress(rig.Dongle))));
     }
 
     [Fact]

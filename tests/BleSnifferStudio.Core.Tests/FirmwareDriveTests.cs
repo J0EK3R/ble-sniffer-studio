@@ -27,6 +27,62 @@ public sealed class FirmwareDriveTests : IDisposable
         return dir;
     }
 
+    // A fake sysfs with one USB device directory (idVendor/idProduct files); returns the sysfs root.
+    private string Sysfs(string vendor, string product)
+    {
+        var dev = Path.Combine(_root, "sys", "1-1");
+        Directory.CreateDirectory(dev);
+        File.WriteAllText(Path.Combine(dev, "idVendor"), vendor + "\n");
+        File.WriteAllText(Path.Combine(dev, "idProduct"), product + "\n");
+        return Path.Combine(_root, "sys");
+    }
+
+    [Fact]
+    public async Task ABootloaderIsVisibleByItsLabelOrItsUsbIds()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the visibility probe is Linux only");
+        var nothing = Path.Combine(_root, "missing");
+        Assert.False(await new Uf2BootDrives(null, null, nothing, nothing).BootloaderVisibleAsync(default));
+
+        var label = Path.Combine(_root, "UF2BOOT-link");
+        File.WriteAllText(label, "x");
+        Assert.True(await new Uf2BootDrives(null, null, label, nothing).BootloaderVisibleAsync(default));
+
+        Assert.True(await new Uf2BootDrives(null, null, nothing, Sysfs("2886", "f00f")).BootloaderVisibleAsync(default));
+    }
+
+    [Fact]
+    public async Task OtherUsbIdsAreNotABootloader()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "the visibility probe is Linux only");
+        var nothing = Path.Combine(_root, "missing");
+        Assert.False(await new Uf2BootDrives(null, null, nothing, Sysfs("2fe3", "0100")).BootloaderVisibleAsync(default));
+    }
+
+    [Fact]
+    public async Task AnUnreadableSysfsMeansNotVisible()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux() && !Environment.IsPrivilegedProcess, "needs Linux and a non-root user");
+        var nothing = Path.Combine(_root, "missing");
+        var sys = Sysfs("2886", "f00f");
+        if (!OperatingSystem.IsWindows()) // the platform analyzer cannot see the skip above
+        {
+            File.SetUnixFileMode(sys, UnixFileMode.None);
+        }
+
+        try
+        {
+            Assert.False(await new Uf2BootDrives(null, null, nothing, sys).BootloaderVisibleAsync(default));
+        }
+        finally
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(sys, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+    }
+
     [Fact]
     public void TheInfoFileIsParsedByItsLines()
     {
