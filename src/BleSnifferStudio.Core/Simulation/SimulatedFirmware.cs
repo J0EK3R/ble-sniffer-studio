@@ -162,13 +162,21 @@ public sealed class SimulatedBootDrives(IReadOnlyList<SimulatedDongle> dongles) 
     /// </summary>
     public TimeSpan? AutoButton { get; set; }
 
+    /// <summary>
+    /// Simulates a headless Linux without automount: a dongle in its bootloader is visible, but no drive is mounted.
+    /// </summary>
+    public bool Unmounted { get; set; }
+
     /// <inheritdoc />
     public Task<IReadOnlyList<IBootDrive>> FindAsync(CancellationToken ct)
     {
         MaybePressButtons();
-        IReadOnlyList<IBootDrive> drives = [.. dongles.Where(d => d.InBootloader).Select(d => new SimulatedBootDrive(d))];
+        IReadOnlyList<IBootDrive> drives = Unmounted ? [] : [.. dongles.Where(d => d.InBootloader).Select(d => new SimulatedBootDrive(d))];
         return Task.FromResult(drives);
     }
+
+    /// <inheritdoc />
+    public Task<bool> BootloaderVisibleAsync(CancellationToken ct) => Task.FromResult(Unmounted && dongles.Any(d => d.InBootloader));
 
     // A "round" is a series of look-ups less than 3 s apart (one flash).
     private void MaybePressButtons()

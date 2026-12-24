@@ -45,7 +45,7 @@ public sealed class InstallScriptTests : IDisposable
         File.WriteAllText(Path.Combine(dir, "LICENSE"), "MIT");
         File.WriteAllText(Path.Combine(dir, "THIRD-PARTY-NOTICES.txt"), "notices");
         File.Copy(Path.Combine(root, "scripts", "install-linux.sh"), Path.Combine(dir, "install-linux.sh"));
-        foreach (var file in new[] { "ble-sniffer-studio.service", "99-ble-sniffer.rules" })
+        foreach (var file in new[] { "ble-sniffer-studio.service", "99-ble-sniffer.rules", "99-uf2boot-automount.rules" })
         {
             File.Copy(Path.Combine(root, "packaging", "linux", file), Path.Combine(dir, "packaging", file));
         }
@@ -124,6 +124,7 @@ public sealed class InstallScriptTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(root, "opt/ble-sniffer-studio")));
         Assert.False(File.Exists(Path.Combine(root, "etc/systemd/system/ble-sniffer-studio.service")));
         Assert.False(File.Exists(Path.Combine(root, "etc/udev/rules.d/99-ble-sniffer.rules")));
+        Assert.False(File.Exists(Path.Combine(root, "etc/udev/rules.d/99-uf2boot-automount.rules")));
         Assert.Null(new FileInfo(Path.Combine(root, "usr/local/bin/ble-sniffer-studio")).LinkTarget);
         Assert.True(File.Exists(foreign));
         Assert.True(Directory.Exists(foreignDir));
@@ -215,5 +216,74 @@ public sealed class InstallScriptTests : IDisposable
         var (code, output) = Run(tarball, "--dest-root", Path.Combine(_work, "r2"));
         Assert.NotEqual(0, code);
         Assert.Contains("not found", output);
+    }
+
+    private const string AutomountFile = "etc/udev/rules.d/99-uf2boot-automount.rules";
+
+    /// <summary>
+    /// The automount rule is installed by default with the service user filled in and carries the marker as its first line.
+    /// </summary>
+    [Fact]
+    public void InstallPutsTheAutomountRuleWithTheServiceUser()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var (code, output) = Run(Tarball(), "--dest-root", root);
+        Assert.True(code == 0, output);
+        var rule = File.ReadAllText(Path.Combine(root, AutomountFile));
+        Assert.StartsWith("# ble-sniffer-studio automount\n", rule);
+        Assert.Contains("uid=ble-sniffer,gid=ble-sniffer", rule);
+        Assert.Contains("/media/ble-sniffer/UF2BOOT", rule);
+        Assert.DoesNotContain("@USER@", rule);
+        Assert.DoesNotContain("@GROUP@", rule);
+    }
+
+    /// <summary>
+    /// --no-automount leaves the rule out.
+    /// </summary>
+    [Fact]
+    public void NoAutomountSkipsTheRule()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var (code, output) = Run(Tarball(), "--dest-root", root, "--no-automount");
+        Assert.True(code == 0, output);
+        Assert.False(File.Exists(Path.Combine(root, AutomountFile)));
+        Assert.True(File.Exists(Path.Combine(root, "etc/udev/rules.d/99-ble-sniffer.rules")));
+    }
+
+    /// <summary>
+    /// A foreign file of the rule's name is neither overwritten by the install nor removed by the uninstall.
+    /// </summary>
+    [Fact]
+    public void AForeignAutomountRuleIsLeftAlone()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var path = Path.Combine(root, AutomountFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "# my own rule\n");
+        var tarball = Tarball();
+        var (code, output) = Run(tarball, "--dest-root", root);
+        Assert.True(code == 0, output);
+        Assert.Contains("left alone", output);
+        Assert.Equal("# my own rule\n", File.ReadAllText(path));
+        Assert.Equal(0, Run(tarball, "--dest-root", root, "--uninstall").Code);
+        Assert.Equal("# my own rule\n", File.ReadAllText(path));
+    }
+
+    /// <summary>
+    /// Installing twice overwrites our own rule with the same content.
+    /// </summary>
+    [Fact]
+    public void ReinstallKeepsTheAutomountRuleIdentical()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "needs /bin/sh");
+        var root = Path.Combine(_work, "root");
+        var tarball = Tarball();
+        Assert.Equal(0, Run(tarball, "--dest-root", root).Code);
+        var first = File.ReadAllText(Path.Combine(root, AutomountFile));
+        Assert.Equal(0, Run(tarball, "--dest-root", root).Code);
+        Assert.Equal(first, File.ReadAllText(Path.Combine(root, AutomountFile)));
     }
 }

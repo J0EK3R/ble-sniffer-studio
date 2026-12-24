@@ -5,7 +5,8 @@
 //  * the image is parsed and verified again (never trust the caller);
 //  * no bootloader drive of this dongle model was mounted before we started (one dongle at a time);
 //  * the target is the ONE drive that appeared after we asked the dongle to enter its bootloader, and its INFO_UF2.TXT names
-//    the model and board id of this dongle;
+//    one of the accepted bootloader identities (the manifest's primary pair and its "accepted" list, plus the identities this
+//    studio knows: bootloader 0.2.13 and 0.7.1);
 //  * only a plain file is written into the root of that drive (the bootloader itself and the MBR cannot be reached: the image
 //    range was checked against 0x1000..0xAD000, and the bootloader ignores everything else).
 // Whatever happens, the serial port of the unit is taken again at the end, so a failed update never leaves the dongle released.
@@ -142,8 +143,7 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
             image.Verify(manifest);
         }
 
-        var model = package.Manifest?.BootloaderModel ?? FirmwareLimits.BootloaderModel;
-        var board = package.Manifest?.BootloaderBoardId ?? FirmwareLimits.BootloaderBoardId;
+        var accepted = AcceptedIdentities(package.Manifest);
         if (unit.Link.State != LinkStates.Connected || unit.Link.FwVersion is null)
         {
             throw new FirmwareException(FirmwareError.NotReady, "The dongle is not connected.");
@@ -151,7 +151,7 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
 
         var oldVersion = unit.Link.FwVersion;
         var before = await locator.FindAsync(ct);
-        if (before.Any(d => d.Model == model && d.BoardId == board))
+        if (before.Any(d => accepted.Contains(new BootloaderIdentity(d.Model, d.BoardId))))
         {
             throw new FirmwareException(FirmwareError.DriveAlreadyPresent, "A UF2BOOT drive is already present.");
         }
@@ -162,7 +162,7 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         var recordingStopped = StopRecording(progress);
 
         // 3-5. bootloader and drive
-        var drive = await EnterBootloaderAsync(unit, model, board, known, progress, ct);
+        var (drive, enteredByCommand) = await EnterBootloaderAsync(unit, accepted, known, progress, ct);
 
         // 6. copy: from here on a cancel is ignored, a half written image must not be left unattended
         ct.ThrowIfCancellationRequested();
@@ -175,7 +175,9 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         unit.Connect();
         if (!await WaitForReturnAsync(unit, driveGone, progress))
         {
-            throw new FirmwareException(FirmwareError.NoReturn, $"The dongle did not come back within {_timings.Return.TotalSeconds:0} s.");
+            // after a command-entered flash the likely cause is the dongle itself, not a virtual machine: say what to do about it
+            throw new FirmwareException(FirmwareError.NoReturn, $"The dongle did not come back within {_timings.Return.TotalSeconds:0} s.",
+                hint: enteredByCommand ? Hints.ReplugAfterCommand : null);
         }
 
         // 8. the dongle must report the version we wrote
@@ -189,6 +191,10 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         progress(new(FlashStep.Done, $"Done: {oldVersion} to {now}."));
         return new FlashResult(oldVersion, now, package.ExpectedVersion is not null, recordingStopped);
     }
+
+    // The identities a drive may show: the ones of the manifest (primary first) and the ones this studio knows, without duplicates.
+    private static HashSet<BootloaderIdentity> AcceptedIdentities(ReleaseManifest? manifest) =>
+        [.. (manifest?.AcceptedBootloaders ?? []).Concat(FirmwareLimits.KnownBootloaders)];
 
     // Waits for the dongle to be connected again. When the drive has vanished (the image is in and the bootloader has left the
     // drive) and still no port shows up after ReplugHint, the user is told that unplugging and replugging is safe now; this is never
@@ -232,9 +238,10 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         }
     }
 
-    // Puts the dongle into its bootloader (command, else button) and returns the one new drive of this dongle model.
-    private async Task<IBootDrive> EnterBootloaderAsync(DongleUnit unit, string model, string board, HashSet<string> known,
-        Action<FlashProgress> progress, CancellationToken ct)
+    // Puts the dongle into its bootloader (command, else button) and returns the one new drive of this dongle model and whether
+    // the bootloader was entered by command.
+    private async Task<(IBootDrive Drive, bool ByCommand)> EnterBootloaderAsync(DongleUnit unit, HashSet<BootloaderIdentity> accepted,
+        HashSet<string> known, Action<FlashProgress> progress, CancellationToken ct)
     {
         progress(new(FlashStep.StoppingCapture, "Stopping the capture of this dongle."));
         var guidedNote = "";
@@ -244,9 +251,15 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
             try
             {
                 await unit.EnterBootloaderAsync(ct);
-                if (await WaitForDriveAsync(model, board, known, _timings.CommandDrive, ct) is { } found)
+                if (await WaitForDriveAsync(accepted, known, _timings.CommandDrive, ct) is { } found)
                 {
-                    return found;
+                    return (found, true);
+                }
+
+                // the bootloader is running but nothing is mounted (headless Linux): pressing the button would not help
+                if (await locator.BootloaderVisibleAsync(ct))
+                {
+                    throw NotMounted();
                 }
 
                 // the port may come back without a drive: the dongle ignored the reset and restarted into the application
@@ -261,12 +274,21 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         // guided path (also the fallback of the command path; letting go of a released port again does no harm)
         await unit.PrepareManualBootloaderAsync(ct);
         progress(new(FlashStep.WaitingForButton, guidedNote + "Press the button on the dongle once; the LED turns green and a drive appears."));
-        return await WaitForDriveAsync(model, board, known, _timings.GuidedDrive, ct)
-               ?? throw new FirmwareException(FirmwareError.NoDrive, "The UF2BOOT drive did not appear.");
+        var guided = await WaitForDriveAsync(accepted, known, _timings.GuidedDrive, ct);
+        if (guided is not null)
+        {
+            return (guided, false);
+        }
+
+        throw await locator.BootloaderVisibleAsync(ct) ? NotMounted() : new FirmwareException(FirmwareError.NoDrive, "The UF2BOOT drive did not appear.");
     }
 
+    // The failure for a bootloader that is running but not mounted.
+    private static FirmwareException NotMounted() =>
+        new(FirmwareError.DriveNotMounted, "The dongle is in its bootloader, but the UF2BOOT drive is not mounted.");
+
     // Polls for exactly one new drive; null when none appeared in time. More than one, or a drive of another board, is an error.
-    private async Task<IBootDrive?> WaitForDriveAsync(string model, string board, HashSet<string> known, TimeSpan limit, CancellationToken ct)
+    private async Task<IBootDrive?> WaitForDriveAsync(HashSet<BootloaderIdentity> accepted, HashSet<string> known, TimeSpan limit, CancellationToken ct)
     {
         var deadline = DateTime.UtcNow + limit;
         while (true)
@@ -279,9 +301,9 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
 
             if (fresh.Count == 1)
             {
-                return fresh[0].Model == model && fresh[0].BoardId == board
+                return accepted.Contains(new BootloaderIdentity(fresh[0].Model, fresh[0].BoardId))
                     ? fresh[0]
-                    : throw new FirmwareException(FirmwareError.WrongBoard, "The drive is not the nRF52840 MDK USB Dongle.");
+                    : throw new FirmwareException(FirmwareError.WrongBoard, $"The drive '{fresh[0].Model} / {fresh[0].BoardId}' is not the nRF52840 MDK USB Dongle.");
             }
 
             if (DateTime.UtcNow >= deadline)
@@ -300,9 +322,9 @@ public sealed class FirmwareFlasher(IBootDriveLocator locator, ISnifferEngine en
         {
             await drive.CopyAsync(package.FileName, package.Image.Bytes, CancellationToken.None);
         }
-        catch (BootDriveCopyException ex) when (!drive.IsPresent() && ex.AllBytesWritten)
+        catch (BootDriveCopyException ex) when (ex.AllBytesWritten)
         {
-            // the bootloader rebooted as soon as the last block was in; the version check tells whether it worked
+            // the bootloader rebooted as soon as the last block was in (drive gone or about to go); waiting and the version check decide
         }
         catch (IOException ex) when (drive.IsPresent())
         {

@@ -63,5 +63,10 @@ public sealed class PackagingFileTests
         Assert.Contains("2fe3", rule);
         Assert.Contains("0100", rule);
         Assert.Contains("ID_MM_DEVICE_IGNORE", rule);
+        var automount = File.ReadAllText(Path.Combine(root, "packaging", "linux", "99-uf2boot-automount.rules"));
+        Assert.StartsWith("# ble-sniffer-studio automount\n", automount);
+        Assert.Contains("ID_FS_LABEL}==\"UF2BOOT\"", automount);
+        Assert.Contains("systemd-mount", automount);
+        Assert.Contains("@USER@", automount);
     }
 }

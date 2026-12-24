@@ -4,6 +4,13 @@
 namespace BleSnifferStudio.Firmware;
 
 /// <summary>
+/// The identity a UF2 bootloader reports in <c>INFO_UF2.TXT</c>; compared exactly (case sensitive) on both lines.
+/// </summary>
+/// <param name="Model">The <c>Model:</c> line.</param>
+/// <param name="BoardId">The <c>Board-ID:</c> line.</param>
+public sealed record BootloaderIdentity(string Model, string BoardId);
+
+/// <summary>
 /// A release as the server lists it.
 /// </summary>
 /// <param name="Version">Firmware version <c>X.Y.Z</c>.</param>
@@ -98,4 +105,10 @@ public interface IBootDriveLocator
     /// Every drive that has an <c>INFO_UF2.TXT</c> in its root (of any board: the caller decides which one is its own).
     /// </summary>
     Task<IReadOnlyList<IBootDrive>> FindAsync(CancellationToken ct);
+
+    /// <summary>
+    /// True when a UF2 bootloader of a dongle is visible to the system although no drive is mounted (Linux without automount).
+    /// Only changes the wording of a failure, never enables a write; the default says "not visible".
+    /// </summary>
+    Task<bool> BootloaderVisibleAsync(CancellationToken ct) => Task.FromResult(false);
 }

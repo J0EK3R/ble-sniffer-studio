@@ -282,6 +282,27 @@ public sealed class FirmwareServiceTests
     }
 
     [Fact]
+    public async Task ABootloaderThatIsNotMountedIsReportedWithAMountHintAndTheSavedFile()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "the saved-file sentence is for the other systems");
+        await using var rig = await RigAsync(guided: TimeSpan.FromMilliseconds(300));
+        Drives(rig).Unmounted = true;
+        var service = Service(rig);
+        await service.CheckAsync();
+        await service.DownloadAsync("2.2.0");
+
+        service.StartFlash(service.View().Dongles[0].Id, "2.2.0"); // the simulated 2.1.0 dongle has no command: guided path
+        Assert.True(await Polling.UntilAsync(() => service.View().Run is { } r && r.Steps.Any(st => st.Step == FlashStep.WaitingForButton)));
+        rig.Dongle.PressButton(); // the dongle is in its bootloader now, but the simulated system mounts nothing
+        var run = await FinishedRunAsync(service);
+
+        Assert.Equal(FirmwareError.DriveNotMounted, run.Failure!.Code);
+        Assert.Contains("not mounted", run.Failure.Message);
+        Assert.Contains("automount rule", run.Failure.Hint);
+        Assert.DoesNotContain("Press the button", run.Failure.Hint);
+    }
+
+    [Fact]
     public async Task AnUnknownDongleOrFileStartsNothingAndKeepsTheLockFree()
     {
         await using var rig = await RigAsync();

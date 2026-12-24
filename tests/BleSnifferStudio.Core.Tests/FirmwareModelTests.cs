@@ -56,6 +56,49 @@ public sealed class FirmwareModelTests
         Assert.Equal(0xADA52840u, m.FamilyId);
     }
 
+    [Fact]
+    public void AManifestWithoutAcceptedListHasOnlyThePrimaryIdentity()
+    {
+        var m = ReleaseManifest.Parse(FixtureText);
+        Assert.Equal([new BootloaderIdentity("nRF52840 MDK USB Dongle", "nRF52840-Dongle-v1")], m.AcceptedBootloaders);
+    }
+
+    // The fixture with a bootloader.accepted list.
+    private static string WithAccepted(JsonNode accepted) => Mutated("bootloader.accepted", accepted);
+
+    [Fact]
+    public void TheAcceptedListFollowsThePrimaryAndDuplicatesAreIgnored()
+    {
+        var accepted = new JsonArray(
+            new JsonObject { ["model"] = "Makerdiary nRF52840 MDK USB Dongle", ["board_id"] = "nRF52840-MDK-USB-DONGLE" },
+            new JsonObject { ["model"] = "nRF52840 MDK USB Dongle", ["board_id"] = "nRF52840-Dongle-v1", ["extra"] = 1 }, // the primary again, unknown key
+            new JsonObject { ["model"] = "Makerdiary nRF52840 MDK USB Dongle", ["board_id"] = "nRF52840-MDK-USB-DONGLE" });
+
+        var m = ReleaseManifest.Parse(WithAccepted(accepted));
+
+        Assert.Equal([new BootloaderIdentity("nRF52840 MDK USB Dongle", "nRF52840-Dongle-v1"),
+            new BootloaderIdentity("Makerdiary nRF52840 MDK USB Dongle", "nRF52840-MDK-USB-DONGLE")], m.AcceptedBootloaders);
+        Assert.Equal("nRF52840 MDK USB Dongle", m.BootloaderModel); // the primary stays what old studios read
+    }
+
+    [Fact]
+    public void MalformedAcceptedEntriesRejectTheManifest()
+    {
+        var nine = new JsonArray(Enumerable.Range(0, 9).Select(i => (JsonNode)new JsonObject { ["model"] = "m" + i, ["board_id"] = "b" + i }).ToArray());
+        JsonNode[] bad =
+        [
+            new JsonArray(new JsonObject { ["model"] = "", ["board_id"] = "b" }),
+            new JsonArray(new JsonObject { ["model"] = "m" }),
+            new JsonArray("not an object"),
+            JsonValue.Create("not a list")!,
+            nine,
+        ];
+        foreach (var node in bad)
+        {
+            Assert.Equal(FirmwareError.ManifestInvalid, CodeOf(() => ReleaseManifest.Parse(WithAccepted(node))));
+        }
+    }
+
     [Theory]
     [InlineData("schema", 2)]
     [InlineData("schema", 0)]

@@ -40,6 +40,9 @@ public enum FirmwareError
     /// <summary>The UF2BOOT drive did not appear in time.</summary>
     NoDrive,
 
+    /// <summary>The dongle is in its bootloader, but the UF2BOOT drive is not mounted (Linux without automount).</summary>
+    DriveNotMounted,
+
     /// <summary>A drive appeared, but it is not the bootloader of this dongle model.</summary>
     WrongBoard,
 
@@ -68,7 +71,11 @@ public enum FirmwareError
 /// <summary>
 /// A failed firmware operation: a code, a message for the user and the recovery hint of the code.
 /// </summary>
-public sealed class FirmwareException(FirmwareError code, string message, Exception? inner = null) : Exception(message, inner)
+/// <param name="code">The reason.</param>
+/// <param name="message">What went wrong.</param>
+/// <param name="inner">The original exception.</param>
+/// <param name="hint">A hint that replaces the fixed one of the code, or null.</param>
+public sealed class FirmwareException(FirmwareError code, string message, Exception? inner = null, string? hint = null) : Exception(message, inner)
 {
     /// <summary>
     /// The reason.
@@ -78,7 +85,7 @@ public sealed class FirmwareException(FirmwareError code, string message, Except
     /// <summary>
     /// What the user can do about it.
     /// </summary>
-    public string Hint => Hints.Of(Code);
+    public string Hint => hint ?? Hints.Of(Code);
 }
 
 /// <summary>
@@ -86,6 +93,16 @@ public sealed class FirmwareException(FirmwareError code, string message, Except
 /// </summary>
 public static class Hints
 {
+    /// <summary>
+    /// The last sentence of the generic "did not come back" hint.
+    /// </summary>
+    public const string VirtualMachineNote = "In a virtual machine a likely cause is a USB pass-through by vendor/product id: the bootloader uses another id than the firmware, so pass the dongle through by USB port.";
+
+    /// <summary>
+    /// The hint of "did not come back" after the bootloader was entered by command (no virtual machine wording).
+    /// </summary>
+    public const string ReplugAfterCommand = "The dongle left the bus after the flash. Unplug it and plug it in again; the program connects by itself. If a UF2BOOT drive shows up instead, copy the file again.";
+
     /// <summary>
     /// The hint of <paramref name="code"/>.
     /// </summary>
@@ -100,10 +117,11 @@ public static class Hints
         FirmwareError.DriveAlreadyPresent => "Another dongle is in the bootloader. Finish or unplug it first.",
         FirmwareError.CommandRejected => "Guided mode follows: press the button once.",
         FirmwareError.NoDrive => "Press the button on the dongle once (LED green), check the USB cable, then press Retry.",
+        FirmwareError.DriveNotMounted => "Mount it (Linux: install the automount rule with install-linux.sh, or mount the UF2BOOT volume for the service user by hand), then press Retry.",
         FirmwareError.WrongBoard or FirmwareError.AmbiguousDrive => "Unplug the other devices and retry.",
         FirmwareError.CopyFailed => "The dongle is still in the bootloader and cannot be damaged. Retry the copy, or copy the saved file by hand.",
         FirmwareError.CopyInterrupted => "Replug the dongle, press the button and retry. The bootloader itself is never overwritten.",
-        FirmwareError.NoReturn => "Unplug and replug it. If a UF2BOOT drive shows up, copy the file again. In a virtual machine the likely cause is a USB pass-through by vendor/product id: the bootloader uses another id than the firmware, so pass the dongle through by USB port.",
+        FirmwareError.NoReturn => "Unplug and replug it. If a UF2BOOT drive shows up, copy the file again. " + VirtualMachineNote,
         FirmwareError.WrongVersion => "Flash again; if it persists, copy the file by hand and report it.",
         FirmwareError.Busy => "Wait until it has finished.",
         FirmwareError.Cancelled => "Nothing was changed on the dongle.",
