@@ -227,3 +227,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; padding: 0 1
 fieldset.settings-lock { border: 0; padding: 0; margin: 0; min-width: 0; }
 .crumb { color: var(--muted); font-weight: 400; }
 .results-title { margin-bottom: 4px; }
+
+/* QR code of the MCP access: always black on white with the quiet zone inside the SVG, also in dark mode */
+.qr-box { background: #fff; display: inline-block; width: min(100%, 24rem); line-height: 0; border-radius: 4px; }
+.qr-svg { width: 100%; height: auto; display: block; }

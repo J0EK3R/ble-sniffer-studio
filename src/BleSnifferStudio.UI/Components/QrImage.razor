@@ -1,0 +1,8 @@
+@* A QR code as inline SVG: black on white with a quiet zone, the same in light and dark mode (see .qr-box in app.css). *@
+<div class="qr-box">@((MarkupString)Svg)</div>
+
+@code {
+    /// <summary>The SVG markup made by <see cref="BleSnifferStudio.UI.Qr.QrMatrix.ToSvg"/>; it contains no text of the payload.</summary>
+    [Parameter, EditorRequired]
+    public string Svg { get; set; } = "";
+}

@@ -69,6 +69,7 @@ There is no commit hash or build time in the application.
 | Microsoft.Extensions.Logging.Abstractions | 10.0.16 | MIT | logging interfaces in Core |
 | System.IO.Ports | 10.0.16 | MIT | serial port |
 | Tomlyn | 2.11.6 | BSD-2-Clause | TOML configuration files |
+| ZXing.Net | 0.16.11 | Apache-2.0 | QR code encoder for the MCP access code (UI project) and decoder in the tests; pure managed, no further dependencies |
 | Markdig | 1.4.0 | BSD-2-Clause | Markdown to HTML for the in-app help (licence expression read from the package `.nuspec`; only the UI project references it) |
 | Microsoft.NET.Test.Sdk (tests only) | 18.11.0 | MIT | test host |
 | xunit.v3 (tests only) | 3.2.2 | Apache-2.0 | test framework |

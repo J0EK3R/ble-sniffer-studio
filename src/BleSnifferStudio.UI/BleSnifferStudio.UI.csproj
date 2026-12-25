@@ -13,6 +13,8 @@
   <ItemGroup>
     <!-- Markdown to HTML for the help topics (BSD-2-Clause, see docs/development.md) -->
     <PackageReference Include="Markdig" />
+    <!-- QR code encoder for the MCP access code and decoder for the tests (Apache-2.0, see docs/development.md) -->
+    <PackageReference Include="ZXing.Net" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BleSnifferStudio.Core\BleSnifferStudio.Core.csproj" />

@@ -571,4 +571,12 @@
   <data name="The login is off." xml:space="preserve"><value>Die Anmeldung ist aus.</value></data>
   <data name="Block embedding in other sites" xml:space="preserve"><value>Einbetten in andere Seiten verbieten</value></data>
   <data name="On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once." xml:space="preserve"><value>An: Andere Seiten können diese Web-Oberfläche nicht in einem iframe anzeigen (X-Frame-Options und frame-ancestors). Aus: Sie kann eingebettet werden, was auch Clickjacking durch eine feindliche Seite erlaubt. Gilt sofort.</value></data>
+  <data name="Show QR code" xml:space="preserve"><value>QR-Code anzeigen</value></data>
+  <data name="Hide QR code" xml:space="preserve"><value>QR-Code ausblenden</value></data>
+  <data name="Other addresses:" xml:space="preserve"><value>Weitere Adressen:</value></data>
+  <data name="This code contains the token. Whoever scans it has full access to MCP. Do not share a screenshot." xml:space="preserve"><value>Dieser Code enthält das Token. Wer ihn scannt, hat vollen MCP-Zugriff. Teile keinen Screenshot.</value></data>
+  <data name="Studio only listens on this PC. Open it to the network under Settings, Listener, Allow other PCs, save and restart. See docs/lan-access.md." xml:space="preserve"><value>Studio hört nur auf diesem PC. Öffne es unter Einstellungen, Listener, Andere PCs zulassen, speichere und starte neu. Siehe docs/lan-access.md.</value></data>
+  <data name="No network address found. Connect this PC to the network." xml:space="preserve"><value>Keine Netzwerkadresse gefunden. Verbinde diesen PC mit dem Netzwerk.</value></data>
+  <data name="MCP is not running, so there is no address for a code." xml:space="preserve"><value>MCP läuft nicht, daher gibt es keine Adresse für einen Code.</value></data>
+  <data name="QR code with the MCP access" xml:space="preserve"><value>QR-Code mit dem MCP-Zugang</value></data>
 </root>

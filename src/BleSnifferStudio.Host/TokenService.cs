@@ -12,7 +12,8 @@ namespace BleSnifferStudio.Host;
 /// session authenticator and the MCP handler in one call, so nothing keeps accepting the old one. The token is never
 /// written to a log: only the fact that it changed is.
 /// </summary>
-public sealed class TokenService(Settings settings, string configPath, TokenStore? store, WebAuth? auth, McpHttp? http, LoginCodes tickets, ILogger log) : ITokenAccess
+public sealed class TokenService(Settings settings, string configPath, TokenStore? store, WebAuth? auth, McpHttp? http, LoginCodes tickets, ILogger log,
+    Func<int>? port = null, Func<IReadOnlyList<LanCandidate>>? interfaces = null) : ITokenAccess
 {
     // Tickets of the regenerate form live shortly: the form is posted right after the confirmation.
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(2);
@@ -108,4 +109,9 @@ public sealed class TokenService(Settings settings, string configPath, TokenStor
         http?.SetToken(token); // MCP clients need the new one
         log.LogInformation("the access token was regenerated"); // the value never goes to a log
     }
+
+    /// <inheritdoc />
+    public McpAccessView McpAccess() => settings.McpToken is not { } token || settings.NoAuth
+        ? McpAccessView.None
+        : McpAccessBuilder.Build(settings.Mcp.Host, port?.Invoke() ?? 0, token, (interfaces ?? McpAccessBuilder.CurrentCandidates)()); // read now: the token may have been regenerated
 }

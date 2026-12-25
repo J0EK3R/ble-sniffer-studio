@@ -24,7 +24,7 @@ Ist die Einbettungssperre aus, kann eine Seite auf einer anderen Website diese O
 3. Windows blockiert eingehende Verbindungen standardmäßig. Führe den angezeigten Firewall-Befehl einmal in einer PowerShell als Administrator aus (**Copy command** kopiert ihn).
 4. Klicke **Save** und starte das Programm neu.
 5. Öffne auf dem anderen PC die Adresse, die das Kommandozeilenprogramm beim Start ausgibt. Bei eingeschalteter Anmeldung gibt es stattdessen einen Login-Link pro Adresse aus, und die Windows-App erzeugt einen in [Settings > Access > Token](../token/README.md) ("Login link for another browser").
-6. Für Claude auf dem anderen Rechner nimm **Copy claude command** in Settings > Access > Token.
+6. Für Claude auf dem anderen Rechner nimm **Copy claude command** in Settings > Access > Token oder **Show QR code** und scanne den Code mit dem Handy (der Code enthält das Token).
 
 **This PC only (127.0.0.1)** schaltet zurück.
 

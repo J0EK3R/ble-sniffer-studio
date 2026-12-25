@@ -17,8 +17,12 @@ machine) or the web UI over the LAN:
    another browser" and paste the link into the other browser (valid 10 minutes, works once). The link cannot be used a second time.
 
 3. **Register MCP in Claude.** Settings, "Copy claude command" puts the complete `claude mcp add ...` line (with the
-   token) on the clipboard; run it on the machine that runs Claude. Open the Settings page in a browser at the
-   address of the PC, so the command contains an address the other machine can reach.
+   token) on the clipboard; run it on the machine that runs Claude. The command contains a LAN address of this PC chosen
+   by the program (docker / virtual adapters and link-local addresses are skipped), whatever address your browser used.
+   While the listener only serves this PC (step 1 not done) the command keeps the loopback address, which works on this PC only.
+   "Show QR code" shows the same access as a QR code for a phone: the text is the `mcpServers` JSON of a `.mcp.json`
+   file (not an argument of `claude mcp add`), so save the scanned text as `.mcp.json` on the device that runs Claude.
+   The code contains the token (anyone who scans it has full MCP access; plain HTTP, see below); it hides after 2 minutes.
 
 ## Things to know
 

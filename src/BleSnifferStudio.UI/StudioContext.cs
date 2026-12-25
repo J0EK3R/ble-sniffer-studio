@@ -164,6 +164,12 @@ public interface ITokenAccess
     /// Replaces the stored token at once (the desktop window has no session cookie to refresh).
     /// </summary>
     void RegenerateNow();
+
+    /// <summary>
+    /// The address and the payload of the MCP access QR code, chosen on the host (never from the browser address).
+    /// Reads the current token, so a regenerated token is in the next answer. Default: not available.
+    /// </summary>
+    McpAccessView McpAccess() => McpAccessView.None;
 }
 
 /// <summary>

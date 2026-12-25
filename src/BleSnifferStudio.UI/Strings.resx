@@ -571,4 +571,12 @@
   <data name="The login is off." xml:space="preserve"><value>The login is off.</value></data>
   <data name="Block embedding in other sites" xml:space="preserve"><value>Block embedding in other sites</value></data>
   <data name="On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once." xml:space="preserve"><value>On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once.</value></data>
+  <data name="Show QR code" xml:space="preserve"><value>Show QR code</value></data>
+  <data name="Hide QR code" xml:space="preserve"><value>Hide QR code</value></data>
+  <data name="Other addresses:" xml:space="preserve"><value>Other addresses:</value></data>
+  <data name="This code contains the token. Whoever scans it has full access to MCP. Do not share a screenshot." xml:space="preserve"><value>This code contains the token. Whoever scans it has full access to MCP. Do not share a screenshot.</value></data>
+  <data name="Studio only listens on this PC. Open it to the network under Settings, Listener, Allow other PCs, save and restart. See docs/lan-access.md." xml:space="preserve"><value>Studio only listens on this PC. Open it to the network under Settings, Listener, Allow other PCs, save and restart. See docs/lan-access.md.</value></data>
+  <data name="No network address found. Connect this PC to the network." xml:space="preserve"><value>No network address found. Connect this PC to the network.</value></data>
+  <data name="MCP is not running, so there is no address for a code." xml:space="preserve"><value>MCP is not running, so there is no address for a code.</value></data>
+  <data name="QR code with the MCP access" xml:space="preserve"><value>QR code with the MCP access</value></data>
 </root>

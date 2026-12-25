@@ -45,8 +45,8 @@ Vendor advertising decoded (display filter `mouldking || powerbox`, simulated da
 
 **Access token.** Starts with the **web login** switch ("Switch the login on" / "Switch the login off"): off by default, saved to `[web] require_login`
 and effective at once. Switching on keeps the browser you clicked in logged in and sends other open pages to the login; while on, only a logged-in session can switch it off. Then it shows where the token comes from (stored, environment, token file) with its full path, the first
-characters masked, and buttons Show, Copy token, Copy claude command (the `claude mcp add` line for the address the
-browser used), Login link for another browser (only while the login is on), Regenerate (stored token only, with confirmation) and, for a token from
+characters masked, and buttons Show, Copy token, Copy claude command (the `claude mcp add` line for a LAN address of this PC chosen by the host), Show QR code (the whole
+`mcpServers` JSON with the token as an inline SVG, black on white; a hint instead while the listener is loopback-only, hidden after 2 minutes, Regenerate or a token change), Login link for another browser (only while the login is on), Regenerate (stored token only, with confirmation) and, for a token from
 the environment or a file, Take over into the store. Regenerating invalidates the old token for MCP and every
 browser session at once; the browser that regenerated stays logged in, other open tabs return to the login. The
 desktop window uses the Windows clipboard directly.

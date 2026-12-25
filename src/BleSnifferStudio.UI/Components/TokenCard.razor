@@ -2,6 +2,7 @@
 @inject StudioContext Studio
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@implements IDisposable
 <div>
     @if (Studio.Token is not { } access)
     {
@@ -43,11 +44,28 @@
             <button type="button" @onclick="ToggleShow">@(_shown is null ? L["Show"] : L["Hide"])</button>
             <button type="button" @onclick="CopyToken">@L["Copy token"]</button>
             <button type="button" @onclick="CopyCommand">@L["Copy claude command"]</button>
+            <button type="button" @onclick="ToggleQr">@(QrVisible ? L["Hide QR code"] : L["Show QR code"])</button>
             @if (access.LoginRequired)
             {
                 <button type="button" @onclick="LoginLink">@L["Login link for another browser"]</button>
             }
         </div>
+        @if (QrVisible)
+        {
+            <div class="qr-panel" data-key="mcp.qr">
+                <QrImage Svg="@_qrSvg" />
+                <p class="mono">@_qrUrl</p>
+                @if (_qrOthers.Count > 0)
+                {
+                    <p class="muted">@L["Other addresses:"] @string.Join(", ", _qrOthers)</p>
+                }
+                <p class="error">@L["This code contains the token. Whoever scans it has full access to MCP. Do not share a screenshot."]</p>
+            </div>
+        }
+        else if (_qrNote is not null)
+        {
+            <p class="info" role="status">@_qrNote</p>
+        }
         @if (_view.CanRegenerate)
         {
             @if (!_confirm)
@@ -94,6 +112,31 @@
     private bool _confirm;
     private bool _regenerated;
     private string? _accessMessage;
+    private string? _qrSvg;
+    private string? _qrUrl;
+    private string? _qrNote;
+    private IReadOnlyList<string> _qrOthers = [];
+    private int _qrGeneration;
+    private Timer? _qrTimer;
+
+    /// <summary>How long the code stays on screen before it hides itself.</summary>
+    [Parameter]
+    public TimeSpan QrLifetime { get; set; } = TimeSpan.FromSeconds(120);
+
+    // The code is only valid for the token it was made from: a changed token generation hides it at the next render.
+    // A stale code is dropped for good, so it cannot come back if the number returned.
+    private bool QrVisible
+    {
+        get
+        {
+            if (_qrSvg is not null && Studio.Token!.Generation != _qrGeneration)
+            {
+                HideQr();
+            }
+
+            return _qrSvg is not null;
+        }
+    }
 
     protected override void OnInitialized()
     {
@@ -134,8 +177,66 @@
 
     private Task CopyToken() => CopyAsync(Studio.Token!.Reveal(), L["token|word"]);
 
-    // The command registers this endpoint in Claude Code; the address is the one this browser reached the app by.
-    private Task CopyCommand() => CopyAsync($"claude mcp add --transport http ble-sniffer {Endpoint()} --header \"Authorization: Bearer {Studio.Token!.Reveal()}\"", L["claude command"]);
+    // The command registers this endpoint in Claude Code; the address comes from the host (see CommandEndpoint).
+    private Task CopyCommand() => CopyAsync($"claude mcp add --transport http ble-sniffer {CommandEndpoint()} --header \"Authorization: Bearer {Studio.Token!.Reveal()}\"", L["claude command"]);
+
+    // Address for the command: the browser's own address is only kept when it really is an address of this PC (it may be
+    // "localhost" or the wildcard 0.0.0.0); a listener that only serves this PC keeps its loopback address.
+    private string CommandEndpoint()
+    {
+        var access = Studio.Token!.McpAccess();
+        if (access.State == McpAccessState.LoopbackOnly)
+        {
+            return access.Url!;
+        }
+
+        if (access.State != McpAccessState.Ready)
+        {
+            return Endpoint();
+        }
+
+        var known = access.Others.Prepend(new Uri(access.Url!).Host);
+        return Uri.TryCreate(Origin(), UriKind.Absolute, out var origin) && known.Contains(origin.Host, StringComparer.OrdinalIgnoreCase) ? Endpoint() : access.Url!;
+    }
+
+    // Shows or hides the QR code. Without a usable LAN address a hint is shown instead of a code.
+    private void ToggleQr()
+    {
+        if (QrVisible || _qrNote is not null)
+        {
+            HideQr();
+            return;
+        }
+
+        var access = Studio.Token!.McpAccess();
+        if (access.State != McpAccessState.Ready)
+        {
+            _qrNote = access.State switch
+            {
+                McpAccessState.LoopbackOnly => L["Studio only listens on this PC. Open it to the network under Settings, Listener, Allow other PCs, save and restart. See docs/lan-access.md."],
+                McpAccessState.NoAddress => L["No network address found. Connect this PC to the network."],
+                _ => L["MCP is not running, so there is no address for a code."],
+            };
+            return;
+        }
+
+        _qrSvg = Qr.QrMatrix.Encode(access.Payload!).ToSvg(L["QR code with the MCP access"]); // the payload is not kept
+        _qrUrl = access.Url;
+        _qrOthers = access.Others;
+        _qrGeneration = Studio.Token.Generation;
+        _qrTimer?.Dispose();
+        _qrTimer = new Timer(_ => _ = InvokeAsync(() => { HideQr(); StateHasChanged(); }), null, QrLifetime, Timeout.InfiniteTimeSpan);
+    }
+
+    private void HideQr()
+    {
+        _qrTimer?.Dispose();
+        _qrTimer = null;
+        (_qrSvg, _qrUrl, _qrNote, _qrOthers) = (null, null, null, []);
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _qrTimer?.Dispose();
 
     private async Task LoginLink()
     {
@@ -151,6 +252,7 @@
             Studio.Token!.RegenerateNow(); // no session cookie in the window: a direct call
             _view = Studio.Token.View();
             _shown = null;
+            HideQr();
             _regenerated = true;
             return;
         }
