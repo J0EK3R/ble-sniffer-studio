@@ -34,7 +34,7 @@ public sealed class UiModule(Settings settings) : Module
         builder.RegisterType<ListenerState>().AsSelf().SingleInstance();
         builder.RegisterType<LoginCodes>().AsSelf().SingleInstance();
         // the same token file the loader may have created: the data directory is the single place
-        builder.Register(c => new TokenService(settings, settings.DataDir is null ? null : new TokenStore(settings.DataDir), c.ResolveOptional<WebAuth>(),
+        builder.Register(c => new TokenService(settings, ConfigPath(c), settings.DataDir is null ? null : new TokenStore(settings.DataDir), c.ResolveOptional<WebAuth>(),
             c.ResolveOptional<McpHttp>(), c.Resolve<LoginCodes>(), c.Resolve<ILoggerFactory>().CreateLogger("token"))).AsSelf().As<ITokenAccess>().SingleInstance();
         builder.Register(c => new ConfigFileSaver(ConfigPath(c))).As<IStartupConfigSaver>().SingleInstance();
         builder.Register(c => new SettingsService(settings, ConfigPath(c), c.Resolve<SnifferEngine>(), c.Resolve<MqttHost>(),

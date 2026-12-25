@@ -117,9 +117,10 @@ public static class SettingsCatalog
     /// <summary>
     /// Keys of the settings model that are deliberately not plain fields: <c>sniffer.initial</c> has its own page
     /// ("Save as startup configuration" on Configure); the MQTT password is a secret and has its own control;
-    /// <c>sniffer.dongle</c> (file key; <c>sniffer.dongles</c> is the model property) is a list of tables and has its own card on the Settings page.
+    /// <c>sniffer.dongle</c> (file key; <c>sniffer.dongles</c> is the model property) is a list of tables and has its own card on the Settings page;
+    /// <c>web.require_login</c> is a switch of the token card (it needs a form post so the browser receives its session cookie).
     /// </summary>
-    public static IReadOnlyCollection<string> Exceptions { get; } = ["sniffer.initial", "mqtt.password", "sniffer.dongle", "sniffer.dongles"];
+    public static IReadOnlyCollection<string> Exceptions { get; } = ["sniffer.initial", "mqtt.password", "sniffer.dongle", "sniffer.dongles", "web.require_login"];
 
     /// <summary>
     /// The keys that live in the <c>[mqtt.limits]</c> table of the file.

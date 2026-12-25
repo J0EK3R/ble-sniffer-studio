@@ -22,7 +22,7 @@ public sealed class WebModule(Settings settings) : Module
 
         var token = settings.NoAuth ? null : settings.McpToken;
         builder.Register(c => new McpHttp(c.Resolve<Mcp.McpDispatcher>(), token)).AsSelf().SingleInstance();
-        builder.Register(_ => new WebAuth(token)).AsSelf().SingleInstance();
+        builder.Register(_ => new WebAuth(token, settings.Web.RequireLogin)).AsSelf().SingleInstance();
         builder.Register(c => new WebEndpoints(c.Resolve<WebAuth>(), Path.GetFullPath(settings.Sniffer.RecordDir), c.Resolve<TokenService>())).AsSelf().SingleInstance();
         // Externally owned: the shutdown step stops the listener first, then disposes it.
         builder.RegisterType<WebServer>().AsSelf().SingleInstance().ExternallyOwned();

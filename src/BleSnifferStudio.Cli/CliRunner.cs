@@ -127,13 +127,19 @@ public static class CliRunner
         return 0;
     }
 
-    // Tells the operator how to get into the web UI. The links are one-time secrets: they go straight to the error
+    // Tells the operator how to get into the web UI. Login links are one-time secrets: they go straight to the error
     // stream and never through the logger (log file, activity feed).
     private static async Task PrintLoginLinksAsync(StudioApp app, TextWriter stderr)
     {
         foreach (var link in app.CreateLoginLinks(TimeSpan.FromMinutes(60)))
         {
             await stderr.WriteLineAsync($"Open this link once to log in (valid 60 minutes): {link}");
+        }
+
+        // login switched off: the plain addresses are all there is to say (no secret in them)
+        foreach (var url in app.PlainUrls())
+        {
+            await stderr.WriteLineAsync($"Web UI (no login): {url}");
         }
     }
 

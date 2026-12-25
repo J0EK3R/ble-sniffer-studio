@@ -43,6 +43,7 @@ public sealed class HostRig : IAsyncDisposable
         settings.Sniffer.RecordDir = dir;
         settings.Sniffer.Autostart = false;
         settings.Web.Enabled = web;
+        settings.Web.RequireLogin = web; // the older web tests exercise the login; tests of the open mode switch it off in their tweak
         tweak?.Invoke(settings);
         var dongle = new SimulatedDongle();
         var app = new StudioApp(settings, new StudioOptions

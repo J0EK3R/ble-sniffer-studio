@@ -560,4 +560,13 @@
   <data name="{0}. Select the text below and press Ctrl+C ({1})." xml:space="preserve"><value>{0}. Select the text below and press Ctrl+C ({1}).</value></data>
   <data name="{0}: select the command above and press Ctrl+C." xml:space="preserve"><value>{0}: select the command above and press Ctrl+C.</value></data>
   <data name="{0}; published {1}, suppressed {2}, dropped {3}" xml:space="preserve"><value>{0}; published {1}, suppressed {2}, dropped {3}</value></data>
+  <data name="Web login:" xml:space="preserve"><value>Web login:</value></data>
+  <data name="on" xml:space="preserve"><value>on</value></data>
+  <data name="The web UI asks for the token. MCP always needs the token." xml:space="preserve"><value>The web UI asks for the token. MCP always needs the token.</value></data>
+  <data name="Anyone who can reach this port can use the web UI: settings, firmware flashing and copying the MCP token. MCP still needs the token." xml:space="preserve"><value>Anyone who can reach this port can use the web UI: settings, firmware flashing and copying the MCP token. MCP still needs the token.</value></data>
+  <data name="Forced on by --require-login for this run." xml:space="preserve"><value>Forced on by --require-login for this run.</value></data>
+  <data name="Switch the login off" xml:space="preserve"><value>Switch the login off</value></data>
+  <data name="Switch the login on" xml:space="preserve"><value>Switch the login on</value></data>
+  <data name="The login is on. This browser stays logged in." xml:space="preserve"><value>The login is on. This browser stays logged in.</value></data>
+  <data name="The login is off." xml:space="preserve"><value>The login is off.</value></data>
 </root>

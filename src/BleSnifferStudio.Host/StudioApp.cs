@@ -220,7 +220,7 @@ public sealed class StudioApp : IAsyncDisposable
 
     /// <summary>
     /// Login links for a browser: one new one-time code, one URL per address the listener can be reached by. Empty when
-    /// no login is needed (no token, web UI off). The caller shows them to the operator; they are secrets and must not be logged.
+    /// no login is needed (no token, web UI off, login switched off). The caller shows them to the operator; they are secrets and must not be logged.
     /// </summary>
     /// <param name="ttl">How long the code stays valid.</param>
     public IReadOnlyList<string> CreateLoginLinks(TimeSpan ttl)
@@ -231,8 +231,28 @@ public sealed class StudioApp : IAsyncDisposable
             return [];
         }
 
+        if (!_settings.Web.RequireLogin)
+        {
+            return []; // the login is off: PlainUrls are the way in
+        }
+
         var code = _container.Resolve<TokenService>().CreateLoginCode(ttl);
         return LoginLinks.Hosts(_settings.Mcp.Host, LoginLinks.LocalAddresses(), Environment.MachineName).Select(h => $"http://{h}:{port}/login?code={code}").ToList();
+    }
+
+    /// <summary>
+    /// The plain web UI addresses, one per address the listener can be reached by. Empty when the web UI is off or the
+    /// login is switched on (<see cref="CreateLoginLinks"/> applies then). No secret in them.
+    /// </summary>
+    public IReadOnlyList<string> PlainUrls()
+    {
+        var port = Port;
+        if (!_settings.Web.Enabled || _settings.Web.RequireLogin || port == 0)
+        {
+            return [];
+        }
+
+        return LoginLinks.Hosts(_settings.Mcp.Host, LoginLinks.LocalAddresses(), Environment.MachineName).Select(h => $"http://{h}:{port}/").ToList();
     }
 
     /// <summary>

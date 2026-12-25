@@ -45,6 +45,33 @@ public static class RequestHardening
     }
 
     /// <summary>
+    /// True when a request for this Host may use the web UI without a login while the login is switched off. Only the
+    /// names a person types on the LAN qualify: an IP literal, <c>localhost</c>, or a name whose first label is the
+    /// machine name (<c>claude-pi</c>, <c>claude-pi.fritz.box</c>, <c>claude-pi.local</c>). Any other name could be an
+    /// attacker's domain re-pointed at this address (DNS rebinding); there Origin equals Host, so the Origin check
+    /// cannot help, and the login stays in force.
+    /// </summary>
+    /// <param name="hostHeader">The Host header value (name and optional port).</param>
+    /// <param name="machineName">The machine name of this computer.</param>
+    public static bool OpenLoginHost(string hostHeader, string machineName)
+    {
+        var name = hostHeader.StartsWith('[') ? hostHeader[..(hostHeader.IndexOf(']') + 1)] : hostHeader.Split(':')[0];
+        if (name.Length == 0)
+        {
+            return false; // no Host header at all: nothing to trust
+        }
+
+        // IPAddress.TryParse accepts IPv6 without brackets only, and refuses a bracketed literal
+        if (IPAddress.TryParse(name.Trim('[', ']'), out _) || name.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var firstLabel = name.Split('.')[0];
+        return machineName.Length > 0 && firstLabel.Equals(machineName.Split('.')[0], StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// True when <paramref name="address"/> is a loopback address.
     /// </summary>
     public static bool IsLoopback(IPAddress address) => IPAddress.IsLoopback(address);

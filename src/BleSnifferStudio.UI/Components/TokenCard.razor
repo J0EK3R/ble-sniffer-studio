@@ -1,4 +1,4 @@
-@* Block "Token": where it comes from, show, copy (also over plain HTTP), regenerate, login link, take over into the store. *@
+@* Block "Token": the web login switch, where the token comes from, show, copy (also over plain HTTP), regenerate, login link, take over into the store. *@
 @inject StudioContext Studio
 @inject IJSRuntime JS
 @inject NavigationManager Nav
@@ -13,6 +13,29 @@
     }
     else
     {
+        <div class="web-login" data-key="web.require_login">
+            <p>@L["Web login:"] <b>@(access.LoginRequired ? L["on"] : L["off"])</b></p>
+            @if (access.LoginRequired)
+            {
+                <p class="muted">@L["The web UI asks for the token. MCP always needs the token."]</p>
+            }
+            else
+            {
+                <p class="error">@L["Anyone who can reach this port can use the web UI: settings, firmware flashing and copying the MCP token. MCP still needs the token."]</p>
+            }
+            @if (access.LoginForced)
+            {
+                <p class="muted">@L["Forced on by --require-login for this run."]</p>
+            }
+            else
+            {
+                <button type="button" class="@(access.LoginRequired ? "" : "primary")" @onclick="SwitchLogin">@(access.LoginRequired ? L["Switch the login off"] : L["Switch the login on"])</button>
+            }
+            @if (_accessMessage is not null)
+            {
+                <p class="info" role="status">@_accessMessage</p>
+            }
+        </div>
         <p>@L["Source:"] <b>@_view.Source</b></p>
         <p class="muted mono">@_view.Origin</p>
         <p class="mono token">@(_shown ?? _view.Masked)</p>
@@ -20,7 +43,10 @@
             <button type="button" @onclick="ToggleShow">@(_shown is null ? L["Show"] : L["Hide"])</button>
             <button type="button" @onclick="CopyToken">@L["Copy token"]</button>
             <button type="button" @onclick="CopyCommand">@L["Copy claude command"]</button>
-            <button type="button" @onclick="LoginLink">@L["Login link for another browser"]</button>
+            @if (access.LoginRequired)
+            {
+                <button type="button" @onclick="LoginLink">@L["Login link for another browser"]</button>
+            }
         </div>
         @if (_view.CanRegenerate)
         {
@@ -67,11 +93,41 @@
     private bool _failed;
     private bool _confirm;
     private bool _regenerated;
+    private string? _accessMessage;
 
     protected override void OnInitialized()
     {
         _view = Studio.Token?.View();
-        _regenerated = Nav.ToAbsoluteUri(Nav.Uri).Query.Contains("regenerated=1", StringComparison.Ordinal);
+        var query = Nav.ToAbsoluteUri(Nav.Uri).Query;
+        _regenerated = query.Contains("regenerated=1", StringComparison.Ordinal);
+        _accessMessage = query.Contains("access=on", StringComparison.Ordinal) ? L["The login is on. This browser stays logged in."].Value
+            : query.Contains("access=off", StringComparison.Ordinal) ? L["The login is off."].Value : null;
+    }
+
+    // Switches the web login. The window changes it directly; a browser posts a form so that, when switching on, the HTTP
+    // response can give it its session cookie (it would be locked out otherwise).
+    private async Task SwitchLogin()
+    {
+        var required = !Studio.Token!.LoginRequired;
+        if (Studio.Desktop)
+        {
+            try
+            {
+                Studio.Token.SetLoginRequired(required);
+                _accessMessage = required ? L["The login is on. This browser stays logged in."] : L["The login is off."];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or BleSnifferStudio.Config.ConfigFileException)
+            {
+                _accessMessage = ex.Message; // nothing was changed
+            }
+
+            return;
+        }
+
+        await JS.InvokeVoidAsync("studio.post", "/settings/access", new Dictionary<string, string>
+        {
+            ["ticket"] = Studio.Token.CreateRegenerateTicket(), ["required"] = required ? "true" : "false",
+        });
     }
 
     private void ToggleShow() => _shown = _shown is null ? Studio.Token!.Reveal() : null;

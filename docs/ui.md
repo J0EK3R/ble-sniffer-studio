@@ -43,9 +43,10 @@ Vendor advertising decoded (display filter `mouldking || powerbox`, simulated da
 
 ## Settings page
 
-**Access token.** Shows where the token comes from (stored, environment, token file) with its full path, the first
+**Access token.** Starts with the **web login** switch ("Switch the login on" / "Switch the login off"): off by default, saved to `[web] require_login`
+and effective at once. Switching on keeps the browser you clicked in logged in and sends other open pages to the login; while on, only a logged-in session can switch it off. Then it shows where the token comes from (stored, environment, token file) with its full path, the first
 characters masked, and buttons Show, Copy token, Copy claude command (the `claude mcp add` line for the address the
-browser used), Login link for another browser, Regenerate (stored token only, with confirmation) and, for a token from
+browser used), Login link for another browser (only while the login is on), Regenerate (stored token only, with confirmation) and, for a token from
 the environment or a file, Take over into the store. Regenerating invalidates the old token for MCP and every
 browser session at once; the browser that regenerated stays logged in, other open tabs return to the login. The
 desktop window uses the Windows clipboard directly.
@@ -110,7 +111,11 @@ Rules for authors and the list of tests: [help/README.md](help/README.md).
 
 ## Web access and login
 
-Without a token the web UI is only offered on loopback (`--no-auth`). With a token the browser first shows a login
+Without a token the web UI is only offered on loopback (`--no-auth`). **By default the web UI is open: no login, also on a LAN
+listener** (anyone who can reach the port can use it, including settings, firmware flashing and the token card; `/mcp` still
+needs the bearer token). The login is switched on in the token card or with `[web] require_login = true` / `--require-login`.
+While it is off, the web UI is served without cookie only for requests whose Host is an IP address, `localhost` or starts with the computer name; any other name gets the login page (DNS rebinding protection). The CLI prints the plain addresses then, not login links.
+With the login on, the browser first shows a login
 page; the token is exchanged for a signed session cookie (HttpOnly, SameSite strict, 7 days). The CLI prints a
 **login link** at startup (`http://<host>:<port>/login?code=...`) directly to the error stream, never to a log file: the
 code is valid 60 minutes and works once. Opening the link only shows a "Log in" button (so link previews cannot use

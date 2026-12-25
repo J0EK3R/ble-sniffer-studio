@@ -160,7 +160,8 @@ public static class SettingsLoader
         .Add("file", Kind.Str, (s, v) => s.File = Text(v));
 
     private static readonly Section<WebSettings> WebSection = new Section<WebSettings>("web")
-        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>());
+        .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())
+        .Add("require_login", Kind.Bool, (s, v) => s.RequireLogin = v.GetValue<bool>());
 
     private static readonly Section<DissectSettings> DissectSection = new Section<DissectSettings>("dissect")
         .Add("enabled", Kind.Bool, (s, v) => s.Enabled = v.GetValue<bool>())

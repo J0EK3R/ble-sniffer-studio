@@ -560,4 +560,13 @@
   <data name="{0}. Select the text below and press Ctrl+C ({1})." xml:space="preserve"><value>{0}. Markiere den Text unten und drücke Strg+C ({1}).</value></data>
   <data name="{0}: select the command above and press Ctrl+C." xml:space="preserve"><value>{0}: Markiere den Befehl oben und drücke Strg+C.</value></data>
   <data name="{0}; published {1}, suppressed {2}, dropped {3}" xml:space="preserve"><value>{0}; veröffentlicht {1}, unterdrückt {2}, verworfen {3}</value></data>
+  <data name="Web login:" xml:space="preserve"><value>Web-Anmeldung:</value></data>
+  <data name="on" xml:space="preserve"><value>an</value></data>
+  <data name="The web UI asks for the token. MCP always needs the token." xml:space="preserve"><value>Die Web-Oberfläche verlangt den Token. MCP braucht immer den Token.</value></data>
+  <data name="Anyone who can reach this port can use the web UI: settings, firmware flashing and copying the MCP token. MCP still needs the token." xml:space="preserve"><value>Jeder, der diesen Port erreicht, kann die Web-Oberfläche nutzen: Einstellungen, Firmware flashen und den MCP-Token kopieren. MCP braucht weiterhin den Token.</value></data>
+  <data name="Forced on by --require-login for this run." xml:space="preserve"><value>Für diesen Lauf mit --require-login erzwungen.</value></data>
+  <data name="Switch the login off" xml:space="preserve"><value>Anmeldung ausschalten</value></data>
+  <data name="Switch the login on" xml:space="preserve"><value>Anmeldung einschalten</value></data>
+  <data name="The login is on. This browser stays logged in." xml:space="preserve"><value>Die Anmeldung ist an. Dieser Browser bleibt angemeldet.</value></data>
+  <data name="The login is off." xml:space="preserve"><value>Die Anmeldung ist aus.</value></data>
 </root>

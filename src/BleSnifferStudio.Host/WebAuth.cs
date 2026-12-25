@@ -1,5 +1,8 @@
 // Authentication of the web UI: the MCP token is exchanged for a signed session cookie.
 //
+// The login can be switched off and on at run time (default off): while it is off the web UI is open for the names a
+// person types on the LAN (see RequestHardening.OpenLoginHost); /mcp is not affected and always needs the token.
+//
 // The cookie is stateless (expiry + HMAC keyed from the token), so it survives restarts and needs no server state;
 // changing the token (SetToken) invalidates every session. Failed logins are rate limited.
 
@@ -9,7 +12,7 @@ using System.Text;
 namespace BleSnifferStudio.Host;
 
 /// <summary>
-/// Token check, cookie signing and login throttling.
+/// Token check, cookie signing, login throttling and the run-time switch of the login requirement.
 /// </summary>
 public sealed class WebAuth
 {
@@ -30,28 +33,66 @@ public sealed class WebAuth
     private sealed record State(string? Token, byte[]? Key, int Generation);
 
     private volatile State _state;
+    private volatile bool _required;
+    private int _switchOns; // counts the switch-ons: anonymous pages opened while the login was off must leave
+    private readonly string _machineName;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, Queue<DateTimeOffset>> _failures = [];
     private readonly object _lock = new();
 
     /// <summary>
-    /// Creates the authenticator; a null token switches authentication off.
+    /// Creates the authenticator; a null token switches authentication off for good (<c>--no-auth</c>).
     /// </summary>
-    public WebAuth(string? token, TimeProvider? time = null)
+    /// <param name="token">The access token, null for no authentication at all.</param>
+    /// <param name="required">True when the login is switched on (<c>[web] require_login</c>).</param>
+    /// <param name="time">Clock, replaceable in tests.</param>
+    /// <param name="machineName">Machine name for the host rule (default: this computer's name), replaceable in tests.</param>
+    public WebAuth(string? token, bool required = false, TimeProvider? time = null, string? machineName = null)
     {
         _time = time ?? TimeProvider.System;
+        _machineName = machineName ?? Environment.MachineName;
         _state = Make(token, 0);
+        _required = required;
     }
 
     /// <summary>
-    /// True when a token is required.
+    /// True when the login is switched on (and there is a token to log in with).
     /// </summary>
-    public bool Required => _state.Token is not null;
+    public bool Required => _required && _state.Token is not null;
 
     /// <summary>
-    /// Counts the token changes; a circuit that started under an older generation has to log in again.
+    /// True when a token exists, so a login is possible at all (false with <c>--no-auth</c>).
     /// </summary>
-    public int Generation => _state.Generation;
+    public bool Available => _state.Token is not null;
+
+    /// <summary>
+    /// Counts the token changes and the switch-ons; a circuit that started under an older generation has to log in again.
+    /// </summary>
+    public int Generation => _state.Generation + Volatile.Read(ref _switchOns);
+
+    /// <summary>
+    /// Switches the login requirement on or off. Switching on ends every page that was opened without a login.
+    /// </summary>
+    public void SetRequired(bool required)
+    {
+        if (required && !_required)
+        {
+            Interlocked.Increment(ref _switchOns);
+        }
+
+        _required = required;
+    }
+
+    /// <summary>
+    /// True when a request for this Host has to present a valid session: the login is on, or it is off but the name is
+    /// not one the login waiver covers.
+    /// </summary>
+    public bool NeedsLogin(string hostHeader) => Available && (_required || !RequestHardening.OpenLoginHost(hostHeader, _machineName));
+
+    /// <summary>
+    /// True when the request may use the web UI: no login is needed for its Host, or its cookie is valid.
+    /// </summary>
+    public bool Authenticated(string? cookie, string hostHeader) => !NeedsLogin(hostHeader) || CookieValid(cookie);
 
     /// <summary>
     /// Replaces the token: every session cookie signed with the old one becomes invalid at once.
@@ -78,7 +119,8 @@ public sealed class WebAuth
     }
 
     /// <summary>
-    /// True when the cookie value is genuine and not expired (always true without a token).
+    /// True when the cookie value is genuine and not expired (always true without a token). Independent of the switch:
+    /// a cookie issued while the login was off stays valid after it is switched on.
     /// </summary>
     public bool CookieValid(string? cookie)
     {

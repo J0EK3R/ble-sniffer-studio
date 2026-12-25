@@ -113,6 +113,23 @@ public interface ITokenAccess
     int Generation { get; }
 
     /// <summary>
+    /// True when the web UI asks for the access token (<c>[web] require_login</c>). MCP always needs the token.
+    /// </summary>
+    bool LoginRequired { get; }
+
+    /// <summary>
+    /// True when <c>--require-login</c> forces the login on for this run (it cannot be switched off then).
+    /// </summary>
+    bool LoginForced { get; }
+
+    /// <summary>
+    /// Saves the switch to the config file and applies it at once. The file is written first; when that fails the
+    /// exception leaves the running state unchanged.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Switching off while forced by the command line.</exception>
+    void SetLoginRequired(bool required);
+
+    /// <summary>
     /// The facts about the token.
     /// </summary>
     TokenView View();

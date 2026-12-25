@@ -1,9 +1,11 @@
 // Web UI plumbing of the listener: login page, session guard, Origin rule for the Blazor circuit and file downloads.
 //
 // Order of the pipeline (see StudioApp): /mcp and /healthz are answered by McpHttp first (bearer token), then this
-// guard decides for everything else. Nothing but /login (and /logout) and the two favicon files is reachable without
-// a valid session cookie; closed are
-// pages, static framework files, the /_blazor circuit and downloads.
+// guard decides for everything else. With the login switched on nothing but /login (and /logout) and the two favicon
+// files is reachable without a valid session cookie; closed are pages, static framework files, the /_blazor circuit
+// and downloads. With the login switched off (the default) the same applies only to requests whose Host is not one a
+// person types on the LAN (DNS rebinding protection, see RequestHardening.OpenLoginHost); all others are open.
+// The Origin rule for the circuit and for every state-changing post is independent of the switch.
 
 using System.Net;
 using System.Text.RegularExpressions;
@@ -46,7 +48,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
             return;
         }
 
-        if (!auth.CookieValid(ctx.Request.Cookies[WebAuth.CookieName]))
+        if (!Authenticated(ctx))
         {
             await DenyAsync(ctx);
             return;
@@ -55,6 +57,12 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         if (path == "/settings/token/regenerate")
         {
             await RegenerateAsync(ctx);
+            return;
+        }
+
+        if (path == "/settings/access")
+        {
+            await SwitchAccessAsync(ctx);
             return;
         }
 
@@ -67,6 +75,9 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
 
         await next(ctx);
     }
+
+    // True when the request needs no login (login off, trusted Host) or carries a valid session cookie.
+    private bool Authenticated(HttpContext ctx) => auth.Authenticated(ctx.Request.Cookies[WebAuth.CookieName], ctx.Request.Headers.Host.ToString());
 
     /// <summary>
     /// Serves a recording as a download (after the guard).
@@ -121,7 +132,8 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
 
     private async Task LoginAsync(HttpContext ctx)
     {
-        if (!auth.Required || (HttpMethods.IsGet(ctx.Request.Method) && auth.CookieValid(ctx.Request.Cookies[WebAuth.CookieName])))
+        // nothing to log in for (login off and a trusted Host, or no token at all), or already logged in
+        if (!auth.NeedsLogin(ctx.Request.Headers.Host.ToString()) || (HttpMethods.IsGet(ctx.Request.Method) && Authenticated(ctx)))
         {
             ctx.Response.Redirect("/");
             return;
@@ -130,7 +142,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         if (HttpMethods.IsGet(ctx.Request.Method))
         {
             // the code is only shown to the form, never consumed by a GET: link previewers and scanners would burn it
-            await PageAsync(ctx, StatusCodes.Status200OK, null, ctx.Request.Query["code"].ToString());
+            await PageAsync(ctx, StatusCodes.Status200OK, null, ctx.Request.Query["code"].ToString(), !auth.Required);
             return;
         }
 
@@ -178,7 +190,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
     // (the guard checked it), an Origin header naming this host and the one-time ticket of the form (CSRF protection).
     private async Task RegenerateAsync(HttpContext ctx)
     {
-        if (!auth.CookieValid(ctx.Request.Cookies[WebAuth.CookieName]))
+        if (!Authenticated(ctx))
         {
             await DenyAsync(ctx);
             return;
@@ -208,6 +220,57 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         ctx.Response.Redirect("/settings?regenerated=1", false);
     }
 
+    // POST /settings/access (form fields ticket and required=true|false): switches the web login on or off. The guard has
+    // already demanded a valid session when the login is on, so only a logged-in browser can switch it off. Needs the
+    // Origin header of the own page and the one-time ticket (CSRF protection). The setting is written to the config file
+    // first; only when that worked the running state changes, so a failed save never leaves a different state running.
+    // Switching on gives this browser its session cookie, so it is not locked out by its own click.
+    private async Task SwitchAccessAsync(HttpContext ctx)
+    {
+        if (!HttpMethods.IsPost(ctx.Request.Method))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+            return;
+        }
+
+        if (!ctx.Request.Headers.ContainsKey("Origin") || !OriginOk(ctx.Request))
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden; // a form post of this page always carries its Origin
+            return;
+        }
+
+        var form = await ctx.Request.ReadFormAsync();
+        if (!tokens.RedeemTicket(form["ticket"].ToString()) || !auth.Available)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        var required = string.Equals(form["required"].ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            tokens.SetLoginRequired(required);
+        }
+        catch (InvalidOperationException)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status409Conflict; // forced by --require-login
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BleSnifferStudio.Config.ConfigFileException)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status500InternalServerError; // the config file could not be written: nothing changed
+            await ctx.Response.WriteAsync("the setting could not be saved");
+            return;
+        }
+
+        if (required)
+        {
+            SetCookie(ctx);
+        }
+
+        ctx.Response.Redirect(required ? "/settings?access=on" : "/settings?access=off", false);
+    }
+
     private async Task LogoutAsync(HttpContext ctx)
     {
         if (HttpMethods.IsPost(ctx.Request.Method) && OriginOk(ctx.Request))
@@ -233,12 +296,14 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         return host == request.Headers.Host.ToString();
     }
 
-    private static async Task PageAsync(HttpContext ctx, int status, string? error, string? code = null)
+    // The login page; hostNote explains why a page asks for the token although the login is switched off.
+    private static async Task PageAsync(HttpContext ctx, int status, string? error, string? code = null, bool hostNote = false)
     {
         ctx.Response.StatusCode = status;
         ctx.Response.ContentType = "text/html; charset=utf-8";
         ctx.Response.Headers.CacheControl = "no-store";
         var message = error is null ? "" : $"<div class=\"error\">{WebUtility.HtmlEncode(error)}</div>";
+        var note = hostNote ? "<p class=\"muted\">The login is off, but not for this address: use the IP address or the host name of the computer.</p>" : "";
         // with a login link the form carries the code instead of asking for the token
         var field = string.IsNullOrEmpty(code)
             ? "<label for=\"token\" class=\"muted\">Access token</label><input id=\"token\" name=\"token\" type=\"password\" autocomplete=\"current-password\" autofocus required>"
@@ -247,7 +312,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
             <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
             <meta name="color-scheme" content="light dark"><script>{{UiAssets.ThemeBootstrap}}</script><style>{{UiAssets.EarlyCss}}</style><title>ble-sniffer-studio login</title>{{UiAssets.FaviconLinks}}<style>{{UiAssets.Css}}</style></head>
             <body><form class="login" method="post" action="/login"><h2>ble-sniffer-studio</h2>
-            {{field}}
+            {{note}}{{field}}
             {{message}}<button class="primary" type="submit">Log in</button></form></body></html>
             """);
     }
