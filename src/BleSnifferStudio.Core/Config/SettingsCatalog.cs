@@ -143,6 +143,7 @@ public static class SettingsCatalog
         new("mcp", "host", "Bind address", "127.0.0.1 = this PC only; 0.0.0.0 = reachable from the LAN (plain HTTP, needs a firewall rule).", FieldKind.Text, ApplyMode.Restart, TopicWeb, s => s.Mcp.Host),
         new("mcp", "port", "Port", "TCP port of MCP and the web UI.", FieldKind.Int, ApplyMode.Restart, TopicMcpServer, s => s.Mcp.Port),
         new("web", "enabled", "Web UI", "Serve this web UI on the same port.", FieldKind.Bool, ApplyMode.Restart, TopicWeb, s => s.Web.Enabled),
+        new("web", "block_embedding", "Block embedding in other sites", "On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once.", FieldKind.Bool, ApplyMode.Immediate, TopicWeb, s => s.Web.BlockEmbedding),
         new("mcp", "token_file", "Token file", "Read the access token from this file instead of using the stored token.", FieldKind.Text, ApplyMode.Restart, TopicToken, s => s.Mcp.TokenFile, true),
         new("mcp", "max_wait_s", "Longest wait_for (s)", "Upper limit of the wait_for tool.", FieldKind.Float, ApplyMode.Restart, TopicMcpServer, s => s.Mcp.MaxWaitS, true),
         new("mcp", "max_response_chars", "Largest tool answer (characters)", "Hard cap of one MCP answer.", FieldKind.Int, ApplyMode.Restart, TopicMcpServer, s => s.Mcp.MaxResponseChars, true),

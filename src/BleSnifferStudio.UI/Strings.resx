@@ -569,4 +569,6 @@
   <data name="Switch the login on" xml:space="preserve"><value>Switch the login on</value></data>
   <data name="The login is on. This browser stays logged in." xml:space="preserve"><value>The login is on. This browser stays logged in.</value></data>
   <data name="The login is off." xml:space="preserve"><value>The login is off.</value></data>
+  <data name="Block embedding in other sites" xml:space="preserve"><value>Block embedding in other sites</value></data>
+  <data name="On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once." xml:space="preserve"><value>On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once.</value></data>
 </root>

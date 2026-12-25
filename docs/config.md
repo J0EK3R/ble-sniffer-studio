@@ -88,7 +88,10 @@ the `configure` tool, applied after every (re)connect. `[[sniffer.dongle]]` entr
 
 `[mcp]`: `enabled`, `host`, `port` (8780), `token_file`, `max_wait_s` (120), `max_response_chars` (30000).
 
-`[web]`: `enabled` (true), `require_login` (false). `require_login = true` makes the web UI ask for the access token (login page,
+`[web]`: `enabled` (true), `require_login` (false), `block_embedding` (false). `block_embedding = true` sends `X-Frame-Options: SAMEORIGIN` and
+`Content-Security-Policy: frame-ancestors 'self'` with every response; off (the default, also without the key) the UI can be shown in an iframe of another site,
+which a hostile page could use for clickjacking. With the web login on, the `SameSite=Strict` session cookie is not sent inside a frame of another site, and an
+HTTPS page cannot embed the plain HTTP UI. It applies at once when changed in Settings > Access > Web UI and LAN. `require_login = true` makes the web UI ask for the access token (login page,
 session cookie); the default (and a missing key) is an open web UI. It never affects `/mcp`, which always needs the bearer token.
 The key is switched on and off at run time in Settings > Access > Token (no restart); `--require-login` forces it on for one run.
 With the login off, anyone who can reach the port can use the web UI, including settings, firmware flashing and copying the MCP token. One Kestrel listener serves MCP, `/healthz` and the web UI (see [ui.md](ui.md)); it exists

@@ -569,4 +569,6 @@
   <data name="Switch the login on" xml:space="preserve"><value>Anmeldung einschalten</value></data>
   <data name="The login is on. This browser stays logged in." xml:space="preserve"><value>Die Anmeldung ist an. Dieser Browser bleibt angemeldet.</value></data>
   <data name="The login is off." xml:space="preserve"><value>Die Anmeldung ist aus.</value></data>
+  <data name="Block embedding in other sites" xml:space="preserve"><value>Einbetten in andere Seiten verbieten</value></data>
+  <data name="On: other sites cannot show this web UI in an iframe (X-Frame-Options and frame-ancestors). Off: it can be embedded, which also allows clickjacking by a hostile page. Applies at once." xml:space="preserve"><value>An: Andere Seiten können diese Web-Oberfläche nicht in einem iframe anzeigen (X-Frame-Options und frame-ancestors). Aus: Sie kann eingebettet werden, was auch Clickjacking durch eine feindliche Seite erlaubt. Gilt sofort.</value></data>
 </root>

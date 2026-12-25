@@ -114,6 +114,7 @@ Rules for authors and the list of tests: [help/README.md](help/README.md).
 Without a token the web UI is only offered on loopback (`--no-auth`). **By default the web UI is open: no login, also on a LAN
 listener** (anyone who can reach the port can use it, including settings, firmware flashing and the token card; `/mcp` still
 needs the bearer token). The login is switched on in the token card or with `[web] require_login = true` / `--require-login`.
+The UI can be embedded in an iframe of another site unless `[web] block_embedding` is on (see [config.md](config.md) for the clickjacking risk and limits).
 While it is off, the web UI is served without cookie only for requests whose Host is an IP address, `localhost` or starts with the computer name; any other name gets the login page (DNS rebinding protection). The CLI prints the plain addresses then, not login links.
 With the login on, the browser first shows a login
 page; the token is exchanged for a signed session cookie (HttpOnly, SameSite strict, 7 days). The CLI prints a

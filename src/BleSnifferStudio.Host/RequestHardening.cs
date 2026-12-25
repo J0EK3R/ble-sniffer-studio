@@ -12,18 +12,26 @@ public static class RequestHardening
 {
     /// <summary>
     /// Adds <c>Referrer-Policy: same-origin</c> (nothing is sent to other sites, so a login link in the address bar
-    /// never leaves) and <c>X-Frame-Options: DENY</c> (no framing of the UI). The desktop window does not use HTTP and
-    /// is not affected.
+    /// never leaves). While <paramref name="blockEmbedding"/> is on it also adds <c>X-Frame-Options: SAMEORIGIN</c> and
+    /// <c>Content-Security-Policy: frame-ancestors 'self'</c> (only this site may frame the UI); while it is off (the
+    /// default) neither header is sent, so the UI can be embedded. The framework's own defaults for both headers are
+    /// switched off in the web server, so these are the only source. The desktop window does not use HTTP and is not affected.
     /// </summary>
+    /// <param name="response">The response to add the headers to.</param>
+    /// <param name="blockEmbedding">The <c>[web] block_embedding</c> option.</param>
     /// <remarks>
     /// <c>no-referrer</c> must not be used: it makes the browser send <c>Origin: null</c> with form posts, which the
     /// origin check (correctly) refuses, so login, logout and "new token" would fail. With <c>same-origin</c> the own
     /// forms carry their real Origin while cross-site requests carry no referrer at all.
     /// </remarks>
-    public static void AddHeaders(HttpResponse response)
+    public static void AddHeaders(HttpResponse response, bool blockEmbedding)
     {
         response.Headers["Referrer-Policy"] = "same-origin";
-        response.Headers["X-Frame-Options"] = "DENY";
+        if (blockEmbedding)
+        {
+            response.Headers["X-Frame-Options"] = "SAMEORIGIN";
+            response.Headers["Content-Security-Policy"] = "frame-ancestors 'self'";
+        }
     }
 
     /// <summary>

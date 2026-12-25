@@ -287,6 +287,12 @@ public sealed class WebSettings
     /// open, only <c>/mcp</c> keeps its bearer token. A missing key means off, also for config files of older versions.
     /// </summary>
     public bool RequireLogin { get; set; }
+
+    /// <summary>
+    /// Forbid other sites to show the web UI in an iframe (<c>X-Frame-Options: SAMEORIGIN</c> and CSP
+    /// <c>frame-ancestors 'self'</c> on every response). Default off: the UI can be embedded; a missing key means off.
+    /// </summary>
+    public bool BlockEmbedding { get; set; }
 }
 
 /// <summary>

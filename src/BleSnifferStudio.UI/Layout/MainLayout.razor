@@ -21,7 +21,7 @@
         <NavLink href="status">@L["Status"]</NavLink>
         <NavLink href="settings">@L["Settings"]</NavLink>
         <a class="help-icon" href="help/@HelpContext.TopicForPath(Nav.ToBaseRelativePath(Nav.Uri))" aria-label="@L["Help for this page"]" title="@L["Help for this page"]"><span aria-hidden="true">?</span> @L["Help"]</a>
-        @if (Studio.Info.AuthRequired)
+        @if (Studio.Info.AuthRequired && Studio.Token is not { LoginRequired: false })
         {
             <form method="post" action="/logout"><button type="submit">@L["Log out"]</button></form>
         }
