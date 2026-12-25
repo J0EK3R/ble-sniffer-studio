@@ -167,7 +167,7 @@
             return;
         }
 
-        await JS.InvokeVoidAsync("studio.post", "/settings/access", new Dictionary<string, string>
+        await JS.InvokeVoidAsync("studio.post", "/settings/access/login", new Dictionary<string, string>
         {
             ["ticket"] = Studio.Token.CreateRegenerateTicket(), ["required"] = required ? "true" : "false",
         });

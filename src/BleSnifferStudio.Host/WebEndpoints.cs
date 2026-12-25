@@ -60,7 +60,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
             return;
         }
 
-        if (path == "/settings/access")
+        if (path == "/settings/access/login")
         {
             await SwitchAccessAsync(ctx);
             return;
@@ -220,7 +220,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
         ctx.Response.Redirect("/settings?regenerated=1", false);
     }
 
-    // POST /settings/access (form fields ticket and required=true|false): switches the web login on or off. The guard has
+    // POST /settings/access/login (form fields ticket and required=true|false): switches the web login on or off. The guard has
     // already demanded a valid session when the login is on, so only a logged-in browser can switch it off. Needs the
     // Origin header of the own page and the one-time ticket (CSRF protection). The setting is written to the config file
     // first; only when that worked the running state changes, so a failed save never leaves a different state running.

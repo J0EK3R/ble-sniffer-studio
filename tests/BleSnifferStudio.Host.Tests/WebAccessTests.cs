@@ -50,7 +50,7 @@ public class WebAccessTests
             fields["ticket"] = rig.App.Container.Resolve<TokenService>().CreateRegenerateTicket();
         }
 
-        var request = new HttpRequestMessage(HttpMethod.Post, "/settings/access") { Content = new FormUrlEncodedContent(fields) };
+        var request = new HttpRequestMessage(HttpMethod.Post, "/settings/access/login") { Content = new FormUrlEncodedContent(fields) };
         request.Headers.Add("Origin", origin ?? http.BaseAddress!.GetLeftPart(UriPartial.Authority));
         if (cookie is not null)
         {
@@ -183,6 +183,35 @@ public class WebAccessTests
         using var health = await http.GetAsync("/healthz");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         Assert.False((await rig.CallAsync("status")).IsError); // with the token it works
+    }
+
+    /// <summary>
+    /// Every settings topic path can be opened directly (reload, bookmark): HTML, never a 405 from a POST endpoint.
+    /// </summary>
+    [Fact]
+    public async Task EverySettingsTopicPathServesThePageForGet()
+    {
+        await using var rig = await OpenRigAsync();
+        using var http = Client(rig);
+        foreach (var node in BleSnifferStudio.UI.SettingsPanel.SettingsTree.All)
+        {
+            using var response = await http.SendAsync(Get("/settings/" + node.Path));
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"/settings/{node.Path} -> {(int)response.StatusCode}");
+            Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        }
+    }
+
+    /// <summary>
+    /// A GET on the switch endpoint changes nothing: it answers 405 and the login stays off.
+    /// </summary>
+    [Fact]
+    public async Task GetOnTheSwitchEndpointChangesNothing()
+    {
+        await using var rig = await OpenRigAsync();
+        using var http = Client(rig);
+        using var response = await http.SendAsync(Get("/settings/access/login"));
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+        Assert.False(rig.App.Container.Resolve<Settings>().Web.RequireLogin);
     }
 
     /// <summary>

@@ -172,7 +172,7 @@ public sealed class TokenCardTests : BunitContext
         Assert.DoesNotContain("Login link for another browser", cut.Markup);
         cut.FindAll("button").Single(b => b.TextContent == "Switch the login on").Click();
         var post = Assert.Single(JSInterop.Invocations, i => i.Identifier == "studio.post");
-        Assert.Equal("/settings/access", post.Arguments[0]);
+        Assert.Equal("/settings/access/login", post.Arguments[0]);
         var fields = (Dictionary<string, string>)post.Arguments[1]!;
         Assert.Equal("true", fields["required"]);
         Assert.Equal("tTICKET", fields["ticket"]);
