@@ -1,5 +1,6 @@
 // The access token at run time: what the settings page shows, copy, regenerate and login codes.
 
+using System.Text.Json.Nodes;
 using BleSnifferStudio.Config;
 using BleSnifferStudio.UI;
 using Microsoft.Extensions.Logging;
@@ -11,7 +12,7 @@ namespace BleSnifferStudio.Host;
 /// session authenticator and the MCP handler in one call, so nothing keeps accepting the old one. The token is never
 /// written to a log: only the fact that it changed is.
 /// </summary>
-public sealed class TokenService(Settings settings, TokenStore? store, WebAuth? auth, McpHttp? http, LoginCodes tickets, ILogger log) : ITokenAccess
+public sealed class TokenService(Settings settings, string configPath, TokenStore? store, WebAuth? auth, McpHttp? http, LoginCodes tickets, ILogger log) : ITokenAccess
 {
     // Tickets of the regenerate form live shortly: the form is posted right after the confirmation.
     private static readonly TimeSpan TicketLifetime = TimeSpan.FromMinutes(2);
@@ -25,6 +26,27 @@ public sealed class TokenService(Settings settings, TokenStore? store, WebAuth? 
     /// The login codes of this application (the login page consumes them).
     /// </summary>
     internal LoginCodes Codes => _codes;
+
+    /// <inheritdoc />
+    public bool LoginRequired => settings.Web.RequireLogin;
+
+    /// <inheritdoc />
+    public bool LoginForced => settings.RequireLoginForced;
+
+    /// <inheritdoc />
+    public void SetLoginRequired(bool required)
+    {
+        if (!required && settings.RequireLoginForced)
+        {
+            throw new InvalidOperationException("the login is forced on by --require-login for this run");
+        }
+
+        // persist first: when the file cannot be written the exception leaves the running state untouched
+        ConfigFileWriter.SaveSections(configPath, new JsonObject { ["web"] = new JsonObject { ["require_login"] = required } });
+        settings.Web.RequireLogin = required;
+        auth?.SetRequired(required);
+        log.LogInformation("the web login was switched {State}", required ? "on" : "off");
+    }
 
     /// <inheritdoc />
     public TokenView View()

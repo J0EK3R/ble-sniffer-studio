@@ -126,7 +126,7 @@ public sealed class HardeningTests
         using var health = await rig.Http.GetAsync("/healthz");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         Assert.Equal("same-origin", health.Headers.GetValues("Referrer-Policy").Single());
-        Assert.Equal("DENY", health.Headers.GetValues("X-Frame-Options").Single());
+        Assert.False(health.Headers.Contains("X-Frame-Options")); // embedding is allowed by default
 
         using var login = await rig.Http.GetAsync("/login");
         Assert.Equal("same-origin", login.Headers.GetValues("Referrer-Policy").Single());

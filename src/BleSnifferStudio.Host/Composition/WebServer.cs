@@ -45,6 +45,9 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
         if (web)
         {
             AddDataProtection(builder.Services);
+            // the framework adds X-Frame-Options (antiforgery) and CSP frame-ancestors (interactive pages) by itself: off here,
+            // RequestHardening sets both while [web] block_embedding is on
+            builder.Services.AddAntiforgery(o => o.SuppressXFrameOptionsHeader = true);
             builder.Services.AddLocalization(); // IStringLocalizer<Strings> of the shared UI
             builder.Services.AddRazorComponents().AddInteractiveServerComponents();
             builder.WebHost.UseStaticWebAssets(); // framework scripts (_framework/blazor.web.js) from the build manifest
@@ -60,7 +63,7 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
         var loopbackOnly = RequestHardening.IsLoopback(ResolveHost(settings.Mcp.Host));
         app.Use(async (ctx, next) =>
         {
-            RequestHardening.AddHeaders(ctx.Response);
+            RequestHardening.AddHeaders(ctx.Response, settings.Web.BlockEmbedding); // read per response: the switch applies at once
             if (!RequestHardening.HostAllowed(ctx.Request.Headers.Host.ToString(), loopbackOnly))
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden; // DNS rebinding: the page names another host
@@ -88,7 +91,7 @@ public sealed class WebServer(Settings settings, ListenerState listener, McpHttp
             app.UseStaticFiles();
             app.UseAntiforgery();
             app.MapGet("/download/{**file}", (string file) => endpoints.Download(file));
-            app.MapRazorComponents<UI.App>().AddInteractiveServerRenderMode();
+            app.MapRazorComponents<UI.App>().AddInteractiveServerRenderMode(o => o.ContentSecurityFrameAncestorsPolicy = null);
         }
 
         try

@@ -19,6 +19,18 @@ public sealed class TokenCardTests : BunitContext
 
         public bool CanAdopt { get; set; }
 
+        public bool LoginRequired { get; set; } = true;
+
+        public bool LoginForced { get; set; }
+
+        public List<bool> LoginSwitches { get; } = [];
+
+        public void SetLoginRequired(bool required)
+        {
+            LoginSwitches.Add(required);
+            LoginRequired = required;
+        }
+
         public bool Adopted { get; private set; }
 
         public bool Regenerated { get; private set; }
@@ -49,10 +61,10 @@ public sealed class TokenCardTests : BunitContext
 
     private static readonly TokenView Stored = new(true, "stored", "stored token /home/x/mcp-token.txt", "0123\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022", true, null);
 
-    private async Task<(IRenderedComponent<TokenCard> Cut, FakeToken Token)> RenderAsync(TokenView view, IClipboardService? clipboard = null, bool desktop = false, bool canAdopt = false)
+    private async Task<(IRenderedComponent<TokenCard> Cut, FakeToken Token)> RenderAsync(TokenView view, IClipboardService? clipboard = null, bool desktop = false, bool canAdopt = false, bool loginRequired = true, bool forced = false)
     {
         var rig = await EngineRig.CreateAsync();
-        var token = new FakeToken(view) { CanAdopt = canAdopt };
+        var token = new FakeToken(view) { CanAdopt = canAdopt, LoginRequired = loginRequired, LoginForced = forced };
         Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
             Token: token, Clipboard: clipboard, Desktop: desktop));
         return (Render<TokenCard>(), token);
@@ -136,6 +148,47 @@ public sealed class TokenCardTests : BunitContext
         Assert.Equal("tTICKET", ((Dictionary<string, string>)post.Arguments[1]!)["ticket"]);
         Assert.False(token.Regenerated);
         invocation.SetVoidResult();
+    }
+
+    /// <summary>
+    /// With the login off the card warns, offers no login link and posts the switch-on form with a ticket.
+    /// </summary>
+    [Fact]
+    public async Task LoginOffWarnsAndSwitchesOnByForm()
+    {
+        JSInterop.SetupVoid("studio.post", _ => true);
+        var (cut, _) = await RenderAsync(Stored, loginRequired: false);
+        Assert.Contains("Anyone who can reach this port", cut.Markup);
+        Assert.DoesNotContain("Login link for another browser", cut.Markup);
+        cut.FindAll("button").Single(b => b.TextContent == "Switch the login on").Click();
+        var post = Assert.Single(JSInterop.Invocations, i => i.Identifier == "studio.post");
+        Assert.Equal("/settings/access", post.Arguments[0]);
+        var fields = (Dictionary<string, string>)post.Arguments[1]!;
+        Assert.Equal("true", fields["required"]);
+        Assert.Equal("tTICKET", fields["ticket"]);
+    }
+
+    /// <summary>
+    /// The window switches directly; a login forced by the command line offers no switch.
+    /// </summary>
+    [Fact]
+    public async Task DesktopSwitchesDirectly()
+    {
+        var (cut, token) = await RenderAsync(Stored, desktop: true);
+        cut.FindAll("button").Single(b => b.TextContent == "Switch the login off").Click();
+        Assert.Equal([false], token.LoginSwitches);
+        Assert.Contains("The login is off.", cut.Markup);
+    }
+
+    /// <summary>
+    /// A login forced by the command line offers no switch.
+    /// </summary>
+    [Fact]
+    public async Task ForcedLoginHasNoSwitch()
+    {
+        var (forced, _) = await RenderAsync(Stored, forced: true);
+        Assert.Contains("--require-login", forced.Markup);
+        Assert.DoesNotContain(forced.FindAll("button"), b => b.TextContent.StartsWith("Switch the login", StringComparison.Ordinal));
     }
 
     /// <summary>

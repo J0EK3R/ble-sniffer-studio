@@ -31,6 +31,7 @@ public sealed class CliOptions
           --no-mcp             do not start the MCP server
           --no-auth            MCP without token (loopback only)
           --no-web             do not serve the web UI
+          --require-login      ask for the access token in the web UI for this run (default: the web UI is open)
           --mqtt-host HOST     MQTT broker host (enables MQTT)
           --mqtt-port PORT     MQTT broker port
           --no-mqtt            disable MQTT
@@ -71,6 +72,9 @@ public sealed class CliOptions
 
     /// <summary>Disable the web UI.</summary>
     public bool NoWeb { get; private set; }
+
+    /// <summary>Force the web login on for this run.</summary>
+    public bool RequireLogin { get; private set; }
 
     /// <summary>MQTT host.</summary>
     public string? MqttHost { get; private set; }
@@ -137,6 +141,7 @@ public sealed class CliOptions
                 case "--no-mcp": o.NoMcp = Flag(arg, inline); break;
                 case "--no-auth": o.NoAuth = Flag(arg, inline); break;
                 case "--no-web": o.NoWeb = Flag(arg, inline); break;
+                case "--require-login": o.RequireLogin = Flag(arg, inline); break;
                 case "--no-mqtt": o.NoMqtt = Flag(arg, inline); break;
                 case "--simulate": o.Simulate = Flag(arg, inline); break;
                 case "--simulate-dongles": (o.Simulate, o.SimulateDongles) = (true, DongleCount(arg, Value())); break;
@@ -166,6 +171,12 @@ public sealed class CliOptions
         s.Mcp.Enabled &= !NoMcp;
         s.Mqtt.Enabled = (s.Mqtt.Enabled || MqttHost is not null) && !NoMqtt;
         s.Web.Enabled &= !NoWeb;
+        if (RequireLogin)
+        {
+            s.Web.RequireLogin = true;
+            s.RequireLoginForced = true; // the Settings page must not switch it off for this run
+        }
+
         if (SimulateDongles >= 2 && s.Sniffer.Dongles.Count == 0)
         {
             // several simulated dongles need one [[sniffer.dongle]] entry each; they are found by their simulated serial numbers

@@ -281,6 +281,18 @@ public sealed class WebSettings
     /// Serve the web UI on the listener of <c>[mcp]</c>.
     /// </summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>
+    /// Ask for the access token (login page, session cookie) before the web UI is served. Default off: the web UI is
+    /// open, only <c>/mcp</c> keeps its bearer token. A missing key means off, also for config files of older versions.
+    /// </summary>
+    public bool RequireLogin { get; set; }
+
+    /// <summary>
+    /// Forbid other sites to show the web UI in an iframe (<c>X-Frame-Options: SAMEORIGIN</c> and CSP
+    /// <c>frame-ancestors 'self'</c> on every response). Default off: the UI can be embedded; a missing key means off.
+    /// </summary>
+    public bool BlockEmbedding { get; set; }
 }
 
 /// <summary>
@@ -431,6 +443,11 @@ public sealed class Settings
     /// <c>--no-auth</c>: serve MCP without a token (loopback only).
     /// </summary>
     public bool NoAuth { get; set; }
+
+    /// <summary>
+    /// <c>--require-login</c>: the web login is forced on for this run; the Settings page cannot switch it off.
+    /// </summary>
+    public bool RequireLoginForced { get; set; }
 
     /// <summary>
     /// Directory of the config file (base of relative paths).

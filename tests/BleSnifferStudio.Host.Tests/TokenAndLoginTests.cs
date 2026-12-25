@@ -330,7 +330,7 @@ public class TokenAndLoginTests
         var stderr = new StringWriter();
         var stdout = new StringWriter();
         var ready = new TaskCompletionSource<StudioApp>();
-        var run = CliRunner.RunAsync(["--simulate", "--mcp-port=0", "--record-dir", Path.Combine(home, "rec")], env, stdout, stderr, stop.Token,
+        var run = CliRunner.RunAsync(["--simulate", "--require-login", "--mcp-port=0", "--record-dir", Path.Combine(home, "rec")], env, stdout, stderr, stop.Token,
             app => ready.TrySetResult(app));
         var app = await ready.Task.WaitAsync(TimeSpan.FromSeconds(20));
         var line = stderr.ToString().Split('\n').Single(l => l.Contains("/login?code="));

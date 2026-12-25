@@ -11,8 +11,9 @@ machine) or the web UI over the LAN:
    New-NetFirewallRule -DisplayName ble-sniffer-studio -Direction Inbound -Protocol TCP -LocalPort 8780 -Action Allow -Profile Private
    ```
 
-2. **Open the web UI on the other PC.** The CLI prints one login link per address (computer name and IPv4 addresses):
-   open it once in the browser and press "Log in". The Windows app has no console: open Settings, "Login link for
+2. **Open the web UI on the other PC.** By default the web UI has **no login**: the CLI prints the plain addresses
+   (computer name and IPv4 addresses), open one in the browser. If you switched the login on (Settings, "Switch the login on",
+   or `[web] require_login = true`), the CLI prints one login link per address instead: open it once in the browser and press "Log in". The Windows app has no console: open Settings, "Login link for
    another browser" and paste the link into the other browser (valid 10 minutes, works once). The link cannot be used a second time.
 
 3. **Register MCP in Claude.** Settings, "Copy claude command" puts the complete `claude mcp add ...` line (with the
@@ -20,6 +21,12 @@ machine) or the web UI over the LAN:
    address of the PC, so the command contains an address the other machine can reach.
 
 ## Things to know
+
+- **Security: with the login off (the default) anyone on the LAN can use the web UI**, including Settings, firmware flashing and
+  "Copy token" (which reveals the MCP token). Only `/mcp` keeps requiring the token. Switch the login on in Settings > Access > Token
+  (or set `[web] require_login = true`) on a network you do not fully trust. The login is only waived for requests whose Host is an IP
+  address, `localhost` or starts with this computer's name (`claude-pi`, `claude-pi.fritz.box`, `claude-pi.local`); a request for any
+  other name (DNS rebinding) still gets the login page.
 
 - The connection is plain HTTP. Anyone who can read your network traffic can see the login link, the token or the session
   cookie. A login link is better than typing the token because it is useless after its first use. Use a trusted LAN,

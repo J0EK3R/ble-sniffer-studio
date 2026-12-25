@@ -8,9 +8,14 @@ One listener serves MCP (`/mcp`), the web UI and a health check (`/healthz`). Se
 - **Bind address**: `127.0.0.1` = this PC only (the default), `0.0.0.0` = reachable from the LAN.
 - **Port**: default 8780.
 - **Web UI**: serve this web UI on the same port.
+- **Block embedding in other sites**: off by default, so another page can show this web UI in an iframe. On sends `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self'` with every answer. Applies at once, no restart.
 - **Advanced**: token file, longest `wait_for`, largest tool answer.
 
-All of these need a restart to take effect.
+All of these need a restart to take effect, except the embedding switch.
+
+## Embedding the web UI in another page
+
+With the embedding lock off, a page on another site can show this UI in an iframe, and a hostile page could use that for clickjacking (tricking you into clicking inside the hidden frame). Switch the lock on if you do not embed the UI. Limits when embedding: with the web login on, the session cookie is `SameSite=Strict` and is not sent inside a frame of another site, so the frame shows the login page; an HTTPS page cannot embed this plain HTTP UI (the browser blocks mixed content).
 
 ## Use it from another PC
 
@@ -18,7 +23,7 @@ All of these need a restart to take effect.
 2. Tick "I understand that other PCs connect over plain HTTP."
 3. Windows blocks incoming connections by default. Run the shown firewall command once in an administrator PowerShell (**Copy command** copies it).
 4. Press **Save** and restart the program.
-5. On the other PC, open a login link: the command line program prints one per address at start, the Windows app creates one in [Settings > Access > Token](../token/README.md) ("Login link for another browser").
+5. On the other PC, open the address the command line program prints at start. With the login switched on it prints a login link per address instead, and the Windows app creates one in [Settings > Access > Token](../token/README.md) ("Login link for another browser").
 6. For Claude on the other machine use **Copy claude command** in Settings > Access > Token.
 
 **This PC only (127.0.0.1)** switches back.

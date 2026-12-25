@@ -46,6 +46,23 @@ public class CliTests
         Assert.Contains("error:", err);
     }
 
+    /// <summary>
+    /// <c>--require-login</c> forces the web login on for the run and marks it as forced; without it nothing changes.
+    /// </summary>
+    [Fact]
+    public async Task RequireLoginFlagForcesTheLoginOn()
+    {
+        var plain = new BleSnifferStudio.Config.Settings();
+        CliOptions.Parse([]).Apply(plain);
+        Assert.False(plain.Web.RequireLogin);
+        var forced = new BleSnifferStudio.Config.Settings();
+        CliOptions.Parse(["--require-login"]).Apply(forced);
+        Assert.True(forced.Web.RequireLogin);
+        Assert.True(forced.RequireLoginForced);
+        Assert.Contains("--require-login", CliOptions.Usage);
+        await Task.CompletedTask;
+    }
+
     [Fact]
     public async Task ListPortsExitsZero() => Assert.Equal(0, (await Run(["--list-ports"])).Code);
 

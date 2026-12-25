@@ -250,6 +250,11 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
                 ApplyFirmware();
             }
 
+            if (changed.Any(f => f.Id == "web.block_embedding"))
+            {
+                ApplyWeb();
+            }
+
             if (changed.Any(f => f.Section == "ui"))
             {
                 ApplyUi();
@@ -493,6 +498,16 @@ public sealed class SettingsService(Settings live, string configPath, SnifferEng
             var (_, file) = ReadCurrent();
             live.Firmware.Prereleases = file.Firmware.Prereleases;
             live.Firmware.CheckOnStart = file.Firmware.CheckOnStart;
+        }
+    }
+
+    // The embedding lock is read for every response: take the saved value (already on disk) into the running settings.
+    private void ApplyWeb()
+    {
+        lock (_lock)
+        {
+            var (_, file) = ReadCurrent();
+            live.Web.BlockEmbedding = file.Web.BlockEmbedding;
         }
     }
 

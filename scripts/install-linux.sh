@@ -4,7 +4,7 @@
 #
 # Options:
 #   --enable          enable the service and start it now (default: install only)
-#   --no-lan          listen on 127.0.0.1 only (default: 0.0.0.0, always protected by the access token)
+#   --no-lan          listen on 127.0.0.1 only (default: 0.0.0.0; MCP always needs the access token, the web UI is open unless the login is switched on)
 #   --no-automount    do not install the udev rule that mounts the UF2BOOT drive for the service user (desktops mount it themselves)
 #   --uninstall       remove what this script installed (the service user and the data directory stay; the script says how to remove them)
 #   --prefix DIR      program directory (default /opt/ble-sniffer-studio)
@@ -150,12 +150,13 @@ fi
 
 echo "Installed $("$prefix_path/ble-sniffer-studio" --version 2>/dev/null || echo ble-sniffer-studio) to $prefix."
 if [ "$lan" = 1 ]; then
-    echo "Network: the service listens on ALL interfaces (0.0.0.0:8780, plain HTTP, access token required). Reinstall with --no-lan to keep it on this machine."
+    echo "Network: the service listens on ALL interfaces (0.0.0.0:8780, plain HTTP; MCP needs the access token, the web UI is open without a login by default: anyone on the LAN can use it). Reinstall with --no-lan to keep it on this machine."
     echo "         If ufw is active: sudo ufw allow 8780/tcp   (only for a trusted LAN)"
 else
     echo "Network: the service listens on 127.0.0.1 only (use an SSH tunnel or reinstall without --no-lan)."
 fi
 [ "$enable" = 1 ] || echo "Start:   sudo systemctl enable --now ble-sniffer-studio"
 echo "Token:   sudo -u ble-sniffer XDG_CONFIG_HOME=/var/lib ble-sniffer-studio --show-token"
-echo "Login:   journalctl -u ble-sniffer-studio | grep 'log in'     (one-time browser link, valid 60 minutes)"
+echo "Web UI:  open http://<this-host>:8780/ (no login by default; Settings > Access > Token switches the login on, then:"
+echo "         journalctl -u ble-sniffer-studio | grep 'log in'   prints a one-time browser link, valid 60 minutes)"
 echo "Docs:    docs/raspberry-pi.md (README-raspberry-pi.md in the tarball)"

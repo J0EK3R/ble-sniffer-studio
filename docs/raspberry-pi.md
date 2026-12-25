@@ -25,9 +25,9 @@ Home Assistant work as on the PC. No screen is needed. The window app also exist
 
 ## Use it
 
-- **Network.** By default the service listens on all interfaces (`0.0.0.0:8780`, plain HTTP) and **always requires the access token**; `--no-lan` at install time keeps it on the Pi
+- **Network.** By default the service listens on all interfaces (`0.0.0.0:8780`, plain HTTP) and **MCP always requires the access token**; the web UI is **open without a login by default** (anyone on the LAN can use it, including settings and firmware flashing; switch the login on in Settings > Access > Token); `--no-lan` at install time keeps it on the Pi
   (use an SSH tunnel then). If `ufw` is active: `sudo ufw allow 8780/tcp`, only on a trusted LAN. Read [lan-access.md](lan-access.md) first: the traffic is not encrypted.
-- **Web UI:** open `http://<pi>:8780/`. The login link is printed once per start to the journal: `journalctl -u ble-sniffer-studio | grep 'log in'` (a secret, valid 60 minutes, works once).
+- **Web UI:** open `http://<pi>:8780/` (the journal lists the addresses). With the login switched on, a login link is printed once per start to the journal instead: `journalctl -u ble-sniffer-studio | grep 'log in'` (a secret, valid 60 minutes, works once).
 - **Token for MCP clients:** `sudo -u ble-sniffer XDG_CONFIG_HOME=/var/lib ble-sniffer-studio --show-token`; register as in [lan-access.md](lan-access.md).
 - **Settings and data** live in `/var/lib/ble-sniffer-studio` (`config.toml`, token, recordings). Edit with the web UI Settings page (listener changes need `sudo systemctl restart ble-sniffer-studio`).
 - **Logs:** `journalctl -u ble-sniffer-studio -f`. **Stop / start:** `sudo systemctl stop|start ble-sniffer-studio`.

@@ -53,6 +53,7 @@ which the variable can be removed. `ble-sniffer-studio --show-token` prints the 
 | `--no-mcp` | `[mcp] enabled` | no listener (no token needed) |
 | `--no-auth` | | no token check; loopback hosts only |
 | `--no-web` | `[web] enabled` | do not serve the web UI |
+| `--require-login` | `[web] require_login` | ask for the access token in the web UI for this run (cannot be switched off in Settings meanwhile) |
 | `--mqtt-host HOST`, `--mqtt-port N` | `[mqtt] host`, `port` | broker; giving a host enables MQTT |
 | `--no-mqtt` | `[mqtt] enabled` | disable MQTT (wins over `--mqtt-host`) |
 | `--log-level LEVEL` | `[log] level` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
@@ -87,7 +88,13 @@ the `configure` tool, applied after every (re)connect. `[[sniffer.dongle]]` entr
 
 `[mcp]`: `enabled`, `host`, `port` (8780), `token_file`, `max_wait_s` (120), `max_response_chars` (30000).
 
-`[web]`: `enabled` (true). One Kestrel listener serves MCP, `/healthz` and the web UI (see [ui.md](ui.md)); it exists
+`[web]`: `enabled` (true), `require_login` (false), `block_embedding` (false). `block_embedding = true` sends `X-Frame-Options: SAMEORIGIN` and
+`Content-Security-Policy: frame-ancestors 'self'` with every response; off (the default, also without the key) the UI can be shown in an iframe of another site,
+which a hostile page could use for clickjacking. With the web login on, the `SameSite=Strict` session cookie is not sent inside a frame of another site, and an
+HTTPS page cannot embed the plain HTTP UI. It applies at once when changed in Settings > Access > Web UI and LAN. `require_login = true` makes the web UI ask for the access token (login page,
+session cookie); the default (and a missing key) is an open web UI. It never affects `/mcp`, which always needs the bearer token.
+The key is switched on and off at run time in Settings > Access > Token (no restart); `--require-login` forces it on for one run.
+With the login off, anyone who can reach the port can use the web UI, including settings, firmware flashing and copying the MCP token. One Kestrel listener serves MCP, `/healthz` and the web UI (see [ui.md](ui.md)); it exists
 only while MCP is enabled.
 
 `[mqtt]`: `enabled`, `host`, `port` (0 = 1883, or 8883 with TLS), `username`, `tls`, `cafile`, `insecure`, `client_id`,

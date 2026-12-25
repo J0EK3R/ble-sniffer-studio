@@ -15,7 +15,11 @@
             <p>@L["MCP is off."]</p>
         }
         <p>@Studio.Info.ListenerNote</p>
-        <p>@L["Authentication:"] <b>@(Studio.Info.AuthRequired ? L["token required"] : L["none (loopback only)"])</b></p>
+        <p>@L["Authentication:"] <b>@(Studio.Info.AuthRequired ? L["token required"] : L["none (loopback only)"])</b>
+            @if (Studio.Info.AuthRequired && Studio.Token is { } access)
+            {
+                <span class="muted">(@L["Web login:"] @(access.LoginRequired ? L["on"] : L["off"]))</span>
+            }</p>
         <p>@L["Config file:"] <span class="mono">@(Studio.Info.ConfigPath ?? L["none, defaults in use"])</span>
             @if (Studio.Info.ConfigPath is { } configPath) { <PathValue Path="@configPath" Label="@L["config file|path"]" /> }</p>
     </div>
