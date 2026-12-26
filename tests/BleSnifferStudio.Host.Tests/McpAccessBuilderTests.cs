@@ -39,8 +39,8 @@ public sealed class McpAccessBuilderTests
     [Fact]
     public void PrivateRangeBeatsPublicWithoutGateway()
     {
-        var view = McpAccessBuilder.Build("::", 1, Token, [Lan("8.8.4.4", gateway: false), Lan("192.168.0.2", gateway: false)]);
-        Assert.Equal("http://192.168.0.2:1/mcp", view.Url);
+        var view = McpAccessBuilder.Build("::", 1, Token, [Lan("8.8.4.4", gateway: false), Lan("192.168.1.2", gateway: false)]);
+        Assert.Equal("http://192.168.1.2:1/mcp", view.Url);
     }
 
     /// <summary>

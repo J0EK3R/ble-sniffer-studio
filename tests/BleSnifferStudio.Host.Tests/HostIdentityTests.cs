@@ -13,8 +13,8 @@ public class HostIdentityTests
     [Fact]
     public void ResolvConfIsParsed()
     {
-        string[] lines = ["# generated", "nameserver 192.168.0.1", "search fritz.box example.org # comment", "domain x.y", "", "search"];
-        Assert.Equal(["fritz.box", "example.org", "x.y"], HostSnapshot.ParseResolvConf(lines));
+        string[] lines = ["# generated", "nameserver 192.0.2.1", "search example.lan example.org # comment", "domain x.y", "", "search"];
+        Assert.Equal(["example.lan", "example.org", "x.y"], HostSnapshot.ParseResolvConf(lines));
     }
 
     /// <summary>
@@ -22,7 +22,7 @@ public class HostIdentityTests
     /// </summary>
     [Fact]
     public void SuffixesAreNormalised() =>
-        Assert.Equal(["fritz.box", "local"], HostSnapshot.Normalise([" Fritz.Box. ", ".local", "", "  ", "192.168.0", "FRITZ.BOX"]));
+        Assert.Equal(["example.lan", "local"], HostSnapshot.Normalise([" Example.Lan. ", ".local", "", "  ", "192.0.2", "EXAMPLE.LAN"]));
 
     /// <summary>
     /// A scope id is ignored and an IPv4-mapped IPv6 address equals its IPv4 form.
@@ -30,10 +30,10 @@ public class HostIdentityTests
     [Fact]
     public void AddressesCompareInCanonicalForm()
     {
-        var own = new[] { IPAddress.Parse("fe80::1%eth0"), IPAddress.Parse("192.168.0.47") };
+        var own = new[] { IPAddress.Parse("fe80::1%eth0"), IPAddress.Parse("192.0.2.47") };
         Assert.True(HostSnapshot.Contains(own, IPAddress.Parse("fe80::1")));
-        Assert.True(HostSnapshot.Contains(own, IPAddress.Parse("::ffff:192.168.0.47")));
-        Assert.False(HostSnapshot.Contains(own, IPAddress.Parse("192.168.0.48")));
+        Assert.True(HostSnapshot.Contains(own, IPAddress.Parse("::ffff:192.0.2.47")));
+        Assert.False(HostSnapshot.Contains(own, IPAddress.Parse("192.0.2.48")));
     }
 
     // A clock the test can move.
@@ -69,11 +69,11 @@ public class HostIdentityTests
     {
         var time = new FakeTime();
         var fail = false;
-        var identity = new SystemHostIdentity(() => fail ? throw new InvalidOperationException() : new HostSnapshot("pi", ["fritz.box"], []), time);
-        Assert.Contains("fritz.box", identity.Suffixes);
+        var identity = new SystemHostIdentity(() => fail ? throw new InvalidOperationException() : new HostSnapshot("pi", ["example.lan"], []), time);
+        Assert.Contains("example.lan", identity.Suffixes);
         fail = true;
         time.Now += TimeSpan.FromMinutes(2);
-        Assert.Contains("fritz.box", identity.Suffixes);
+        Assert.Contains("example.lan", identity.Suffixes);
     }
 
     /// <summary>
@@ -84,8 +84,8 @@ public class HostIdentityTests
     {
         var identity = new SystemHostIdentity(() => throw new InvalidOperationException(), new FakeTime());
         Assert.Empty(identity.Suffixes);
-        Assert.False(identity.IsOwnAddress(IPAddress.Parse("192.168.0.47")));
-        Assert.False(RequestHardening.OpenLoginHost("claude-pi.fritz.box", identity));
+        Assert.False(identity.IsOwnAddress(IPAddress.Parse("192.0.2.47")));
+        Assert.False(RequestHardening.OpenLoginHost("mypc.example.lan", identity));
     }
 
     /// <summary>

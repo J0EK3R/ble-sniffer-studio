@@ -311,9 +311,9 @@ public class TokenAndLoginTests
     [Fact]
     public void LoginLinkHosts()
     {
-        var lan = new[] { IPAddress.Parse("192.168.0.20") };
+        var lan = new[] { IPAddress.Parse("192.0.2.20") };
         Assert.Equal(["localhost"], LoginLinks.Hosts("127.0.0.1", lan, "PC"));
-        Assert.Equal(["pc", "192.168.0.20"], LoginLinks.Hosts("0.0.0.0", lan, "PC"));
+        Assert.Equal(["pc", "192.0.2.20"], LoginLinks.Hosts("0.0.0.0", lan, "PC"));
         Assert.Equal(["10.0.0.5"], LoginLinks.Hosts("10.0.0.5", lan, "PC"));
     }
 

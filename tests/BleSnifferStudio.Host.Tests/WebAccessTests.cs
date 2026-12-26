@@ -17,7 +17,7 @@ public class WebAccessTests
     private static HttpClient Client(HostRig rig) => new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = rig.Http.BaseAddress };
 
     // Open web UI on a LAN listener (0.0.0.0) with the config file inside the throw-away directory of the rig.
-    // The computer is called claude-pi in the fritz.box domain with the address 192.168.0.47.
+    // The computer is called mypc in the example.lan domain with the address 192.0.2.47.
     private static Task<HostRig> OpenRigAsync(bool lan = true, bool requireLogin = false) =>
         HostRig.StartAsync(web: true, tweak: s =>
         {
@@ -113,8 +113,8 @@ public class WebAccessTests
     /// </summary>
     [Theory]
     [InlineData("127.0.0.1:8780")]
-    [InlineData("192.168.0.47")]
-    [InlineData("claude-pi.fritz.box.")]
+    [InlineData("192.0.2.47")]
+    [InlineData("mypc.example.lan.")]
     [InlineData("localhost")]
     [InlineData("[::1]:8780")]
     public async Task OpenModeAcceptsIpLiteralsAndLocalhost(string host)
@@ -131,9 +131,9 @@ public class WebAccessTests
     [Theory]
     [InlineData("evil.example")]
     [InlineData("evil.example:8780")]
-    [InlineData("claude-pi.evil.example.com")]
-    [InlineData("claude-pi.evil.example")]
-    [InlineData("claude-pi.fritz.box.evil.example")]
+    [InlineData("mypc.evil.example.com")]
+    [InlineData("mypc.evil.example")]
+    [InlineData("mypc.example.lan.evil.example")]
     public async Task OpenModeRefusesForeignHost(string host)
     {
         await using var rig = await OpenRigAsync();
