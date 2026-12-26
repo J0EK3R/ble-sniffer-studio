@@ -18,7 +18,7 @@ public interface IHostIdentity
     string MachineName { get; }
 
     /// <summary>
-    /// The DNS suffixes this computer lives in (lower case, without dots, for example <c>fritz.box</c> and <c>local</c>).
+    /// The DNS suffixes this computer lives in (lower case, without dots, for example <c>example.lan</c> and <c>local</c>).
     /// </summary>
     IReadOnlyCollection<string> Suffixes { get; }
 
@@ -60,7 +60,7 @@ public sealed record HostSnapshot(string MachineName, IReadOnlyCollection<string
     public static HostSnapshot Empty { get; } = new(FirstLabel(Environment.MachineName), [], []);
 
     /// <summary>
-    /// The first label of a name, lower case (<c>Claude-Pi.fritz.box</c> gives <c>claude-pi</c>).
+    /// The first label of a name, lower case (<c>MyPc.example.lan</c> gives <c>mypc</c>).
     /// </summary>
     public static string FirstLabel(string name) => name.Trim().Split('.')[0].ToLowerInvariant();
 
@@ -117,7 +117,7 @@ public sealed record HostSnapshot(string MachineName, IReadOnlyCollection<string
     /// </summary>
     public static HostSnapshot CollectFromSystem()
     {
-        var suffixes = new List<string> { "local" }; // mDNS (Avahi, Bonjour): claude-pi.local
+        var suffixes = new List<string> { "local" }; // mDNS (Avahi, Bonjour): mypc.local
         var addresses = new List<IPAddress>();
         Try(() => suffixes.Add(IPGlobalProperties.GetIPGlobalProperties().DomainName));
         Try(() => suffixes.AddRange(ParseResolvConf(File.ReadAllLines("/etc/resolv.conf"))));

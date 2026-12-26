@@ -55,7 +55,7 @@ public static class RequestHardening
     /// <summary>
     /// True when a request for this Host may use the web UI without a login while the login is switched off. Only the
     /// names a person types on the LAN qualify: the bare machine name, the machine name plus one of the DNS suffixes of
-    /// this computer (<c>claude-pi.fritz.box</c>, <c>claude-pi.local</c>), <c>localhost</c>, loopback addresses and the
+    /// this computer (<c>mypc.example.lan</c>, <c>mypc.local</c>), <c>localhost</c>, loopback addresses and the
     /// own IP addresses. Any other name could be an attacker's domain re-pointed at this address (DNS rebinding; there
     /// Origin equals Host, so the Origin check cannot help), and so could a foreign IP literal: the login stays in force.
     /// </summary>
@@ -78,7 +78,7 @@ public static class RequestHardening
             return true;
         }
 
-        // a suffix must follow the machine name as a whole label sequence: claude-pi.fritz.box, never claude-pi.fritz.box.evil.example
+        // a suffix must follow the machine name as a whole label sequence: mypc.example.lan, never mypc.example.lan.evil.example
         return identity.Suffixes.Any(suffix => name == identity.MachineName + "." + suffix);
     }
 
@@ -150,7 +150,7 @@ public static class RequestHardening
         host = host.ToLowerInvariant();
         if (host.EndsWith('.'))
         {
-            host = host[..^1]; // an absolute name: claude-pi.fritz.box.
+            host = host[..^1]; // an absolute name: mypc.example.lan.
         }
 
         if (host.Length == 0 || host.Split('.').Any(label => label.Length == 0 || !label.All(IsNameChar)))
