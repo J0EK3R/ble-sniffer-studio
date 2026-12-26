@@ -35,7 +35,7 @@ public sealed class WebAuth
     private volatile State _state;
     private volatile bool _required;
     private int _switchOns; // counts the switch-ons: anonymous pages opened while the login was off must leave
-    private readonly string _machineName;
+    private readonly IHostIdentity _identity;
     private readonly TimeProvider _time;
     private readonly Dictionary<string, Queue<DateTimeOffset>> _failures = [];
     private readonly object _lock = new();
@@ -46,11 +46,12 @@ public sealed class WebAuth
     /// <param name="token">The access token, null for no authentication at all.</param>
     /// <param name="required">True when the login is switched on (<c>[web] require_login</c>).</param>
     /// <param name="time">Clock, replaceable in tests.</param>
-    /// <param name="machineName">Machine name for the host rule (default: this computer's name), replaceable in tests.</param>
-    public WebAuth(string? token, bool required = false, TimeProvider? time = null, string? machineName = null)
+    /// <param name="machineName">Test shortcut: a fixed machine name without suffixes and addresses (ignored when <paramref name="identity"/> is given).</param>
+    /// <param name="identity">Own name, DNS suffixes and addresses for the host rule (default: the real, cached ones).</param>
+    public WebAuth(string? token, bool required = false, TimeProvider? time = null, string? machineName = null, IHostIdentity? identity = null)
     {
         _time = time ?? TimeProvider.System;
-        _machineName = machineName ?? Environment.MachineName;
+        _identity = identity ?? (machineName is null ? new SystemHostIdentity(watchNetwork: true) : new FixedHostIdentity(machineName));
         _state = Make(token, 0);
         _required = required;
     }
@@ -87,7 +88,7 @@ public sealed class WebAuth
     /// True when a request for this Host has to present a valid session: the login is on, or it is off but the name is
     /// not one the login waiver covers.
     /// </summary>
-    public bool NeedsLogin(string hostHeader) => Available && (_required || !RequestHardening.OpenLoginHost(hostHeader, _machineName));
+    public bool NeedsLogin(string hostHeader) => Available && (_required || !RequestHardening.OpenLoginHost(hostHeader, _identity));
 
     /// <summary>
     /// True when the request may use the web UI: no login is needed for its Host, or its cookie is valid.

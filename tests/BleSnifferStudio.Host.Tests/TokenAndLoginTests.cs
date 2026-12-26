@@ -176,7 +176,7 @@ public class TokenAndLoginTests
         Assert.Equal(HostRig.Token, new TokenStore(dir).Read()); // nothing happened so far
         using var done = await http.SendAsync(Form(http, "/settings/token/regenerate", new() { ["ticket"] = ticket }, oldCookie));
         Assert.Equal(HttpStatusCode.Redirect, done.StatusCode);
-        Assert.Equal("/settings?regenerated=1", done.Headers.Location!.OriginalString);
+        Assert.Equal("/settings/access/token?regenerated=1", done.Headers.Location!.OriginalString);
         var newToken = new TokenStore(dir).Read()!;
         Assert.NotEqual(HostRig.Token, newToken);
         Assert.NotEqual(generation, tokens.Generation);

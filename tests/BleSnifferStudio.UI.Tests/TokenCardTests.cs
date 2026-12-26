@@ -2,6 +2,8 @@
 
 using BleSnifferStudio.TestSupport;
 using BleSnifferStudio.UI.Components;
+using BleSnifferStudio.UI.Pages;
+using BleSnifferStudio.UI.Tests.SettingsPanel;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -73,6 +75,25 @@ public sealed class TokenCardTests : BunitContext
         Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
             Token: token, Clipboard: clipboard, Desktop: desktop));
         return (Render<TokenCard>(p => p.Add(c => c.QrLifetime, qrLifetime ?? TimeSpan.FromSeconds(120))), token);
+    }
+
+    /// <summary>
+    /// The settings page at the token leaf shows the message that the redirect after switching the login on (or after
+    /// a new token) asks for: the card exists on that page, so it can read the query.
+    /// </summary>
+    [Theory]
+    [InlineData("access=on", "The login is on. This browser stays logged in.")]
+    [InlineData("access=off", "The login is off.")]
+    public async Task TokenLeafShowsTheMessageOfTheQuery(string query, string message)
+    {
+        var rig = await EngineRig.CreateAsync();
+        var token = new FakeToken(Stored) { LoginRequired = true };
+        Services.AddLocalization().AddSingleton(new StudioContext(rig.Engine, new ActivityLog(), new StudioInfoView("http://127.0.0.1:8780/mcp", true, "x", rig.Dir, null), null, null,
+            Token: token, Configuration: new FakeSettingsAccess("")));
+        this.AddSettingsState();
+        Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/settings/access/token?" + query);
+        var cut = Render<SettingsPage>(p => p.Add(x => x.Path, "access/token"));
+        Assert.Contains(message, cut.Markup);
     }
 
     private static McpAccessView Ready(string url = "http://192.168.1.20:8780/mcp") =>

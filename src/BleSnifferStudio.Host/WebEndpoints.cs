@@ -217,7 +217,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
 
         tokens.RegenerateNow();
         SetCookie(ctx); // signed with the new token: this browser stays logged in, all others are out
-        ctx.Response.Redirect("/settings?regenerated=1", false);
+        ctx.Response.Redirect("/settings/access/token?regenerated=1", false);
     }
 
     // POST /settings/access/login (form fields ticket and required=true|false): switches the web login on or off. The guard has
@@ -268,7 +268,7 @@ public sealed partial class WebEndpoints(WebAuth auth, string recordDir, TokenSe
             SetCookie(ctx);
         }
 
-        ctx.Response.Redirect(required ? "/settings?access=on" : "/settings?access=off", false);
+        ctx.Response.Redirect(required ? "/settings/access/token?access=on" : "/settings/access/token?access=off", false);
     }
 
     private async Task LogoutAsync(HttpContext ctx)

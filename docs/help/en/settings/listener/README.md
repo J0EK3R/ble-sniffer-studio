@@ -32,6 +32,7 @@ With the embedding lock off, a page on another site can show this UI in an ifram
 
 - The connection is plain HTTP, without encryption. Use a trusted network, a VPN or a reverse proxy with TLS.
 - A listener on `127.0.0.1` only answers requests addressed to `localhost`, `127.0.0.1` or `[::1]`.
+- With the web login off, the UI opens without a login only for this PC's name (also with its own DNS suffix), `localhost` and its own IP addresses; any other name shows the login page.
 - Do not run the command line program and the Windows app at the same time: they use the same port.
 
 ## Related

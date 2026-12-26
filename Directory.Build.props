@@ -9,7 +9,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>BleSnifferStudio</RootNamespace>
-    <Version>0.11.1</Version>
+    <Version>0.11.2</Version>
     <Authors>J0EK3R</Authors>
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- invariant mode refuses to create cultures other than the invariant one unless this is off; the UI needs "de" for its resources -->

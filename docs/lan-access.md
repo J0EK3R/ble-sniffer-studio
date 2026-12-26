@@ -28,9 +28,10 @@ machine) or the web UI over the LAN:
 
 - **Security: with the login off (the default) anyone on the LAN can use the web UI**, including Settings, firmware flashing and
   "Copy token" (which reveals the MCP token). Only `/mcp` keeps requiring the token. Switch the login on in Settings > Access > Token
-  (or set `[web] require_login = true`) on a network you do not fully trust. The login is only waived for requests whose Host is an IP
-  address, `localhost` or starts with this computer's name (`claude-pi`, `claude-pi.fritz.box`, `claude-pi.local`); a request for any
-  other name (DNS rebinding) still gets the login page.
+  (or set `[web] require_login = true`) on a network you do not fully trust. The login is only waived for requests whose Host is this computer's name (`claude-pi`), the name plus one of its own DNS
+  suffixes (`claude-pi.fritz.box`, `claude-pi.local`), `localhost`/loopback or one of this computer's own IP addresses. Any other name
+  (a router alias, a CNAME, a reverse proxy name) or a foreign IP address gets the login page (DNS rebinding protection): log in once with
+  the login link or the token, or open the UI by IP address or computer name.
 
 - The connection is plain HTTP. Anyone who can read your network traffic can see the login link, the token or the session
   cookie. A login link is better than typing the token because it is useless after its first use. Use a trusted LAN,

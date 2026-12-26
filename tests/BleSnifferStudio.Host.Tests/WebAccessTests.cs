@@ -17,13 +17,21 @@ public class WebAccessTests
     private static HttpClient Client(HostRig rig) => new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { BaseAddress = rig.Http.BaseAddress };
 
     // Open web UI on a LAN listener (0.0.0.0) with the config file inside the throw-away directory of the rig.
+    // The computer is called claude-pi in the fritz.box domain with the address 192.168.0.47.
     private static Task<HostRig> OpenRigAsync(bool lan = true, bool requireLogin = false) =>
         HostRig.StartAsync(web: true, tweak: s =>
         {
             s.Web.RequireLogin = requireLogin;
             s.Mcp.Host = lan ? "0.0.0.0" : "127.0.0.1";
             s.ConfigFile = Path.Combine(s.Sniffer.RecordDir, "config.toml");
-        });
+        }, modules: new IdentityModule());
+
+    // Registers the fixed identity of the test computer in place of the real one.
+    private sealed class IdentityModule : Autofac.Module
+    {
+        protected override void Load(ContainerBuilder builder) =>
+            builder.RegisterInstance<IHostIdentity>(HostRuleTests.Pi);
+    }
 
     private static HttpRequestMessage Get(string url, string? host = null, string? cookie = null)
     {
@@ -106,6 +114,7 @@ public class WebAccessTests
     [Theory]
     [InlineData("127.0.0.1:8780")]
     [InlineData("192.168.0.47")]
+    [InlineData("claude-pi.fritz.box.")]
     [InlineData("localhost")]
     [InlineData("[::1]:8780")]
     public async Task OpenModeAcceptsIpLiteralsAndLocalhost(string host)
@@ -123,6 +132,8 @@ public class WebAccessTests
     [InlineData("evil.example")]
     [InlineData("evil.example:8780")]
     [InlineData("claude-pi.evil.example.com")]
+    [InlineData("claude-pi.evil.example")]
+    [InlineData("claude-pi.fritz.box.evil.example")]
     public async Task OpenModeRefusesForeignHost(string host)
     {
         await using var rig = await OpenRigAsync();
@@ -136,19 +147,6 @@ public class WebAccessTests
         using var circuit = await http.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/_blazor/negotiate") { Headers = { Host = host } });
         Assert.Equal(HttpStatusCode.Unauthorized, circuit.StatusCode);
     }
-
-    /// <summary>
-    /// The machine name as first label counts as a trusted name, whatever follows.
-    /// </summary>
-    [Theory]
-    [InlineData("claude-pi", "claude-pi", true)]
-    [InlineData("CLAUDE-PI.fritz.box:8780", "claude-pi", true)]
-    [InlineData("claude-pi.local", "claude-pi.fritz.box", true)]
-    [InlineData("other.fritz.box", "claude-pi", false)]
-    [InlineData("claude-pi-evil.com", "claude-pi", false)]
-    [InlineData("", "claude-pi", false)]
-    public void HostRuleMatchesMachineNameAsFirstLabel(string host, string machine, bool trusted) =>
-        Assert.Equal(trusted, RequestHardening.OpenLoginHost(host, machine));
 
     /// <summary>
     /// The Origin check on the circuit and on state-changing posts stays in force while the login is off.
@@ -225,6 +223,7 @@ public class WebAccessTests
         using var http = Client(rig);
         using var response = await http.SendAsync(Switch(rig, http, true));
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("/settings/access/token?access=on", response.Headers.Location!.OriginalString); // the leaf that shows the message
         var cookie = response.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
         Assert.Contains("require_login = true", ConfigText(rig));
         Assert.True(rig.App.Container.Resolve<Settings>().Web.RequireLogin);
@@ -251,6 +250,7 @@ public class WebAccessTests
         Assert.Equal(HttpStatusCode.Forbidden, noTicket.StatusCode);
         using var off = await http.SendAsync(Switch(rig, http, false, cookie));
         Assert.Equal(HttpStatusCode.Redirect, off.StatusCode);
+        Assert.Equal("/settings/access/token?access=off", off.Headers.Location!.OriginalString);
         Assert.Contains("require_login = false", ConfigText(rig));
         using var open = await http.SendAsync(Get("/settings"));
         Assert.Equal(HttpStatusCode.OK, open.StatusCode);

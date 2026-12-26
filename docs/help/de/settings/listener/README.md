@@ -32,6 +32,7 @@ Ist die Einbettungssperre aus, kann eine Seite auf einer anderen Website diese O
 
 - Die Verbindung ist einfaches HTTP, ohne Verschlüsselung. Nimm ein vertrauenswürdiges Netz, ein VPN oder einen Reverse-Proxy mit TLS.
 - Ein Listener auf `127.0.0.1` beantwortet nur Anfragen an `localhost`, `127.0.0.1` oder `[::1]`.
+- Bei ausgeschalteter Web-Anmeldung öffnet sich die Oberfläche nur für den Namen dieses PCs (auch mit eigenem DNS-Suffix), `localhost` und die eigenen IP-Adressen ohne Anmeldung; jeder andere Name zeigt die Anmeldeseite.
 - Starte Kommandozeilenprogramm und Windows-App nicht gleichzeitig: Sie benutzen denselben Port.
 
 ## Siehe auch
